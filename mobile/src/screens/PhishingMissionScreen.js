@@ -4,12 +4,15 @@
 // Looks like a real email app
 // ============================================================
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity,
   StyleSheet, SafeAreaView, TextInput,
   Modal, FlatList,
 } from "react-native";
+
+import { useAuth } from "../context/AuthContext";
+import { saveMissionScore } from "../services/scoreService";
 
 // ─── Email Data ───────────────────────────────────────────────
 const EMAILS = [
@@ -163,12 +166,17 @@ function ResultModal({ visible, correct, email, onClose, onNext }) {
 
 // ─── Complete Screen ─────────────────────────────────────────
 export default function PhishingMissionScreen({ navigation }) {
+  const { user } = useAuth();
+
   const [emails, setEmails]         = useState(EMAILS);
   const [selectedEmail, setSelected] = useState(null);
   const [answered, setAnswered]     = useState([]);
   const [score, setScore]           = useState(0);
   const [result, setResult]         = useState(null);
   const [complete, setComplete]     = useState(false);
+  const [savedResult, setSavedResult] = useState(null);
+  // Score ek hi baar save ho — double save se bachne ke liye
+  const savedRef = useRef(false);
 
   const handleSelect = (email) => {
     setSelected(email);
@@ -176,11 +184,22 @@ export default function PhishingMissionScreen({ navigation }) {
   };
 
   const handleJudge = (isPhishing) => {
-    const correct = isPhishing === selectedEmail.isPhishing;
-    if (correct) setScore(s => s + 100);
+    const correct  = isPhishing === selectedEmail.isPhishing;
+    const newScore = correct ? score + 100 : score;
+    if (correct) setScore(newScore);
     const newAnswered = [...answered, selectedEmail.id];
     setAnswered(newAnswered);
     setResult({ correct, email: selectedEmail });
+
+    // Saare emails judge ho gaye — score Firebase me save karo
+    if (newAnswered.length >= EMAILS.length && user && !savedRef.current) {
+      savedRef.current = true;
+      saveMissionScore(user.uid, newScore).then(res => {
+        setSavedResult(res);
+        console.log("Score saved:", res);
+      });
+    }
+
     if (newAnswered.length >= EMAILS.length) {
       setTimeout(() => setComplete(true), 2000);
     }
@@ -207,6 +226,14 @@ export default function PhishingMissionScreen({ navigation }) {
           <Text style={styles.scoreValue}>{score}</Text>
           <Text style={styles.scoreLabel}>Total Score</Text>
         </View>
+
+        {savedResult?.success && (
+          <View style={styles.savedBadge}>
+            <Text style={styles.savedText}>
+              ✅ +{savedResult.pointsEarned} points saved to your profile
+            </Text>
+          </View>
+        )}
         <View style={styles.statsRow}>
           <View style={styles.statBox}>
             <Text style={styles.statVal}>{pct}%</Text>
@@ -550,6 +577,12 @@ const styles = StyleSheet.create({
   },
   scoreValue:         { color: "#06B6D4", fontSize: 48, fontWeight: "700" },
   scoreLabel:         { color: "#8B949E", fontSize: 14, marginTop: 4 },
+  savedBadge: {
+    backgroundColor: "rgba(34,197,94,0.1)", borderWidth: 1,
+    borderColor: "rgba(34,197,94,0.3)", borderRadius: 10,
+    padding: 10, width: "100%", alignItems: "center", marginBottom: 16,
+  },
+  savedText:          { color: "#22C55E", fontSize: 13 },
   statsRow:           { flexDirection: "row", gap: 12, marginBottom: 24, width: "100%" },
   statBox: {
     flex: 1, backgroundColor: "#161B22", borderRadius: 12,

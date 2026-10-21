@@ -4,15 +4,15 @@
 // Looks and feels like a real Gmail-style email app
 // ============================================================
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { saveMissionScore } from "../../services/scoreService";
 import {
   Inbox, Star, Send, Trash2, AlertTriangle,
-  ChevronLeft, Search, Settings, Menu,
-  Paperclip, Reply, Forward, MoreVertical,
-  Shield, CheckCircle, XCircle, X
+  ChevronLeft, Search,
+  Reply, Forward, MoreVertical,
+  Shield, CheckCircle, XCircle
 } from "lucide-react";
 
 // ─── Email Data ───────────────────────────────────────────────
@@ -214,7 +214,10 @@ export default function PhishingMission() {
   const [missionComplete, setMissionComplete] = useState(false);
   const [savedResult, setSavedResult] = useState(null);
   const { user } = useAuth();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Sidebar hamesha open rehta hai — toggle ki zaroorat nahi
+  const sidebarOpen = true;
+  // Score ek hi baar save ho — double save se bachne ke liye
+  const savedRef = useRef(false);
 
   const phishingEmails = emails.filter(e => e.isPhishing).length;
   const answeredCount = answered.length;
@@ -228,10 +231,21 @@ export default function PhishingMission() {
   };
 
   const handleJudge = (isPhishing) => {
-    const correct = isPhishing === selectedEmail.isPhishing;
-    if (correct) setScore(prev => prev + 100);
-    setAnswered(prev => [...prev, selectedEmail.id]);
+    const correct  = isPhishing === selectedEmail.isPhishing;
+    const newScore = correct ? score + 100 : score;
+    if (correct) setScore(newScore);
+    const newAnswered = [...answered, selectedEmail.id];
+    setAnswered(newAnswered);
     setResult({ correct, email: selectedEmail });
+
+    // Saare emails judge ho gaye — score Firebase me save karo
+    if (newAnswered.length >= totalEmails && user && !savedRef.current) {
+      savedRef.current = true;
+      saveMissionScore(user.uid, newScore).then(res => {
+        setSavedResult(res);
+        console.log("Score saved:", res);
+      });
+    }
   };
 
   const handleNext = () => {
@@ -262,6 +276,12 @@ export default function PhishingMission() {
             <p className="text-4xl font-bold text-cyan-400">{score}</p>
             <p className="text-[#8B949E] text-sm mt-1">Total Score</p>
           </div>
+
+          {savedResult?.success && (
+            <p className="text-green-400 text-sm mb-6">
+              ✅ +{savedResult.pointsEarned} points saved to your profile
+            </p>
+          )}
 
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="bg-[#0D1117] rounded-lg p-3">
