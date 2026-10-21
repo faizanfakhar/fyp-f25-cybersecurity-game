@@ -1,23 +1,20 @@
 // ============================================================
 // src/screens/LeaderboardScreen.js — Top Players Leaderboard
+// Live Firestore data — users collection se top 20 players
 // ============================================================
 
+import { useState, useCallback } from "react";
 import {
   View, Text, ScrollView, StyleSheet, SafeAreaView,
+  ActivityIndicator, TouchableOpacity, RefreshControl,
 } from "react-native";
+import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
+import { useFocusEffect } from "@react-navigation/native";
 
-const PLAYERS = [
-  { rank: 1, name: "Faizan Fakhar",   score: 4500, level: 9,  missions: 12, avatar: "F" },
-  { rank: 2, name: "M. Hammad",       score: 3800, level: 8,  missions: 10, avatar: "H" },
-  { rank: 3, name: "Ali Hassan",      score: 3200, level: 7,  missions: 8,  avatar: "A" },
-  { rank: 4, name: "Sara Ahmed",      score: 2900, level: 6,  missions: 7,  avatar: "S" },
-  { rank: 5, name: "Omar Khan",       score: 2600, level: 5,  missions: 6,  avatar: "O" },
-  { rank: 6, name: "Ayesha Malik",    score: 2300, level: 5,  missions: 5,  avatar: "A" },
-  { rank: 7, name: "Bilal Ahmed",     score: 2000, level: 4,  missions: 4,  avatar: "B" },
-  { rank: 8, name: "Fatima Zahra",    score: 1800, level: 4,  missions: 4,  avatar: "F" },
-  { rank: 9, name: "Hassan Ali",      score: 1500, level: 3,  missions: 3,  avatar: "H" },
-  { rank: 10, name: "Zara Sheikh",    score: 1200, level: 3,  missions: 3,  avatar: "Z" },
-];
+import { db } from "../services/firebase";
+import { useAuth } from "../context/AuthContext";
+
+const TOP_LIMIT = 20;
 
 const RANK_COLORS = {
   1: "#FFD700",
@@ -25,7 +22,113 @@ const RANK_COLORS = {
   3: "#CD7F32",
 };
 
+// ─── Helpers ─────────────────────────────────────────────────
+const nameOf      = (p) => p.displayName || "Player";
+const firstNameOf = (p) => nameOf(p).split(" ")[0];
+const initialOf   = (p) => (nameOf(p).charAt(0) || "?").toUpperCase();
+
 export default function LeaderboardScreen() {
+  const { user } = useAuth();
+
+  const [players,   setPlayers]   = useState([]);
+  const [loading,   setLoading]   = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error,     setError]     = useState(null);
+
+  const fetchPlayers = useCallback(async () => {
+    try {
+      const q = query(
+        collection(db, "users"),
+        orderBy("totalScore", "desc"),
+        limit(TOP_LIMIT)
+      );
+      const snapshot = await getDocs(q);
+      const data = snapshot.docs.map((d, idx) => ({
+        rank: idx + 1,
+        ...d.data(),
+      }));
+      setPlayers(data);
+      setError(null);
+    } catch (err) {
+      console.error("Leaderboard fetch error:", err);
+      setError("Leaderboard load nahi ho saka. Connection check karein.");
+    }
+  }, []);
+
+  // Screen par wapas aane par refresh — mission complete karne ke baad score turant dikhe
+  useFocusEffect(
+    useCallback(() => {
+      fetchPlayers().finally(() => setLoading(false));
+    }, [fetchPlayers])
+  );
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchPlayers();
+    setRefreshing(false);
+  };
+
+  // ─── Loading ────────────────────────────────────────────────
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>🏆 Leaderboard</Text>
+          <Text style={styles.headerSub}>Top cybersecurity defenders</Text>
+        </View>
+        <View style={styles.centerBox}>
+          <ActivityIndicator color="#06B6D4" size="large" />
+          <Text style={styles.centerText}>Leaderboard load ho raha hai…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ─── Error ──────────────────────────────────────────────────
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>🏆 Leaderboard</Text>
+          <Text style={styles.headerSub}>Top cybersecurity defenders</Text>
+        </View>
+        <View style={styles.centerBox}>
+          <Text style={styles.errorIcon}>⚠️</Text>
+          <Text style={styles.centerText}>{error}</Text>
+          <TouchableOpacity style={styles.retryBtn} onPress={handleRefresh}>
+            <Text style={styles.retryBtnText}>↻ Retry</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ─── Empty ──────────────────────────────────────────────────
+  if (players.length === 0) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>🏆 Leaderboard</Text>
+          <Text style={styles.headerSub}>Top cybersecurity defenders</Text>
+        </View>
+        <View style={styles.centerBox}>
+          <Text style={styles.errorIcon}>🏅</Text>
+          <Text style={styles.centerText}>
+            Abhi koi player leaderboard me nahi hai. Pehla mission complete karo!
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  // ─── Podium (top 3) ─────────────────────────────────────────
+  const top3 = players.slice(0, 3);
+  const podiumSlots = [
+    { player: top3[1], rank: 2, height: 60, color: RANK_COLORS[2] },
+    { player: top3[0], rank: 1, height: 80, color: RANK_COLORS[1] },
+    { player: top3[2], rank: 3, height: 45, color: RANK_COLORS[3] },
+  ].filter((slot) => slot.player);
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -34,61 +137,68 @@ export default function LeaderboardScreen() {
       </View>
 
       {/* Top 3 Podium */}
-      <View style={styles.podium}>
-        {/* 2nd Place */}
-        <View style={styles.podiumItem}>
-          <View style={[styles.podiumAvatar, { borderColor: "#C0C0C0" }]}>
-            <Text style={styles.podiumAvatarText}>{PLAYERS[1].avatar}</Text>
-          </View>
-          <Text style={styles.podiumName} numberOfLines={1}>{PLAYERS[1].name.split(" ")[0]}</Text>
-          <View style={[styles.podiumBase, { height: 60, backgroundColor: "#C0C0C0" }]}>
-            <Text style={styles.podiumRank}>2</Text>
-          </View>
+      {podiumSlots.length > 0 && (
+        <View style={styles.podium}>
+          {podiumSlots.map(({ player, rank, height, color }) => (
+            <View key={rank} style={styles.podiumItem}>
+              {rank === 1 && <Text style={styles.crown}>👑</Text>}
+              <View style={[
+                styles.podiumAvatar,
+                { borderColor: color },
+                rank === 1 && { width: 56, height: 56 },
+              ]}>
+                <Text style={[
+                  styles.podiumAvatarText,
+                  rank === 1 && { fontSize: 22 },
+                ]}>
+                  {initialOf(player)}
+                </Text>
+              </View>
+              <Text style={styles.podiumName} numberOfLines={1}>
+                {firstNameOf(player)}
+              </Text>
+              <View style={[styles.podiumBase, { height, backgroundColor: color }]}>
+                <Text style={styles.podiumRank}>{rank}</Text>
+              </View>
+            </View>
+          ))}
         </View>
-
-        {/* 1st Place */}
-        <View style={styles.podiumItem}>
-          <Text style={styles.crown}>👑</Text>
-          <View style={[styles.podiumAvatar, { borderColor: "#FFD700", width: 56, height: 56 }]}>
-            <Text style={[styles.podiumAvatarText, { fontSize: 22 }]}>{PLAYERS[0].avatar}</Text>
-          </View>
-          <Text style={styles.podiumName} numberOfLines={1}>{PLAYERS[0].name.split(" ")[0]}</Text>
-          <View style={[styles.podiumBase, { height: 80, backgroundColor: "#FFD700" }]}>
-            <Text style={styles.podiumRank}>1</Text>
-          </View>
-        </View>
-
-        {/* 3rd Place */}
-        <View style={styles.podiumItem}>
-          <View style={[styles.podiumAvatar, { borderColor: "#CD7F32" }]}>
-            <Text style={styles.podiumAvatarText}>{PLAYERS[2].avatar}</Text>
-          </View>
-          <Text style={styles.podiumName} numberOfLines={1}>{PLAYERS[2].name.split(" ")[0]}</Text>
-          <View style={[styles.podiumBase, { height: 45, backgroundColor: "#CD7F32" }]}>
-            <Text style={styles.podiumRank}>3</Text>
-          </View>
-        </View>
-      </View>
+      )}
 
       {/* Full List */}
-      <ScrollView style={styles.list}>
-        {PLAYERS.map((player) => (
-          <View key={player.rank} style={styles.row}>
-            <Text style={[styles.rank, { color: RANK_COLORS[player.rank] || "#8B949E" }]}>
-              #{player.rank}
-            </Text>
-            <View style={[styles.avatar, { borderColor: RANK_COLORS[player.rank] || "#30363D" }]}>
-              <Text style={styles.avatarText}>{player.avatar}</Text>
-            </View>
-            <View style={styles.playerInfo}>
-              <Text style={styles.playerName}>{player.name}</Text>
-              <Text style={styles.playerStats}>
-                Level {player.level} • {player.missions} missions
+      <ScrollView
+        style={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={handleRefresh}
+            tintColor="#06B6D4"
+            colors={["#06B6D4"]}
+          />
+        }
+      >
+        {players.map((player) => {
+          const isMe = player.uid === user?.uid;
+          return (
+            <View key={player.uid || player.rank} style={[styles.row, isMe && styles.rowMe]}>
+              <Text style={[styles.rank, { color: RANK_COLORS[player.rank] || "#8B949E" }]}>
+                #{player.rank}
               </Text>
+              <View style={[styles.avatar, { borderColor: RANK_COLORS[player.rank] || "#30363D" }]}>
+                <Text style={styles.avatarText}>{initialOf(player)}</Text>
+              </View>
+              <View style={styles.playerInfo}>
+                <Text style={[styles.playerName, isMe && styles.playerNameMe]}>
+                  {nameOf(player)}{isMe ? " (You)" : ""}
+                </Text>
+                <Text style={styles.playerStats}>
+                  Level {player.level || 1} • {player.missionsCompleted || 0} missions
+                </Text>
+              </View>
+              <Text style={styles.score}>{(player.totalScore || 0).toLocaleString()} pts</Text>
             </View>
-            <Text style={styles.score}>{player.score.toLocaleString()} pts</Text>
-          </View>
-        ))}
+          );
+        })}
       </ScrollView>
     </SafeAreaView>
   );
@@ -102,6 +212,20 @@ const styles = StyleSheet.create({
   },
   headerTitle:    { color: "#FFFFFF", fontSize: 20, fontWeight: "700" },
   headerSub:      { color: "#8B949E", fontSize: 13, marginTop: 2 },
+
+  // Loading / error / empty
+  centerBox: {
+    flex: 1, alignItems: "center", justifyContent: "center", padding: 32, gap: 12,
+  },
+  centerText:     { color: "#8B949E", fontSize: 14, textAlign: "center", lineHeight: 20 },
+  errorIcon:      { fontSize: 44 },
+  retryBtn: {
+    backgroundColor: "#06B6D4", borderRadius: 10,
+    paddingHorizontal: 24, paddingVertical: 10, marginTop: 8,
+  },
+  retryBtnText:   { color: "#000", fontSize: 14, fontWeight: "600" },
+
+  // Podium
   podium: {
     flexDirection: "row", justifyContent: "center",
     alignItems: "flex-end", padding: 20, gap: 8,
@@ -121,6 +245,8 @@ const styles = StyleSheet.create({
     alignItems: "center", justifyContent: "center",
   },
   podiumRank:     { color: "#000", fontWeight: "800", fontSize: 16 },
+
+  // List
   list:           { flex: 1, padding: 16 },
   row: {
     flexDirection: "row", alignItems: "center",
@@ -128,6 +254,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "#30363D",
     padding: 12, marginBottom: 8, gap: 10,
   },
+  rowMe:          { borderColor: "#06B6D4", backgroundColor: "rgba(6,182,212,0.06)" },
   rank:           { width: 28, fontSize: 13, fontWeight: "700" },
   avatar: {
     width: 36, height: 36, borderRadius: 18,
@@ -137,6 +264,7 @@ const styles = StyleSheet.create({
   avatarText:     { color: "#06B6D4", fontWeight: "700", fontSize: 14 },
   playerInfo:     { flex: 1 },
   playerName:     { color: "#E6EDF3", fontSize: 14, fontWeight: "500" },
+  playerNameMe:   { color: "#06B6D4" },
   playerStats:    { color: "#8B949E", fontSize: 11, marginTop: 2 },
   score:          { color: "#06B6D4", fontSize: 13, fontWeight: "700" },
 });
