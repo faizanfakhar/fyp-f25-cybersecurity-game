@@ -58,62 +58,67 @@ FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYOUR KEY HERE\n-----END PRIVA
 
 ---
 
-## STEP 3: Files Apne Project Mein Rakho
+## STEP 3: Repo Ka Structure Samjho
+
+Sab kuch already repo me maujood hai — kuch copy karne ki zaroorat nahi.
 
 ```
-client/fyp-f25-cybersecurity-game/src/
-  services/firebase.js          ← firebase.js
-  services/apiService.js        ← apiService.js
-  context/AuthContext.jsx       ← AuthContext.jsx
-  routes/ProtectedRoute.jsx     ← ProtectedRoute.jsx
-  routes/AdminRoute.jsx         ← AdminRoute.jsx
-  App.jsx                       ← App.jsx
-  pages/auth/LoginPage.jsx      ← LoginPage.jsx
-  pages/auth/RegisterPage.jsx   ← RegisterPage.jsx
-  pages/player/PlayerDashboard.jsx ← PlayerDashboard.jsx
-  pages/admin/AdminDashboard.jsx   ← AdminDashboard.jsx
-
-server/
-  index.js                      ← index.js
-  services/firebaseAdmin.js     ← firebaseAdmin.js
-  middleware/authMiddleware.js  ← authMiddleware.js
-  routes/userRoutes.js          ← userRoutes.js
-  routes/adminRoutes.js         ← adminRoutes.js
-
-mobile/src/
-  services/firebase.js          ← firebase.js
-  services/scoreService.js      ← scoreService.js
-  context/AuthContext.js        ← AuthContext.js
-  navigation/AppNavigator.js    ← AppNavigator.js
-  navigation/TabNavigator.js    ← TabNavigator.js
-  screens/                      ← saare screens
+fyp-f25-cybersecurity-game/
+├── client/fyp-f25-cybersecurity-game/   ← React web app (Vite)
+│   └── src/
+│       ├── App.jsx                      ← saare routes
+│       ├── context/AuthContext.jsx      ← auth + role + user data
+│       ├── routes/                      ← ProtectedRoute, AdminRoute
+│       ├── pages/auth/                  ← Login, Register
+│       ├── pages/player/                ← Dashboard, Missions, Leaderboard, Profile
+│       ├── pages/admin/                 ← Admin panel
+│       ├── game/scenes/                 ← BankingMission, PhishingMission
+│       └── services/                    ← firebase.js, scoreService.js, apiService.js
+│
+├── server/                              ← Express + Firebase Admin (backend)
+│   ├── index.js
+│   ├── services/firebaseAdmin.js
+│   ├── middleware/authMiddleware.js
+│   └── routes/                          ← userRoutes.js, adminRoutes.js
+│
+└── mobile/                              ← React Native / Expo app
+    └── src/
+        ├── services/                    ← firebase.js, scoreService.js
+        ├── context/AuthContext.js
+        ├── navigation/                  ← AppNavigator, TabNavigator
+        └── screens/                     ← Login, Register, Dashboard, Missions,
+                                           Leaderboard, Profile, mission screens
 ```
 
 ---
 
-## STEP 4: Tailwind CSS Setup Karo (agar pehle se nahi hai)
+## STEP 4: Tailwind CSS (already configured)
 
-```bash
-cd client
-npm install -D tailwindcss postcss autoprefixer
-npx tailwindcss init -p
-```
+Project **Tailwind CSS v4** use karta hai, jo `@tailwindcss/vite` plugin ke
+through Vite se wired hai. Is liye na `tailwind.config.js` chahiye, na
+`postcss.config.js`, aur na koi `npx tailwindcss init` chalana hai.
 
-**tailwind.config.js mein yeh likho:**
+Bas yeh ensure karo:
+
+**`vite.config.js`** me plugin present ho:
 ```js
-export default {
-  content: ["./index.html", "./src/**/*.{js,jsx}"],
-  theme: { extend: {} },
-  plugins: [],
-}
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+})
 ```
 
-**src/index.css mein yeh 3 lines add karo:**
+**`src/index.css`** me v4 ka import ho:
 ```css
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 ```
+
+> ⚠️ Tailwind **v3** syntax (`@tailwind base;` + `tailwind.config.js`) is
+> project me nahi chalta — `npx tailwindcss init -p` mat chalao, warna
+> build toot jayega.
 
 ---
 

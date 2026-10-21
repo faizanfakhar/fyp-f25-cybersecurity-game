@@ -8,7 +8,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Shield, ShieldCheck, Target, Trophy, MessageSquare, User,
+  Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, Lock,
   Star, Clock, CheckCircle,
 } from "lucide-react";
@@ -17,7 +17,6 @@ const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard",   href: "/dashboard",   active: false },
   { icon: Target,          label: "Missions",    href: "/missions",    active: true  },
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: false },
-  { icon: MessageSquare,   label: "AI Chat",     href: "/ai-chat",     active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: false },
   { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];

@@ -9,7 +9,7 @@ import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { auth, db } from "../../services/firebase";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Shield, ShieldCheck, Target, Trophy, MessageSquare, User,
+  Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, TrendingUp,
   RefreshCw,
 } from "lucide-react";
@@ -18,7 +18,6 @@ const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Dashboard",   href: "/dashboard",   active: false },
   { icon: Target,          label: "Missions",    href: "/missions",    active: false },
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: true  },
-  { icon: MessageSquare,   label: "AI Chat",     href: "/ai-chat",     active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: false },
   { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
