@@ -9,7 +9,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Shield, Target, Trophy, MessageSquare, User,
+  Shield, ShieldCheck, Target, Trophy, MessageSquare, User,
   LayoutDashboard, LogOut, Star, Zap, Lock,
   ChevronRight, Bell, TrendingUp,
 } from "lucide-react";
@@ -21,6 +21,7 @@ const NAV_ITEMS = [
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: false },
   { icon: MessageSquare,   label: "AI Chat",     href: "/ai-chat",     active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: false },
+  { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
 
 // ─── Sample missions data (will come from Firestore later) ───
@@ -63,7 +64,7 @@ const RECENT_ACTIVITY = [
 
 export default function PlayerDashboard() {
   const navigate            = useNavigate();
-  const { user, userData }  = useAuth();
+  const { user, userData, role }  = useAuth();
   const [sidebarOpen,  setSidebarOpen]  = useState(false);
   const [loggingOut,   setLoggingOut]   = useState(false);
 
@@ -112,7 +113,7 @@ export default function PlayerDashboard() {
 
         {/* Nav Links */}
         <nav className="flex-1 p-4 space-y-1">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.adminOnly || role === "admin").map((item) => (
             <button
               key={item.label}
               onClick={() => item.href !== "#" && navigate(item.href)}

@@ -7,7 +7,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Shield, Target, Trophy, MessageSquare, User,
+  Shield, ShieldCheck, Target, Trophy, MessageSquare, User,
   LayoutDashboard, LogOut, ChevronRight, Star,
   Zap, TrendingUp, CheckCircle,
 } from "lucide-react";
@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: false },
   { icon: MessageSquare,   label: "AI Chat",     href: "/ai-chat",     active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: true  },
+  { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
 
 const ACHIEVEMENTS = [
@@ -31,7 +32,7 @@ const ACHIEVEMENTS = [
 
 export default function ProfilePage() {
   const navigate   = useNavigate();
-  const { user, userData } = useAuth();
+  const { user, userData, role } = useAuth();
 
   const displayName       = userData?.displayName || user?.displayName || "Player";
   const email             = userData?.email        || user?.email       || "";
@@ -63,7 +64,7 @@ export default function ProfilePage() {
         </div>
 
         <nav className="flex-1 p-4 space-y-1">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.adminOnly || role === "admin").map((item) => (
             <button
               key={item.label}
               onClick={() => navigate(item.href)}

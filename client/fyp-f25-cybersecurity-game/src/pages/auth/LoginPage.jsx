@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
   signInWithEmailAndPassword,
@@ -7,12 +7,13 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../../services/firebase";
+import { auth } from "../../services/firebase";
+import { useAuth } from "../../context/AuthContext";
 import { Shield, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle } from "lucide-react";
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { user, role, loading: authLoading } = useAuth();
 
   const [email,      setEmail]      = useState("");
   const [password,   setPassword]   = useState("");
@@ -21,6 +22,14 @@ export default function LoginPage() {
   const [loading,    setLoading]    = useState(false);
   const [error,      setError]      = useState("");
   const [resetSent,  setResetSent]  = useState(false);
+  const [signedIn,   setSignedIn]   = useState(false);
+
+  // Sign-in ke baad role AuthContext ke onSnapshot se aata hai.
+  // Role milne tak intezaar karo, phir sahi page pe bhejo.
+  useEffect(() => {
+    if (!signedIn || authLoading || !user) return;
+    navigate(role === "admin" ? "/admin" : "/dashboard", { replace: true });
+  }, [signedIn, authLoading, user, role, navigate]);
 
   const getFriendlyError = (code) => {
     switch (code) {
@@ -43,11 +52,9 @@ export default function LoginPage() {
         auth,
         rememberMe ? browserLocalPersistence : browserSessionPersistence
       );
-      const result  = await signInWithEmailAndPassword(auth, email, password);
-      const docSnap = await getDoc(doc(db, "users", result.user.uid));
-      if (docSnap.exists()) {
-        docSnap.data().role === "admin" ? navigate("/admin") : navigate("/dashboard");
-      }
+      await signInWithEmailAndPassword(auth, email, password);
+      // Role yahan padhte hain — AuthContext useEffect handle karega
+      setSignedIn(true);
     } catch (err) {
       setError(getFriendlyError(err.code));
     } finally {

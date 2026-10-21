@@ -4,41 +4,64 @@
 
 import { createContext, useContext, useState, useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 
 const AuthContext = createContext({});
 
 export function AuthProvider({ children }) {
-  const [user,     setUser]     = useState(null);
-  const [userData, setUserData] = useState(null);
-  const [loading,  setLoading]  = useState(true);
+  const [user,     setUser]     = useState(null); // Firebase user object
+  const [role,     setRole]     = useState(null); // "player" ya "admin"
+  const [userData, setUserData] = useState(null); // Firestore se poora user doc
+  const [loading,  setLoading]  = useState(true); // Auth resolve ho raha hai?
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    let unsubscribeSnapshot = null;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, (firebaseUser) => {
       if (firebaseUser) {
         setUser(firebaseUser);
-        try {
-          const docRef  = doc(db, "users", firebaseUser.uid);
-          const docSnap = await getDoc(docRef);
-          if (docSnap.exists()) {
-            setUserData(docSnap.data());
+
+        // Naya session start — role abhi confirm nahi hua
+        setRole(null);
+        setLoading(true);
+
+        // Real-time listener — score/level turant update hota hai
+        unsubscribeSnapshot = onSnapshot(
+          doc(db, "users", firebaseUser.uid),
+          (docSnap) => {
+            if (docSnap.exists()) {
+              const data = docSnap.data();
+              setUserData(data);
+              setRole(data.role || "player");
+            }
+            setLoading(false);
+          },
+          (err) => {
+            console.error("Firestore listener error:", err);
+            setLoading(false);
           }
-        } catch (err) {
-          console.error("Firestore read error:", err);
-        }
+        );
       } else {
+        // Logout ho gaya — sab clear karo
         setUser(null);
+        setRole(null);
         setUserData(null);
+        setLoading(false);
+        if (unsubscribeSnapshot) unsubscribeSnapshot();
       }
-      setLoading(false);
     });
 
-    return unsubscribe;
+    return () => {
+      unsubscribeAuth();
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+    };
   }, []);
 
+  const value = { user, role, userData, loading };
+
   return (
-    <AuthContext.Provider value={{ user, userData, loading }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   );

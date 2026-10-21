@@ -9,7 +9,7 @@ import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { auth, db } from "../../services/firebase";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Shield, Target, Trophy, MessageSquare, User,
+  Shield, ShieldCheck, Target, Trophy, MessageSquare, User,
   LayoutDashboard, LogOut, ChevronRight, TrendingUp,
   RefreshCw,
 } from "lucide-react";
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: true  },
   { icon: MessageSquare,   label: "AI Chat",     href: "/ai-chat",     active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: false },
+  { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
 
 const RANK_COLORS = {
@@ -30,7 +31,7 @@ const RANK_COLORS = {
 
 export default function LeaderboardPage() {
   const navigate = useNavigate();
-  const { user, userData } = useAuth();
+  const { user, userData, role } = useAuth();
   const [players, setPlayers]   = useState([]);
   const [loading, setLoading]   = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -86,7 +87,7 @@ export default function LeaderboardPage() {
         </div>
 
         <nav className="flex-1 p-4 space-y-1">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.adminOnly || role === "admin").map((item) => (
             <button
               key={item.label}
               onClick={() => navigate(item.href)}

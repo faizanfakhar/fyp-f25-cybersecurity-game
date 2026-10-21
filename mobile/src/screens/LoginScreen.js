@@ -9,8 +9,7 @@ import {
   Platform, ScrollView,
 } from "react-native";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
-import { auth, db } from "../services/firebase";
+import { auth } from "../services/firebase";
 
 export default function LoginScreen({ navigation }) {
   const [email,    setEmail]    = useState("");
@@ -37,14 +36,10 @@ export default function LoginScreen({ navigation }) {
     }
     setLoading(true);
     try {
-      const result  = await signInWithEmailAndPassword(auth, email, password);
-      const docRef  = doc(db, "users", result.user.uid);
-      const docSnap = await getDoc(docRef);
-      if (docSnap.exists() && docSnap.data().role === "admin") {
-        navigation.replace("Main");
-      } else {
-        navigation.replace("Main");
-      }
+      await signInWithEmailAndPassword(auth, email, password);
+      // Mobile pe admin route nahi hai — AppNavigator auth state dekh ke
+      // khud "Main" tab par switch kar deta hai
+      navigation.replace("Main");
     } catch (err) {
       setError(getFriendlyError(err.code));
     } finally {

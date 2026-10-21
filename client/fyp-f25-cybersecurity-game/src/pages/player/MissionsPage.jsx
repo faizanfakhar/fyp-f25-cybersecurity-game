@@ -8,7 +8,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../context/AuthContext";
 import {
-  Shield, Target, Trophy, MessageSquare, User,
+  Shield, ShieldCheck, Target, Trophy, MessageSquare, User,
   LayoutDashboard, LogOut, ChevronRight, Lock,
   Star, Clock, CheckCircle,
 } from "lucide-react";
@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: false },
   { icon: MessageSquare,   label: "AI Chat",     href: "/ai-chat",     active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: false },
+  { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
 
 const MISSIONS = [
@@ -117,7 +118,7 @@ const SECTOR_COLORS = {
 
 export default function MissionsPage() {
   const navigate = useNavigate();
-  const { user, userData } = useAuth();
+  const { user, userData, role } = useAuth();
   const [filter, setFilter] = useState("All");
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -154,7 +155,7 @@ export default function MissionsPage() {
         </div>
 
         <nav className="flex-1 p-4 space-y-1">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => !item.adminOnly || role === "admin").map((item) => (
             <button
               key={item.label}
               onClick={() => navigate(item.href)}
