@@ -7,23 +7,28 @@
 
 ### Client (React App) ke liye:
 ```bash
-cd client
+cd client/fyp-f25-cybersecurity-game
 npm install
-npm install react-router-dom firebase lucide-react recharts
 ```
 
 ### Server (Node.js) ke liye:
+> Admin panel ke liye zaroori hai — user list aur stats server se aate hain.
 ```bash
 cd server
-npm init -y
-npm install express cors dotenv firebase-admin
+npm install
+```
+
+### Mobile (React Native / Expo) ke liye:
+```bash
+cd mobile
+npm install
 ```
 
 ---
 
 ## STEP 2: .env Files Banao
 
-### client/.env  (React app ke liye)
+### client/fyp-f25-cybersecurity-game/.env  (React app ke liye)
 ```
 VITE_FIREBASE_API_KEY=yahan_apni_key_likho
 VITE_FIREBASE_AUTH_DOMAIN=yourproject.firebaseapp.com
@@ -31,12 +36,14 @@ VITE_FIREBASE_PROJECT_ID=yourproject-id
 VITE_FIREBASE_STORAGE_BUCKET=yourproject.appspot.com
 VITE_FIREBASE_MESSAGING_SENDER_ID=1234567890
 VITE_FIREBASE_APP_ID=1:xxxx:web:xxxx
-VITE_API_BASE_URL=http://localhost:5000
+
+# Backend API ka address — port server/.env ke PORT se match hona chahiye
+VITE_API_BASE_URL=http://localhost:5001
 ```
 
 ### server/.env  (Backend ke liye)
 ```
-PORT=5000
+PORT=5001
 CLIENT_URL=http://localhost:5173
 FIREBASE_PROJECT_ID=yourproject-id
 FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxx@yourproject.iam.gserviceaccount.com
@@ -54,8 +61,9 @@ FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYOUR KEY HERE\n-----END PRIVA
 ## STEP 3: Files Apne Project Mein Rakho
 
 ```
-client/src/
+client/fyp-f25-cybersecurity-game/src/
   services/firebase.js          ← firebase.js
+  services/apiService.js        ← apiService.js
   context/AuthContext.jsx       ← AuthContext.jsx
   routes/ProtectedRoute.jsx     ← ProtectedRoute.jsx
   routes/AdminRoute.jsx         ← AdminRoute.jsx
@@ -71,6 +79,14 @@ server/
   middleware/authMiddleware.js  ← authMiddleware.js
   routes/userRoutes.js          ← userRoutes.js
   routes/adminRoutes.js         ← adminRoutes.js
+
+mobile/src/
+  services/firebase.js          ← firebase.js
+  services/scoreService.js      ← scoreService.js
+  context/AuthContext.js        ← AuthContext.js
+  navigation/AppNavigator.js    ← AppNavigator.js
+  navigation/TabNavigator.js    ← TabNavigator.js
+  screens/                      ← saare screens
 ```
 
 ---
@@ -105,17 +121,27 @@ export default {
 
 ### Client (Terminal 1):
 ```bash
-cd client
+cd client/fyp-f25-cybersecurity-game
 npm run dev
 ```
 App chalegi: http://localhost:5173
 
-### Server (Terminal 2):
+### Server (Terminal 2) — admin panel ke liye zaroori:
 ```bash
 cd server
-node index.js
+npm start
 ```
-API chalegi: http://localhost:5000
+API chalegi: http://localhost:5001
+
+### Mobile (Terminal 3) — optional:
+```bash
+cd mobile
+npx expo start
+```
+
+> **Note:** Admin dashboard pehle backend API (`/api/admin/*`) try karta hai.
+> Server band ho to Firebase se direct fallback ho jata hai aur navbar par
+> "API OFFLINE" badge aa jata hai.
 
 ---
 
@@ -128,6 +154,8 @@ API chalegi: http://localhost:5000
 5. Login karo — /dashboard pe aana chahiye
 6. Admin role set karo (Firestore mein manually)
 7. Admin email se login karo — /admin pe aana chahiye
+8. Server chal raha hai to `curl http://localhost:5001/api/health` par
+   `{"status":"Server is running ✅"}` dikhna chahiye
 
 ---
 
@@ -137,7 +165,9 @@ API chalegi: http://localhost:5000
 |-------|----------|
 | "Module not found: firebase" | `npm install firebase` client folder mein |
 | "Module not found: recharts" | `npm install recharts` client folder mein |
-| "Cannot read env variables" | .env file client/ folder ki root mein hai? |
+| "Cannot read env variables" | .env file client/fyp-f25-cybersecurity-game/ ki root mein hai? |
 | Admin page nahi khul raha | Firestore mein role: "admin" set kiya? |
 | CORS error console mein | server/.env mein CLIENT_URL sahi hai? |
+| Admin page par "API OFFLINE" | Server nahi chal raha — `cd server && npm start` |
+| "Failed to fetch" admin page par | client/.env ka VITE_API_BASE_URL aur server/.env ka PORT match nahi kar rahe |
 

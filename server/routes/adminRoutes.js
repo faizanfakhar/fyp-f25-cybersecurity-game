@@ -9,13 +9,13 @@ const router  = express.Router();
 const { verifyToken, requireAdmin } = require("../middleware/authMiddleware");
 const { db } = require("../services/firebaseAdmin");
 
-// GET /api/admin/users — Fetch all users (most recent 50)
+// GET /api/admin/users — Fetch all users (most recent 10)
 router.get("/users", verifyToken, requireAdmin, async (req, res) => {
   try {
     const snapshot = await db
       .collection("users")
       .orderBy("createdAt", "desc")
-      .limit(50)
+      .limit(10)
       .get();
 
     const users = snapshot.docs.map((doc) => ({

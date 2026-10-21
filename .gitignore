@@ -5,6 +5,9 @@
 # Node modules — kabhi commit mat karo
 node_modules/
 **/node_modules/
+# "node_modules 2" jaisa duplicate folder bhi (space wala naam)
+node_modules*/
+**/node_modules*/
 
 # Environment files — secret hain
 .env
@@ -15,5 +18,8 @@ node_modules/
 dist/
 build/
 
-# Firebase key
-*.json
+# Firebase service account key — kabhi commit mat karo
+# (sirf key wali file ignore karni hai, saare .json nahi!)
+firebase-service-account*.json
+serviceAccount*.json
+*-service-account*.json

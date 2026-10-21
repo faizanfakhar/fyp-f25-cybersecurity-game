@@ -8,6 +8,7 @@ import { useNavigate }         from "react-router-dom";
 import { signOut }             from "firebase/auth";
 import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { auth, db }            from "../../services/firebase";
+import { fetchAdminUsers, fetchAdminStats } from "../../services/apiService";
 import { useAuth }             from "../../context/AuthContext";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -60,40 +61,57 @@ export default function AdminDashboard() {
   const [users,        setUsers]        = useState([]);
   const [stats,        setStats]        = useState({ totalUsers: 0, totalMissions: 0, avgScore: 0 });
   const [loadingUsers, setLoadingUsers] = useState(true);
+  const [apiOffline,   setApiOffline]   = useState(false);
   const [loggingOut,   setLoggingOut]   = useState(false);
 
   const displayName = userData?.displayName || user?.displayName || "Admin";
 
-  // ─── Fetch users from Firestore ──────────────────────────────
+  // ─── Fetch users + stats ────────────────────────────────────
+  // Pehle backend API (server-side admin authorization ke saath),
+  // agar server nahi chal raha to Firestore se direct fallback
   useEffect(() => {
-    const fetchUsers = async () => {
+    const loadData = async () => {
       setLoadingUsers(true);
       try {
-        // Fetch most recent 10 users
-        const q        = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(10));
-        const snapshot = await getDocs(q);
-        const allUsers = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+        // ── Backend API ───────────────────────────────────────
+        const { users: apiUsers } = await fetchAdminUsers();
+        const apiStats            = await fetchAdminStats();
 
-        setUsers(allUsers);
-
-        // Calculate platform stats
-        const fullSnapshot  = await getDocs(collection(db, "users"));
-        const allDocs       = fullSnapshot.docs.map((d) => d.data());
-        const totalUsers    = allDocs.length;
-        const totalMissions = allDocs.reduce((sum, u) => sum + (u.missionsCompleted || 0), 0);
-        const avgScore      = totalUsers > 0
-          ? Math.round(allDocs.reduce((sum, u) => sum + (u.totalScore || 0), 0) / totalUsers)
-          : 0;
-
-        setStats({ totalUsers, totalMissions, avgScore });
+        setUsers(apiUsers);
+        setStats({
+          totalUsers:    apiStats.totalUsers,
+          totalMissions: apiStats.totalMissions,
+          avgScore:      apiStats.avgScore,
+        });
+        setApiOffline(false);
       } catch (err) {
-        console.error("Users fetch error:", err);
+        console.error("Admin API error:", err);
+
+        // ── Fallback: Firestore se seedha padho ───────────────
+        setApiOffline(true);
+        try {
+          const q        = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(10));
+          const snapshot = await getDocs(q);
+          setUsers(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
+
+          const fullSnapshot  = await getDocs(collection(db, "users"));
+          const allDocs       = fullSnapshot.docs.map((d) => d.data());
+          const totalUsers    = allDocs.length;
+          const totalMissions = allDocs.reduce((sum, u) => sum + (u.missionsCompleted || 0), 0);
+          const avgScore      = totalUsers > 0
+            ? Math.round(allDocs.reduce((sum, u) => sum + (u.totalScore || 0), 0) / totalUsers)
+            : 0;
+
+          setStats({ totalUsers, totalMissions, avgScore });
+        } catch (fallbackErr) {
+          console.error("Firestore fallback error:", fallbackErr);
+        }
       } finally {
         setLoadingUsers(false);
       }
     };
 
-    fetchUsers();
+    loadData();
   }, []);
 
   // ─── Logout handler ──────────────────────────────────────────
@@ -177,6 +195,14 @@ export default function AdminDashboard() {
             </p>
           </div>
           <div className="ml-auto flex items-center gap-3">
+            {apiOffline && (
+              <div className="px-2 py-1 bg-yellow-500/10 border border-yellow-500/30
+                              rounded-full flex items-center gap-1"
+                   title="Backend server nahi chal raha — data Firestore se aa raha hai">
+                <AlertTriangle size={11} className="text-yellow-400" />
+                <span className="text-yellow-400 text-xs font-semibold">API OFFLINE</span>
+              </div>
+            )}
             <div className="px-2 py-1 bg-orange-500/10 border border-orange-500/30
                             rounded-full">
               <span className="text-orange-400 text-xs font-semibold">ADMIN</span>
