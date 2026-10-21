@@ -7,6 +7,7 @@ import MissionsScreen        from "../screens/MissionsScreen";
 import LeaderboardScreen     from "../screens/LeaderboardScreen";
 import ProfileScreen         from "../screens/ProfileScreen";
 import PhishingMissionScreen from "../screens/PhishingMissionScreen";
+import BankingMissionScreen  from "../screens/BankingMissionScreen";
 
 const Tab   = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -20,6 +21,7 @@ function MissionsStack() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="MissionsList"    component={MissionsScreen} />
       <Stack.Screen name="PhishingMission" component={PhishingMissionScreen} />
+      <Stack.Screen name="BankingMission"  component={BankingMissionScreen} />
     </Stack.Navigator>
   );
 }

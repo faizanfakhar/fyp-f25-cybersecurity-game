@@ -7,36 +7,43 @@ import {
   StyleSheet, SafeAreaView,
 } from "react-native";
 
+// Mission list web ke MissionsPage se match karti hai
 const MISSIONS = [
   {
-    id: 1, title: "Phishing Attack Scenario",
+    id: 1, title: "Phishing Email Detection",
     sector: "Banking", difficulty: "Easy",
     points: 500, icon: "🎯", available: true,
-    description: "Identify and avoid phishing emails targeting bank customers.",
+    description: "Identify phishing emails in a realistic email inbox simulation. Learn to spot suspicious senders, urgent language, and malicious links.",
   },
   {
-    id: 2, title: "Corporate Network Breach",
+    id: 2, title: "Fake Banking Portal",
+    sector: "Banking", difficulty: "Medium",
+    points: 800, icon: "🏦", available: true,
+    description: "Navigate a fraudulent banking website and identify the signs that distinguish it from a legitimate bank portal.",
+  },
+  {
+    id: 3, title: "Corporate Network Breach",
     sector: "Corporate", difficulty: "Medium",
     points: 800, icon: "🏢", available: false,
-    description: "Detect and respond to a corporate network intrusion attempt.",
-  },
-  {
-    id: 3, title: "Healthcare Data Theft",
-    sector: "Healthcare", difficulty: "Hard",
-    points: 1000, icon: "🏥", available: false,
-    description: "Protect sensitive patient data from cybercriminals.",
+    description: "Detect and respond to a corporate network intrusion. Identify suspicious network activity and take appropriate defensive actions.",
   },
   {
     id: 4, title: "Ransomware Defense",
     sector: "Corporate", difficulty: "Hard",
     points: 1200, icon: "🔐", available: false,
-    description: "Stop a ransomware attack before it encrypts critical files.",
+    description: "Stop a ransomware attack before it encrypts critical files. Make quick decisions to contain the threat and protect your organization.",
   },
   {
-    id: 5, title: "Social Engineering Attack",
+    id: 5, title: "Healthcare Data Breach",
+    sector: "Healthcare", difficulty: "Hard",
+    points: 1000, icon: "🏥", available: false,
+    description: "Protect sensitive patient data from cybercriminals targeting healthcare systems. Identify vulnerabilities and secure critical medical data.",
+  },
+  {
+    id: 6, title: "Social Engineering Attack",
     sector: "General", difficulty: "Medium",
     points: 700, icon: "🎭", available: false,
-    description: "Recognize and counter social engineering manipulation tactics.",
+    description: "Recognize and counter social engineering manipulation tactics used by cybercriminals to gain unauthorized access.",
   },
 ];
 
@@ -82,7 +89,12 @@ export default function MissionsScreen({ navigation }) {
               <View style={styles.cardBottom}>
                 <Text style={styles.points}>+{mission.points} pts</Text>
                 {mission.available ? (
-                  <TouchableOpacity style={styles.startBtn} onPress={() => mission.available && navigation.navigate("PhishingMission")}>
+                  <TouchableOpacity
+                    style={styles.startBtn}
+                    onPress={() => navigation.navigate(
+                      mission.id === 1 ? "PhishingMission" : "BankingMission"
+                    )}
+                  >
                     <Text style={styles.startBtnText}>▶ Start Mission</Text>
                   </TouchableOpacity>
                 ) : (

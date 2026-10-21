@@ -8,13 +8,14 @@ import {
 } from "react-native";
 import { useAuth } from "../context/AuthContext";
 
+// Dashboard ke missions MissionsScreen ke catalog se match karte hain
 const MISSIONS = [
-  { id: 1, title: "Phishing Attack Scenario", sector: "Banking",    difficulty: "Medium", points: 500,  icon: "🎯", available: true  },
-  { id: 2, title: "Corporate Network Breach",  sector: "Corporate",  difficulty: "Hard",   points: 800,  icon: "🏢", available: false },
-  { id: 3, title: "Healthcare Data Theft",     sector: "Healthcare", difficulty: "Hard",   points: 1000, icon: "🏥", available: false },
+  { id: 1, title: "Phishing Email Detection", sector: "Banking",    difficulty: "Easy",   points: 500,  icon: "🎯", available: true  },
+  { id: 2, title: "Fake Banking Portal",      sector: "Banking",    difficulty: "Medium", points: 800,  icon: "🏦", available: true  },
+  { id: 3, title: "Corporate Network Breach", sector: "Corporate",  difficulty: "Medium", points: 800,  icon: "🏢", available: false },
 ];
 
-export default function DashboardScreen() {
+export default function DashboardScreen({ navigation }) {
   const { user, userData } = useAuth();
 
   const displayName       = userData?.displayName || user?.displayName || "Player";
@@ -75,7 +76,12 @@ export default function DashboardScreen() {
               <View style={styles.missionRight}>
                 <Text style={styles.missionPoints}>+{mission.points} pts</Text>
                 {mission.available && (
-                  <TouchableOpacity style={styles.startBtn}>
+                  <TouchableOpacity
+                    style={styles.startBtn}
+                    onPress={() => navigation.navigate("Missions", {
+                      screen: mission.id === 1 ? "PhishingMission" : "BankingMission",
+                    })}
+                  >
                     <Text style={styles.startBtnText}>▶ Start</Text>
                   </TouchableOpacity>
                 )}
