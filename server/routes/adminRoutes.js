@@ -31,7 +31,16 @@ router.get("/users", verifyToken, requireAdmin, async (req, res) => {
   }
 });
 
-// GET /api/admin/stats — Platform statistics
+const toDate = (value) => {
+  if (!value) return null;
+  if (typeof value.toDate === "function") return value.toDate();
+  return new Date(value);
+};
+
+const dayLabel = (date) =>
+  new Intl.DateTimeFormat("en-US", { weekday: "short" }).format(date);
+
+// GET /api/admin/stats — Platform statistics + 7-day activity
 router.get("/stats", verifyToken, requireAdmin, async (req, res) => {
   try {
     const snapshot = await db.collection("users").get();
@@ -43,11 +52,51 @@ router.get("/stats", verifyToken, requireAdmin, async (req, res) => {
     const avgScore      = totalUsers > 0 ? Math.round(totalScore / totalUsers) : 0;
     const activePlayers = allUsers.filter((u) => u.isActive).length;
 
+    // Build the last 7 calendar days from real attempts and registrations.
+    let weeklyActivity = [];
+    try {
+      const since = new Date();
+      since.setHours(0, 0, 0, 0);
+      since.setDate(since.getDate() - 6);
+
+      const [attemptsSnap, usersSnap] = await Promise.all([
+        db
+          .collection("attempts")
+          .where("status", "==", "completed")
+          .where("completedAt", ">=", since)
+          .get(),
+        db.collection("users").where("createdAt", ">=", since).get(),
+      ]);
+
+      const days = Array.from({ length: 7 }, (_, offset) => {
+        const date = new Date(since);
+        date.setDate(since.getDate() + offset);
+        return { day: dayLabel(date), users: 0, missions: 0, key: date.toDateString() };
+      });
+      const byKey = new Map(days.map((day) => [day.key, day]));
+
+      attemptsSnap.docs.forEach((doc) => {
+        const date = toDate(doc.data().completedAt);
+        const bucket = date && byKey.get(date.toDateString());
+        if (bucket) bucket.missions += 1;
+      });
+      usersSnap.docs.forEach((doc) => {
+        const date = toDate(doc.data().createdAt);
+        const bucket = date && byKey.get(date.toDateString());
+        if (bucket) bucket.users += 1;
+      });
+
+      weeklyActivity = days.map(({ day, users, missions }) => ({ day, users, missions }));
+    } catch (activityError) {
+      console.error("Weekly activity error:", activityError.message);
+    }
+
     return res.json({
       totalUsers,
       totalMissions,
       avgScore,
       activePlayers,
+      weeklyActivity,
     });
   } catch (err) {
     console.error("Stats fetch error:", err);

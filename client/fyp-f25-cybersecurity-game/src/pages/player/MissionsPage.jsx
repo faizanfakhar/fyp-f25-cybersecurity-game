@@ -28,7 +28,7 @@ const MISSIONS = [
     description: "Identify phishing emails in a realistic email inbox simulation. Learn to spot suspicious senders, urgent language, and malicious links.",
     sector: "Banking",
     difficulty: "Easy",
-    points: 500,
+    points: 400,
     duration: "10 min",
     icon: "🎯",
     available: true,
@@ -41,7 +41,7 @@ const MISSIONS = [
     description: "Navigate a fraudulent banking website and identify the signs that distinguish it from a legitimate bank portal.",
     sector: "Banking",
     difficulty: "Medium",
-    points: 800,
+    points: 500,
     duration: "15 min",
     icon: "🏦",
     available: true,
@@ -135,6 +135,8 @@ export default function MissionsPage() {
 
   const sectors = ["All", "Banking", "Corporate", "Healthcare", "General"];
   const filtered = filter === "All" ? MISSIONS : MISSIONS.filter(m => m.sector === filter);
+  const availableCount = MISSIONS.filter((mission) => mission.available).length;
+  const totalPoints = MISSIONS.reduce((sum, mission) => sum + mission.points, 0);
 
   return (
     <div className="min-h-screen bg-[#0D1117] flex">
@@ -224,7 +226,7 @@ export default function MissionsPage() {
                 <CheckCircle className="text-green-400" size={20} />
               </div>
               <div>
-                <p className="text-white font-bold text-lg">1</p>
+                <p className="text-white font-bold text-lg">{availableCount}</p>
                 <p className="text-[#8B949E] text-xs">Available Now</p>
               </div>
             </div>
@@ -233,7 +235,7 @@ export default function MissionsPage() {
                 <Star className="text-yellow-400" size={20} />
               </div>
               <div>
-                <p className="text-white font-bold text-lg">5,200</p>
+                <p className="text-white font-bold text-lg">{totalPoints.toLocaleString()}</p>
                 <p className="text-[#8B949E] text-xs">Total Points</p>
               </div>
             </div>

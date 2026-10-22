@@ -1,0 +1,106 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Custom claims are the primary admin check. The Firestore role
+    // fallback keeps existing admins working until claims are backfilled.
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.token.admin == true ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+        )
+      );
+    }
+
+    match /users/{uid} {
+      // Owner and admins can read a single profile. Authenticated players
+      // can list profiles for the current leaderboard query. A dedicated
+      // public leaderboard projection should replace this in a later sprint.
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if signedIn();
+
+      // Registration may only create a normal player with zero progress.
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == 'player'
+        && request.resource.data.totalScore == 0
+        && request.resource.data.missionsCompleted == 0
+        && request.resource.data.level == 1
+        && request.resource.data.isActive == true
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.createdAt is timestamp;
+
+      // Players may only change their display name. Score, level, role,
+      // and progress fields are written by the Admin SDK only.
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() > 0
+        && request.resource.data.displayName.size() <= 80;
+
+      allow delete: if false;
+    }
+
+    // Published mission/scenario content is readable by signed-in players.
+    // Authoring will go through the API, so clients cannot write here.
+    match /missions/{missionId} {
+      allow read: if signedIn() && (resource.data.status == 'published' || isAdmin());
+      allow write: if false;
+    }
+
+    match /scenarios/{scenarioId} {
+      allow read: if signedIn() && (resource.data.status == 'published' || isAdmin());
+      allow write: if false;
+    }
+
+    // Attempts hold answer keys and server-computed scores.
+    match /attempts/{attemptId} {
+      allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    match /progress/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    match /leaderboard/{uid} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /chatLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /aiUsage/{usageId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // Everything else is denied by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

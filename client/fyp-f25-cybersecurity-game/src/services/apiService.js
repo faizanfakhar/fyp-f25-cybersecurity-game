@@ -50,7 +50,23 @@ export const apiRequest = async (path, options = {}) => {
 export const fetchAdminUsers = () => apiRequest("/api/admin/users");
 export const fetchAdminStats = () => apiRequest("/api/admin/stats");
 
-// ─── Player endpoint ─────────────────────────────────────────
-export const fetchMyProfile = () => apiRequest("/api/users/me");
+// ─── Player endpoints ────────────────────────────────────────
+export const fetchMyProfile = () => apiRequest("/api/me");
+
+// ─── Server-authoritative mission attempts ───────────────────
+export const startMissionAttempt = (missionId) =>
+  apiRequest("/api/attempts", {
+    method: "POST",
+    body: JSON.stringify({ missionId }),
+  });
+
+export const submitMissionResponse = (attemptId, itemId, optionId, timeMs = 0) =>
+  apiRequest(`/api/attempts/${attemptId}/responses`, {
+    method: "POST",
+    body: JSON.stringify({ itemId, optionId, timeMs }),
+  });
+
+export const completeMissionAttempt = (attemptId) =>
+  apiRequest(`/api/attempts/${attemptId}/submit`, { method: "POST" });
 
 export { API_BASE_URL };

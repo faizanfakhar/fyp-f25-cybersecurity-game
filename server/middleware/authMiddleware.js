@@ -19,14 +19,17 @@ const verifyToken = async (req, res, next) => {
   }
 };
  
-// Check if authenticated user has admin role in Firestore
+// Check for the admin custom claim first, then fall back to the
+// Firestore role so existing admins keep working during migration.
 const requireAdmin = async (req, res, next) => {
   try {
+    if (req.user.admin === true) return next();
+
     const userDoc = await db.collection("users").doc(req.user.uid).get();
     if (!userDoc.exists || userDoc.data().role !== "admin") {
       return res.status(403).json({ error: "Access denied. Admins only." });
     }
-    next();
+    return next();
   } catch {
     return res.status(500).json({ error: "Failed to verify admin role." });
   }

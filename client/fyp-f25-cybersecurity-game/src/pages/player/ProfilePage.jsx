@@ -6,10 +6,11 @@ import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
+import { levelProgress } from "../../utils/level";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, Star,
-  Zap, TrendingUp, CheckCircle,
+  Zap, CheckCircle,
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -38,7 +39,20 @@ export default function ProfilePage() {
   const level             = userData?.level             ?? 1;
   const totalScore        = userData?.totalScore        ?? 0;
   const missionsCompleted = userData?.missionsCompleted ?? 0;
-  const xpProgress        = totalScore % 1000;
+  const xp = levelProgress(totalScore, level);
+
+  const achievements = ACHIEVEMENTS.map((achievement) => {
+    if (achievement.title === "First Mission") {
+      return { ...achievement, earned: missionsCompleted >= 1 };
+    }
+    if (achievement.title === "On Fire") {
+      return { ...achievement, earned: missionsCompleted >= 3 };
+    }
+    if (achievement.title === "Cyber Defender") {
+      return { ...achievement, earned: totalScore >= 1000 };
+    }
+    return achievement;
+  });
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -138,9 +152,8 @@ export default function ProfilePage() {
                 <Star className="text-yellow-400" size={16} />
               </div>
               <p className="text-3xl font-bold text-white">{totalScore.toLocaleString()}</p>
-              <p className="text-[#8B949E] text-xs mt-2 flex items-center gap-1">
-                <TrendingUp size={12} className="text-green-400" />
-                <span className="text-green-400">Top 15% of players</span>
+              <p className="text-[#8B949E] text-xs mt-2">
+                Keep training to climb the leaderboard.
               </p>
             </div>
 
@@ -153,10 +166,10 @@ export default function ProfilePage() {
               <div className="mt-3">
                 <div className="flex justify-between text-xs text-[#8B949E] mb-1">
                   <span>XP Progress</span>
-                  <span>{xpProgress} / 1000</span>
+                  <span>{xp.current} / {xp.needed}</span>
                 </div>
                 <div className="h-1.5 bg-[#30363D] rounded-full overflow-hidden">
-                  <div className="h-full bg-purple-500 rounded-full" style={{ width: `${xpProgress / 10}%` }} />
+                  <div className="h-full bg-purple-500 rounded-full" style={{ width: `${xp.percent}%` }} />
                 </div>
               </div>
             </div>
@@ -167,7 +180,7 @@ export default function ProfilePage() {
                 <Target className="text-cyan-400" size={16} />
               </div>
               <p className="text-3xl font-bold text-white">{missionsCompleted}</p>
-              <p className="text-[#8B949E] text-xs mt-2">out of 6 total missions</p>
+              <p className="text-[#8B949E] text-xs mt-2">Missions completed</p>
             </div>
           </div>
 
@@ -176,11 +189,11 @@ export default function ProfilePage() {
             <div className="px-6 py-4 border-b border-[#30363D]">
               <h2 className="text-white font-semibold">Achievements</h2>
               <p className="text-[#8B949E] text-xs mt-0.5">
-                {ACHIEVEMENTS.filter(a => a.earned).length} of {ACHIEVEMENTS.length} earned
+                {achievements.filter(a => a.earned).length} of {achievements.length} earned
               </p>
             </div>
             <div className="divide-y divide-[#30363D]">
-              {ACHIEVEMENTS.map((item, idx) => (
+              {achievements.map((item, idx) => (
                 <div
                   key={idx}
                   className={`flex items-center gap-4 px-6 py-4

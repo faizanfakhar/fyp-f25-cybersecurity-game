@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/*.test.js",
+    "set-admin": "node scripts/setAdminClaim.js"
   },
   "keywords": [],
   "author": "",
@@ -16,7 +17,10 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
-    "firebase-admin": "^14.0.0"
+    "express-rate-limit": "^8.7.1",
+    "firebase-admin": "^14.0.0",
+    "helmet": "^8.3.0",
+    "zod": "^4.6.7"
   },
   "allowScripts": {
     "protobufjs@7.6.4": true,

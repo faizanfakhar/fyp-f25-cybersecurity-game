@@ -4,10 +4,13 @@
 // Looks and feels like a real Gmail-style email app
 // ============================================================
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../hooks/useAuth";
-import { saveMissionScore } from "../../services/scoreService";
+import {
+  startMissionAttempt,
+  submitMissionResponse,
+  completeMissionAttempt,
+} from "../../services/apiService";
 import {
   Inbox, Star, Send, Trash2, AlertTriangle,
   ChevronLeft, Search,
@@ -26,7 +29,6 @@ const EMAILS = [
     time: "10:23 AM",
     read: false,
     starred: false,
-    isPhishing: true,
     body: `Dear Valued Customer,
 
 We have detected suspicious activity on your Bank Islami account. Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.
@@ -44,13 +46,6 @@ Failure to verify will result in permanent account suspension.
 
 Regards,
 Bank Islami Security Team`,
-    suspiciousClues: [
-      "Sender domain is 'bankislami-verify.com' — not the official 'bankislami.com'",
-      "Creates urgency with '24 hours' threat",
-      "Link goes to 'bankislami-secure-verify.xyz' — suspicious domain",
-      "Asks for your PIN/Password — banks never ask for this",
-      "Poor grammar and unprofessional tone",
-    ],
     attachments: [],
   },
   {
@@ -62,7 +57,6 @@ Bank Islami Security Team`,
     time: "9:15 AM",
     read: true,
     starred: true,
-    isPhishing: false,
     body: `Hi faizanfakhar,
 
 Your pull request #142 "feat: add authentication system" has been successfully merged into the main branch of fyp-f25-cybersecurity-game.
@@ -72,7 +66,6 @@ View the changes at: https://github.com/faizanfakhar/fyp-f25-cybersecurity-game/
 Thanks for your contribution!
 
 The GitHub Team`,
-    suspiciousClues: [],
     attachments: [],
   },
   {
@@ -84,7 +77,6 @@ The GitHub Team`,
     time: "Yesterday",
     read: false,
     starred: false,
-    isPhishing: true,
     body: `Congratulations!!!
 
 You have been SELECTED for a high-paying remote job offer. Salary: PKR 150,000/month.
@@ -100,13 +92,6 @@ Reply immediately or your position will be given to someone else!
 Send fee of PKR 5,000 to confirm your slot.
 
 HR Department`,
-    suspiciousClues: [
-      "Suspicious domain 'company-jobs-pk.net'",
-      "Asks for personal documents and bank details",
-      "Requires upfront payment — classic scam",
-      "Excessive urgency and pressure tactics",
-      "Unrealistic salary offer",
-    ],
     attachments: [],
   },
   {
@@ -118,7 +103,6 @@ HR Department`,
     time: "Yesterday",
     read: true,
     starred: false,
-    isPhishing: false,
     body: `Hi Faizan,
 
 Your Google Account was just signed in to from a new Windows device. If this was you, you don't need to do anything.
@@ -126,13 +110,15 @@ Your Google Account was just signed in to from a new Windows device. If this was
 If you didn't sign in recently, your account may be compromised. Review activity at myaccount.google.com
 
 The Google Accounts team`,
-    suspiciousClues: [],
     attachments: [],
   },
 ];
 
 // ─── Result Modal ────────────────────────────────────────────
-function ResultModal({ correct, email, onClose, onNext }) {
+function ResultModal({ result, onClose, onNext }) {
+  const { correct, correctOptionId, clues = [], pointsEarned = 0 } = result;
+  const wasPhishing = correctOptionId === "phishing";
+
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="bg-[#161B22] border border-[#30363D] rounded-2xl max-w-lg w-full p-6">
@@ -141,24 +127,28 @@ function ResultModal({ correct, email, onClose, onNext }) {
             <>
               <CheckCircle className="text-green-400 mx-auto mb-3" size={48} />
               <h2 className="text-xl font-bold text-white">Correct! 🎉</h2>
-              <p className="text-green-400 mt-1">+100 points earned</p>
+              <p className="text-green-400 mt-1">
+                {pointsEarned > 0 ? `+${pointsEarned} points earned` : "Already completed — no new points"}
+              </p>
             </>
           ) : (
             <>
               <XCircle className="text-red-400 mx-auto mb-3" size={48} />
               <h2 className="text-xl font-bold text-white">Incorrect!</h2>
-              <p className="text-red-400 mt-1">This was a {email.isPhishing ? "phishing" : "legitimate"} email</p>
+              <p className="text-red-400 mt-1">
+                This was a {wasPhishing ? "phishing" : "legitimate"} email
+              </p>
             </>
           )}
         </div>
 
-        {email.isPhishing && (
+        {wasPhishing && clues.length > 0 && (
           <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 mb-4">
             <p className="text-red-400 font-semibold text-sm mb-2">
               🚨 Phishing Clues in this email:
             </p>
             <ul className="space-y-1">
-              {email.suspiciousClues.map((clue, i) => (
+              {clues.map((clue, i) => (
                 <li key={i} className="text-[#E6EDF3] text-sm flex items-start gap-2">
                   <span className="text-red-400 mt-0.5">•</span>
                   {clue}
@@ -168,7 +158,7 @@ function ResultModal({ correct, email, onClose, onNext }) {
           </div>
         )}
 
-        {!email.isPhishing && (
+        {!wasPhishing && (
           <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4 mb-4">
             <p className="text-green-400 font-semibold text-sm mb-2">
               ✅ This was a legitimate email because:
@@ -213,15 +203,34 @@ export default function PhishingMission() {
   const [result, setResult] = useState(null);
   const [missionComplete, setMissionComplete] = useState(false);
   const [savedResult, setSavedResult] = useState(null);
-  const { user } = useAuth();
+  const [attemptId, setAttemptId] = useState(null);
+  const [starting, setStarting] = useState(true);
+  const [startError, setStartError] = useState("");
+  const [actionError, setActionError] = useState("");
   // Sidebar hamesha open rehta hai — toggle ki zaroorat nahi
   const sidebarOpen = true;
-  // Score ek hi baar save ho — double save se bachne ke liye
-  const savedRef = useRef(false);
+  // Completion ek hi baar call ho — double submit se bachne ke liye
+  const completedRef = useRef(false);
 
-  const phishingEmails = emails.filter(e => e.isPhishing).length;
   const answeredCount = answered.length;
   const totalEmails = emails.length;
+
+  const beginAttempt = async () => {
+    setStarting(true);
+    setStartError("");
+    try {
+      const { attemptId: id } = await startMissionAttempt("phishing");
+      setAttemptId(id);
+    } catch (err) {
+      setStartError(err.message || "Could not start the mission.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  useEffect(() => {
+    beginAttempt();
+  }, []);
 
   const handleEmailClick = (email) => {
     setSelectedEmail(email);
@@ -230,39 +239,89 @@ export default function PhishingMission() {
     ));
   };
 
-  const handleJudge = (isPhishing) => {
-    const correct  = isPhishing === selectedEmail.isPhishing;
-    const newScore = correct ? score + 100 : score;
-    if (correct) setScore(newScore);
-    const newAnswered = [...answered, selectedEmail.id];
-    setAnswered(newAnswered);
-    setResult({ correct, email: selectedEmail });
+  const handleJudge = async (isPhishing) => {
+    if (!attemptId || !selectedEmail) return;
+    setActionError("");
 
-    // Saare emails judge ho gaye — score Firebase me save karo
-    if (newAnswered.length >= totalEmails && user && !savedRef.current) {
-      savedRef.current = true;
-      saveMissionScore(user.uid, newScore).then(res => {
-        setSavedResult(res);
-        console.log("Score saved:", res);
-      });
+    try {
+      const response = await submitMissionResponse(
+        attemptId,
+        selectedEmail.id,
+        isPhishing ? "phishing" : "legitimate"
+      );
+
+      const newAnswered = answered.includes(selectedEmail.id)
+        ? answered
+        : [...answered, selectedEmail.id];
+
+      setAnswered(newAnswered);
+      setScore(response.score);
+      setResult({ ...response, email: selectedEmail });
+
+      if (newAnswered.length >= totalEmails && !completedRef.current) {
+        completedRef.current = true;
+        try {
+          const final = await completeMissionAttempt(attemptId);
+          setSavedResult(final);
+          setScore(final.score);
+        } catch (err) {
+          setSavedResult({ error: err.message || "Could not save your score." });
+        }
+      }
+    } catch (err) {
+      setActionError(err.message || "Could not submit your answer.");
     }
   };
 
   const handleNext = () => {
     setResult(null);
-    const nextEmail = emails.find(e => !answered.includes(e.id) && e.id !== selectedEmail.id);
+    const nextEmail = emails.find((email) => !answered.includes(email.id));
     if (nextEmail) {
       setSelectedEmail(nextEmail);
-    } else if (answered.length + 1 >= totalEmails) {
-      setMissionComplete(true);
     } else {
-      setSelectedEmail(null);
+      setMissionComplete(true);
     }
   };
+
+  if (starting) {
+    return (
+      <div className="min-h-screen bg-[#0D1117] flex items-center justify-center p-4">
+        <div className="text-center">
+          <div className="w-10 h-10 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#8B949E] text-sm">Starting secure mission session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (startError) {
+    return (
+      <div className="min-h-screen bg-[#0D1117] flex items-center justify-center p-4">
+        <div className="bg-[#161B22] border border-[#30363D] rounded-2xl max-w-md w-full p-8 text-center">
+          <AlertTriangle className="text-red-400 mx-auto mb-4" size={40} />
+          <h1 className="text-xl font-bold text-white mb-2">Mission unavailable</h1>
+          <p className="text-[#8B949E] text-sm mb-6">{startError}</p>
+          <button
+            onClick={beginAttempt}
+            className="w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-3 rounded-lg transition-colors"
+          >
+            Try Again
+          </button>
+          <button
+            onClick={() => navigate("/dashboard")}
+            className="mt-3 text-[#8B949E] hover:text-white text-sm transition-colors"
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Mission Complete Screen
   if (missionComplete) {
     const percentage = Math.round((score / (totalEmails * 100)) * 100);
+    const correctCount = Math.round(score / 100);
     return (
       <div className="min-h-screen bg-[#0D1117] flex items-center justify-center p-4">
         <div className="bg-[#161B22] border border-[#30363D] rounded-2xl max-w-md w-full p-8 text-center">
@@ -277,11 +336,15 @@ export default function PhishingMission() {
             <p className="text-[#8B949E] text-sm mt-1">Total Score</p>
           </div>
 
-          {savedResult?.success && (
+          {savedResult?.error ? (
+            <p className="text-red-400 text-sm mb-6">⚠️ {savedResult.error}</p>
+          ) : savedResult ? (
             <p className="text-green-400 text-sm mb-6">
-              ✅ +{savedResult.pointsEarned} points saved to your profile
+              {savedResult.alreadyCompleted
+                ? "You already completed this mission — no new points were added."
+                : `✅ +${savedResult.pointsEarned} points saved to your profile`}
             </p>
-          )}
+          ) : null}
 
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="bg-[#0D1117] rounded-lg p-3">
@@ -293,8 +356,8 @@ export default function PhishingMission() {
               <p className="text-[#8B949E] text-xs">Emails</p>
             </div>
             <div className="bg-[#0D1117] rounded-lg p-3">
-              <p className="text-xl font-bold text-white">{phishingEmails}</p>
-              <p className="text-[#8B949E] text-xs">Phishing</p>
+              <p className="text-xl font-bold text-white">{correctCount}</p>
+              <p className="text-[#8B949E] text-xs">Correct</p>
             </div>
           </div>
 
@@ -326,8 +389,7 @@ export default function PhishingMission() {
       {/* Result Modal */}
       {result && (
         <ResultModal
-          correct={result.correct}
-          email={result.email}
+          result={result}
           onClose={() => setResult(null)}
           onNext={handleNext}
         />
@@ -370,6 +432,14 @@ export default function PhishingMission() {
           </div>
         </div>
       </div>
+
+      {actionError && (
+        <div className="mx-4 mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg
+                        text-red-400 text-sm flex items-center gap-2">
+          <AlertTriangle size={16} />
+          {actionError}
+        </div>
+      )}
 
       {/* Gmail-style Layout */}
       <div className="flex flex-1 overflow-hidden">
@@ -458,12 +528,9 @@ export default function PhishingMission() {
                             ${!email.read ? "bg-[#161B22]" : ""}`}
               >
                 {/* Avatar */}
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center
-                                 flex-shrink-0 text-sm font-bold
-                                 ${email.isPhishing
-                                   ? "bg-red-500/20 text-red-400"
-                                   : "bg-blue-500/20 text-blue-400"
-                                 }`}>
+                <div className="w-8 h-8 rounded-full flex items-center justify-center
+                                flex-shrink-0 text-sm font-bold
+                                bg-blue-500/20 text-blue-400">
                   {email.fromName.charAt(0)}
                 </div>
 
@@ -518,12 +585,9 @@ export default function PhishingMission() {
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <div className={`w-10 h-10 rounded-full flex items-center justify-center
-                                   text-sm font-bold flex-shrink-0
-                                   ${selectedEmail.isPhishing
-                                     ? "bg-red-500/20 text-red-400"
-                                     : "bg-blue-500/20 text-blue-400"
-                                   }`}>
+                  <div className="w-10 h-10 rounded-full flex items-center justify-center
+                                  text-sm font-bold flex-shrink-0
+                                  bg-blue-500/20 text-blue-400">
                     {selectedEmail.fromName.charAt(0)}
                   </div>
                   <div className="flex-1">

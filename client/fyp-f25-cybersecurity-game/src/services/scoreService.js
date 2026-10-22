@@ -1,6 +1,8 @@
 // ============================================================
 // src/services/scoreService.js
-// Handles saving mission scores to Firebase Firestore
+// DEPRECATED: client-side score writes are blocked by Firestore rules.
+// Corporate/Healthcare missions still import this until they are wired to
+// the server-authoritative attempt API in services/apiService.js.
 // ============================================================
 
 import { doc, updateDoc, increment, getDoc } from "firebase/firestore";

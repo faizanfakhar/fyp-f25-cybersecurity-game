@@ -8,10 +8,11 @@ import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
+import { levelProgress } from "../../utils/level";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, Star, Zap, Lock,
-  ChevronRight, Bell, TrendingUp,
+  ChevronRight, Bell,
 } from "lucide-react";
 
 // ─── Sidebar navigation items ────────────────────────────────
@@ -23,19 +24,30 @@ const NAV_ITEMS = [
   { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
 
-// ─── Sample missions data (will come from Firestore later) ───
+// ─── Mission catalogue shown on the dashboard ────────────────
 const MISSIONS = [
   {
     id: 1,
-    title: "Phishing Attack Scenario",
+    title: "Phishing Email Detection",
     sector: "Banking",
     difficulty: "Medium",
-    points: 500,
+    points: 400,
     icon: "🎯",
     available: true,
+    route: "/mission/phishing",
   },
   {
     id: 2,
+    title: "Fake Banking Portal",
+    sector: "Banking",
+    difficulty: "Medium",
+    points: 500,
+    icon: "🏦",
+    available: true,
+    route: "/mission/banking",
+  },
+  {
+    id: 3,
     title: "Corporate Network Breach",
     sector: "Corporate",
     difficulty: "Hard",
@@ -43,22 +55,6 @@ const MISSIONS = [
     icon: "🏢",
     available: false,
   },
-  {
-    id: 3,
-    title: "Healthcare Data Theft",
-    sector: "Healthcare",
-    difficulty: "Hard",
-    points: 1000,
-    icon: "🏥",
-    available: false,
-  },
-];
-
-// ─── Recent activity (will come from Firestore later) ────────
-const RECENT_ACTIVITY = [
-  { action: "Mission Completed", detail: "Phishing Basics",   time: "2 hours ago", icon: "✅" },
-  { action: "Achievement Earned", detail: "First Login Badge", time: "1 day ago",   icon: "🏆" },
-  { action: "Level Up!",          detail: "Level 1 → Level 2", time: "2 days ago",  icon: "⬆️" },
 ];
 
 export default function PlayerDashboard() {
@@ -72,6 +68,8 @@ export default function PlayerDashboard() {
   const level             = userData?.level             ?? 1;
   const totalScore        = userData?.totalScore        ?? 0;
   const missionsCompleted = userData?.missionsCompleted ?? 0;
+  const availableMissions = MISSIONS.filter((mission) => mission.available).length;
+  const xp = levelProgress(totalScore, level);
 
   // ─── Logout handler ─────────────────────────────────────────
   const handleLogout = async () => {
@@ -225,12 +223,12 @@ export default function PlayerDashboard() {
               <div className="mt-3">
                 <div className="flex justify-between text-xs text-[#8B949E] mb-1">
                   <span>XP Progress</span>
-                  <span>{totalScore % 1000} / 1000</span>
+                  <span>{xp.current} / {xp.needed}</span>
                 </div>
                 <div className="h-1.5 bg-[#30363D] rounded-full overflow-hidden">
                   <div
                     className="h-full bg-purple-500 rounded-full transition-all"
-                    style={{ width: `${(totalScore % 1000) / 10}%` }}
+                    style={{ width: `${xp.percent}%` }}
                   />
                 </div>
               </div>
@@ -250,9 +248,8 @@ export default function PlayerDashboard() {
               <p className="text-3xl font-bold text-white">
                 {totalScore.toLocaleString()}
               </p>
-              <p className="text-[#8B949E] text-xs mt-2 flex items-center gap-1">
-                <TrendingUp size={12} />
-                You are in the top 15% of players
+              <p className="text-[#8B949E] text-xs mt-2">
+                Keep training to climb the leaderboard.
               </p>
             </div>
 
@@ -269,7 +266,7 @@ export default function PlayerDashboard() {
               </div>
               <p className="text-3xl font-bold text-white">{missionsCompleted}</p>
               <p className="text-[#8B949E] text-xs mt-2">
-                3 missions available
+                {availableMissions} missions available
               </p>
             </div>
 
@@ -279,8 +276,10 @@ export default function PlayerDashboard() {
           <div>
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-white font-semibold">Available Missions</h2>
-              <button className="text-cyan-400 text-sm hover:text-cyan-300
-                                 transition-colors">
+              <button
+                onClick={() => navigate("/missions")}
+                className="text-cyan-400 text-sm hover:text-cyan-300 transition-colors"
+              >
                 View All →
               </button>
             </div>
@@ -327,8 +326,8 @@ export default function PlayerDashboard() {
                     <p className="text-cyan-400 text-sm font-semibold">
                       +{mission.points} pts
                     </p>
-                    {mission.available ? (
-                      <button onClick={() => navigate("/mission/phishing")}
+                    {mission.available && mission.route ? (
+                      <button onClick={() => navigate(mission.route)}
         className="mt-1 bg-cyan-500 hover:bg-cyan-400
                                          text-black text-xs font-semibold
                                          px-3 py-1 rounded-lg transition-colors">
@@ -346,24 +345,23 @@ export default function PlayerDashboard() {
             </div>
           </div>
 
-          {/* ── Recent Activity ──────────────────────────────── */}
-          <div>
-            <h2 className="text-white font-semibold mb-4">Recent Activity</h2>
-            <div className="bg-[#161B22] border border-[#30363D] rounded-xl
-                            divide-y divide-[#30363D]">
-              {RECENT_ACTIVITY.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-3 p-4">
-                  <span className="text-xl">{item.icon}</span>
-                  <div className="flex-1">
-                    <p className="text-[#E6EDF3] text-sm font-medium">
-                      {item.action}
-                    </p>
-                    <p className="text-[#8B949E] text-xs">{item.detail}</p>
-                  </div>
-                  <p className="text-[#8B949E] text-xs">{item.time}</p>
-                </div>
-              ))}
+          {/* ── Next Step ────────────────────────────────────── */}
+          <div className="bg-gradient-to-r from-cyan-500/10 to-blue-500/10
+                          border border-cyan-500/30 rounded-xl p-5 flex
+                          flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex-1">
+              <h2 className="text-white font-semibold">Ready for the next challenge?</h2>
+              <p className="text-[#8B949E] text-sm mt-1">
+                Browse the mission catalogue and keep building your cyber skills.
+              </p>
             </div>
+            <button
+              onClick={() => navigate("/missions")}
+              className="bg-cyan-500 hover:bg-cyan-400 text-black font-semibold
+                         px-4 py-2 rounded-lg text-sm transition-colors"
+            >
+              Browse Missions
+            </button>
           </div>
 
         </main>

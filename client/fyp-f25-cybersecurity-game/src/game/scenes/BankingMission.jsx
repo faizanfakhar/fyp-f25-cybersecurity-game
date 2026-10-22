@@ -3,10 +3,13 @@
 // Mission 2 — Fake Banking Portal Detection
 // ============================================================
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../hooks/useAuth";
-import { saveMissionScore } from "../../services/scoreService";
+import {
+  startMissionAttempt,
+  submitMissionResponse,
+  completeMissionAttempt,
+} from "../../services/apiService";
 import {
   ChevronLeft, Shield, CheckCircle, XCircle,
   AlertTriangle, Lock, Globe, Eye, EyeOff, RefreshCw,
@@ -14,7 +17,7 @@ import {
 
 const SCENARIOS = [
   {
-    id: 1, isFake: true,
+    id: 1,
     bankName: "HBL Bank",
     url: "https://hbl-secure-login.xyz/account/signin",
     ssl: false, sslText: "Not Secure",
@@ -25,15 +28,9 @@ const SCENARIOS = [
     fields: ["Customer ID", "Password", "PIN"],
     notice: "⚠️ Your account has been temporarily suspended. Login immediately to restore access.",
     footer: "© 2024 HBL Bank Pakistan. All Rights Reserved.",
-    clues: [
-      "URL domain is 'hbl-secure-login.xyz' — not official 'hbl.com'",
-      "No SSL certificate — shows 'Not Secure' in browser",
-      "Asks for PIN along with password — real banks don't do this",
-      "Creates urgency with 'account suspended' message",
-    ],
   },
   {
-    id: 2, isFake: false,
+    id: 2,
     bankName: "Meezan Bank",
     url: "https://www.meezanbank.com/internet-banking/login",
     ssl: true, sslText: "Secure",
@@ -44,10 +41,9 @@ const SCENARIOS = [
     fields: ["User ID", "Password"],
     notice: null,
     footer: "© 2024 Meezan Bank Limited. All Rights Reserved.",
-    clues: [],
   },
   {
-    id: 3, isFake: true,
+    id: 3,
     bankName: "UBL United Bank",
     url: "http://ubl-banking-secure.pk.net/login/verify",
     ssl: false, sslText: "Not Secure",
@@ -58,15 +54,9 @@ const SCENARIOS = [
     fields: ["Account Number", "Password", "CNIC Number", "OTP"],
     notice: "🔴 URGENT: Your account will be blocked in 24 hours. Verify now!",
     footer: "© UBL Bank Verification Portal 2024",
-    clues: [
-      "URL uses HTTP not HTTPS — completely insecure",
-      "Domain is 'ubl-banking-secure.pk.net' — not official 'ubl.com'",
-      "Asks for CNIC number — banks never ask for this online",
-      "Extremely urgent language designed to panic users",
-    ],
   },
   {
-    id: 4, isFake: false,
+    id: 4,
     bankName: "Allied Bank",
     url: "https://www.abl.com/internet-banking/login",
     ssl: true, sslText: "Secure",
@@ -77,10 +67,9 @@ const SCENARIOS = [
     fields: ["User ID", "Password"],
     notice: null,
     footer: "© 2024 Allied Bank Limited. Regulated by State Bank of Pakistan.",
-    clues: [],
   },
   {
-    id: 5, isFake: true,
+    id: 5,
     bankName: "MCB Bank",
     url: "https://mcb-account-verify.com/secure/login.php",
     ssl: true, sslText: "Secure",
@@ -91,12 +80,6 @@ const SCENARIOS = [
     fields: ["Username", "Password", "ATM Card Number", "Card PIN"],
     notice: "Your account security needs to be updated. Enter your card details below.",
     footer: "© MCB Bank Security Department 2024",
-    clues: [
-      "Domain is 'mcb-account-verify.com' — not official 'mcb.com.pk'",
-      "Asks for ATM card number and PIN — never give this online",
-      "Even though SSL is present, the domain is wrong",
-      "Requests card details that legitimate banks never ask for online",
-    ],
   },
 ];
 
@@ -205,21 +188,24 @@ function BankPortal({ scenario }) {
   );
 }
 
-function ResultModal({ correct, scenario, onClose, onNext }) {
+function ResultModal({ result, onClose, onNext }) {
+  const { correct, correctOptionId, clues = [], pointsEarned = 0 } = result;
+  const wasFake = correctOptionId === "fake";
+
   return (
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="bg-[#161B22] border border-[#30363D] rounded-2xl max-w-lg w-full p-6">
         <div className="text-center mb-6">
           {correct
-            ? <><CheckCircle className="text-green-400 mx-auto mb-3" size={48} /><h2 className="text-xl font-bold text-white">Correct! 🎉</h2><p className="text-green-400 mt-1">+100 points earned</p></>
-            : <><XCircle className="text-red-400 mx-auto mb-3" size={48} /><h2 className="text-xl font-bold text-white">Incorrect!</h2><p className="text-red-400 mt-1">This was a {scenario.isFake ? "fake" : "legitimate"} banking portal</p></>
+            ? <><CheckCircle className="text-green-400 mx-auto mb-3" size={48} /><h2 className="text-xl font-bold text-white">Correct! 🎉</h2><p className="text-green-400 mt-1">{pointsEarned > 0 ? `+${pointsEarned} points earned` : "Already completed — no new points"}</p></>
+            : <><XCircle className="text-red-400 mx-auto mb-3" size={48} /><h2 className="text-xl font-bold text-white">Incorrect!</h2><p className="text-red-400 mt-1">This was a {wasFake ? "fake" : "legitimate"} banking portal</p></>
           }
         </div>
-        {scenario.isFake ? (
+        {wasFake ? (
           <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 mb-4">
             <p className="text-red-400 font-semibold text-sm mb-2">🚨 Red Flags:</p>
             <ul className="space-y-1.5">
-              {scenario.clues.map((clue, i) => (
+              {clues.map((clue, i) => (
                 <li key={i} className="text-[#E6EDF3] text-sm flex items-start gap-2">
                   <span className="text-red-400 mt-0.5">•</span>{clue}
                 </li>
@@ -247,32 +233,69 @@ function ResultModal({ correct, scenario, onClose, onNext }) {
 }
 
 export default function BankingMission() {
-  const navigate            = useNavigate();
-  const { user }            = useAuth();
+  const navigate = useNavigate();
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answered, setAnswered]     = useState([]);
   const [score, setScore]           = useState(0);
   const [result, setResult]         = useState(null);
   const [complete, setComplete]     = useState(false);
+  const [attemptId, setAttemptId]   = useState(null);
+  const [starting, setStarting]     = useState(true);
+  const [startError, setStartError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [savedResult, setSavedResult] = useState(null);
+  const completedRef = useRef(false);
 
   const scenario = SCENARIOS[currentIdx];
 
-  const handleJudge = (isFake) => {
-    const correct   = isFake === scenario.isFake;
-    const newScore  = correct ? score + 100 : score;
-    if (correct) setScore(newScore);
-    const newAnswered = [...answered, scenario.id];
-    setAnswered(newAnswered);
-    setResult({ correct, scenario });
+  const beginAttempt = async () => {
+    setStarting(true);
+    setStartError("");
+    try {
+      const { attemptId: id } = await startMissionAttempt("banking");
+      setAttemptId(id);
+    } catch (err) {
+      setStartError(err.message || "Could not start the mission.");
+    } finally {
+      setStarting(false);
+    }
+  };
 
-    if (newAnswered.length >= SCENARIOS.length) {
-      // Save score to Firebase
-      if (user) {
-        saveMissionScore(user.uid, newScore).then(res => {
-          console.log("Score saved:", res);
-        });
+  useEffect(() => {
+    beginAttempt();
+  }, []);
+
+  const handleJudge = async (isFake) => {
+    if (!attemptId) return;
+    setActionError("");
+
+    try {
+      const response = await submitMissionResponse(
+        attemptId,
+        scenario.id,
+        isFake ? "fake" : "legitimate"
+      );
+
+      const newAnswered = answered.includes(scenario.id)
+        ? answered
+        : [...answered, scenario.id];
+
+      setAnswered(newAnswered);
+      setScore(response.score);
+      setResult(response);
+
+      if (newAnswered.length >= SCENARIOS.length && !completedRef.current) {
+        completedRef.current = true;
+        try {
+          const final = await completeMissionAttempt(attemptId);
+          setSavedResult(final);
+          setScore(final.score);
+        } catch (err) {
+          setSavedResult({ error: err.message || "Could not save your score." });
+        }
       }
-      setTimeout(() => setComplete(true), 500);
+    } catch (err) {
+      setActionError(err.message || "Could not submit your answer.");
     }
   };
 
@@ -285,8 +308,44 @@ export default function BankingMission() {
     }
   };
 
+  if (starting) {
+    return (
+      <div className="min-h-screen bg-[#0D1117] flex items-center justify-center p-4">
+        <div className="text-center">
+          <div className="w-10 h-10 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-[#8B949E] text-sm">Starting secure mission session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (startError) {
+    return (
+      <div className="min-h-screen bg-[#0D1117] flex items-center justify-center p-4">
+        <div className="bg-[#161B22] border border-[#30363D] rounded-2xl max-w-md w-full p-8 text-center">
+          <AlertTriangle className="text-red-400 mx-auto mb-4" size={40} />
+          <h1 className="text-xl font-bold text-white mb-2">Mission unavailable</h1>
+          <p className="text-[#8B949E] text-sm mb-6">{startError}</p>
+          <button
+            onClick={beginAttempt}
+            className="w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-3 rounded-lg transition-colors"
+          >
+            Try Again
+          </button>
+          <button
+            onClick={() => navigate("/dashboard")}
+            className="mt-3 text-[#8B949E] hover:text-white text-sm transition-colors"
+          >
+            Return to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (complete) {
     const pct = Math.round((score / (SCENARIOS.length * 100)) * 100);
+    const correctCount = Math.round(score / 100);
     return (
       <div className="min-h-screen bg-[#0D1117] flex items-center justify-center p-4">
         <div className="bg-[#161B22] border border-[#30363D] rounded-2xl max-w-md w-full p-8 text-center">
@@ -294,14 +353,25 @@ export default function BankingMission() {
           <h1 className="text-2xl font-bold text-white mb-2">Mission Complete!</h1>
           <p className="text-[#8B949E] mb-6">Fake Banking Portal Detection</p>
           <div className="bg-[#0D1117] rounded-xl p-4 mb-6">
-            <p className="text-4xl font-bold text-cyan-400">{score}</p>
+            <p className="text-4xl font-bold text-cyan-400">{savedResult?.score ?? score}</p>
             <p className="text-[#8B949E] text-sm mt-1">Points Earned This Mission</p>
           </div>
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="bg-[#0D1117] rounded-lg p-3"><p className="text-xl font-bold text-white">{pct}%</p><p className="text-[#8B949E] text-xs">Accuracy</p></div>
             <div className="bg-[#0D1117] rounded-lg p-3"><p className="text-xl font-bold text-white">{SCENARIOS.length}</p><p className="text-[#8B949E] text-xs">Portals</p></div>
-            <div className="bg-[#0D1117] rounded-lg p-3"><p className="text-xl font-bold text-white">{SCENARIOS.filter(s => s.isFake).length}</p><p className="text-[#8B949E] text-xs">Fake Sites</p></div>
+            <div className="bg-[#0D1117] rounded-lg p-3"><p className="text-xl font-bold text-white">{correctCount}</p><p className="text-[#8B949E] text-xs">Correct</p></div>
           </div>
+          {savedResult?.error ? (
+            <p className="text-red-400 text-sm mb-6">⚠️ {savedResult.error}</p>
+          ) : savedResult ? (
+            <p className="text-green-400 text-sm mb-6">
+              {savedResult.alreadyCompleted
+                ? "You already completed this mission — no new points were added."
+                : `✅ +${savedResult.pointsEarned} points saved to your profile`}
+            </p>
+          ) : (
+            <p className="text-[#8B949E] text-sm mb-6">Finalizing your score…</p>
+          )}
           <div className={`p-3 rounded-lg mb-6 text-sm ${pct >= 80 ? "bg-green-500/10 text-green-400 border border-green-500/30" : "bg-yellow-500/10 text-yellow-400 border border-yellow-500/30"}`}>
             {pct >= 80 ? "Excellent! You can spot fake banking portals effectively." : "Keep practicing to improve your detection skills."}
           </div>
@@ -316,7 +386,7 @@ export default function BankingMission() {
 
   return (
     <div className="min-h-screen bg-[#0D1117] flex flex-col">
-      {result && <ResultModal correct={result.correct} scenario={result.scenario} onClose={() => setResult(null)} onNext={handleNext} />}
+      {result && <ResultModal result={result} onClose={() => setResult(null)} onNext={handleNext} />}
 
       <div className="bg-[#161B22] border-b border-[#30363D] px-6 py-3 flex items-center gap-4 sticky top-0 z-40">
         <button onClick={() => navigate("/dashboard")} className="text-[#8B949E] hover:text-white transition-colors flex items-center gap-1">
@@ -339,6 +409,14 @@ export default function BankingMission() {
           </div>
         </div>
       </div>
+
+      {actionError && (
+        <div className="mx-6 mt-4 p-3 bg-red-500/10 border border-red-500/30 rounded-lg
+                        text-red-400 text-sm flex items-center gap-2">
+          <AlertTriangle size={16} />
+          {actionError}
+        </div>
+      )}
 
       <div className="flex-1 p-6 max-w-4xl mx-auto w-full">
         <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-4 mb-6 flex items-start gap-3">
@@ -367,14 +445,14 @@ export default function BankingMission() {
           <p className="text-white font-semibold text-sm mb-3">🔍 What to Check:</p>
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: "URL Domain",       value: scenario.url.split("/")[2],               suspicious: scenario.isFake },
-              { label: "SSL Certificate",  value: scenario.sslText,                          suspicious: !scenario.ssl   },
-              { label: "Fields Requested", value: scenario.fields.join(", "),                suspicious: scenario.fields.length > 2 },
-              { label: "Urgency Message",  value: scenario.notice ? "Yes ⚠️" : "None ✅",   suspicious: !!scenario.notice },
+              { label: "URL Domain",       value: scenario.url.split("/")[2] },
+              { label: "SSL Certificate",  value: scenario.sslText },
+              { label: "Fields Requested", value: scenario.fields.join(", ") },
+              { label: "Urgency Message",  value: scenario.notice ? "Yes" : "None" },
             ].map((item, idx) => (
               <div key={idx} className="bg-[#0D1117] rounded-lg p-3">
                 <p className="text-[#8B949E] text-xs mb-1">{item.label}</p>
-                <p className={`text-xs font-medium ${item.suspicious ? "text-red-400" : "text-green-400"}`}>{item.value}</p>
+                <p className="text-[#E6EDF3] text-xs font-medium">{item.value}</p>
               </div>
             ))}
           </div>

@@ -3,7 +3,7 @@
 // Stats cards, Recharts chart, Users table
 // ============================================================
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate }         from "react-router-dom";
 import { signOut }             from "firebase/auth";
 import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
@@ -29,17 +29,6 @@ const ADMIN_NAV = [
   { icon: Settings,        label: "Settings",  active: false },
 ];
 
-// ─── Sample chart data (replace with real data later) ────────
-const CHART_DATA = [
-  { day: "Mon", users: 12, missions: 34 },
-  { day: "Tue", users: 19, missions: 52 },
-  { day: "Wed", users: 15, missions: 41 },
-  { day: "Thu", users: 27, missions: 68 },
-  { day: "Fri", users: 32, missions: 85 },
-  { day: "Sat", users: 24, missions: 61 },
-  { day: "Sun", users: 18, missions: 47 },
-];
-
 // ─── Level badge component ────────────────────────────────────
 const LevelBadge = ({ level }) => {
   const colors = {
@@ -59,7 +48,12 @@ export default function AdminDashboard() {
   const navigate           = useNavigate();
   const { user, userData } = useAuth();
   const [users,        setUsers]        = useState([]);
-  const [stats,        setStats]        = useState({ totalUsers: 0, totalMissions: 0, avgScore: 0 });
+  const [stats,        setStats]        = useState({
+    totalUsers: 0,
+    totalMissions: 0,
+    avgScore: 0,
+    weeklyActivity: [],
+  });
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [apiOffline,   setApiOffline]   = useState(false);
   const [loggingOut,   setLoggingOut]   = useState(false);
@@ -69,50 +63,51 @@ export default function AdminDashboard() {
   // ─── Fetch users + stats ────────────────────────────────────
   // Pehle backend API (server-side admin authorization ke saath),
   // agar server nahi chal raha to Firestore se direct fallback
-  useEffect(() => {
-    const loadData = async () => {
-      setLoadingUsers(true);
+  const loadData = useCallback(async () => {
+    setLoadingUsers(true);
+    try {
+      // ── Backend API ─────────────────────────────────────────
+      const { users: apiUsers } = await fetchAdminUsers();
+      const apiStats = await fetchAdminStats();
+
+      setUsers(apiUsers);
+      setStats({
+        totalUsers: apiStats.totalUsers,
+        totalMissions: apiStats.totalMissions,
+        avgScore: apiStats.avgScore,
+        weeklyActivity: apiStats.weeklyActivity || [],
+      });
+      setApiOffline(false);
+    } catch (err) {
+      console.error("Admin API error:", err);
+
+      // ── Fallback: Firestore se seedha padho ─────────────────
+      setApiOffline(true);
       try {
-        // ── Backend API ───────────────────────────────────────
-        const { users: apiUsers } = await fetchAdminUsers();
-        const apiStats            = await fetchAdminStats();
+        const q = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(10));
+        const snapshot = await getDocs(q);
+        setUsers(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
 
-        setUsers(apiUsers);
-        setStats({
-          totalUsers:    apiStats.totalUsers,
-          totalMissions: apiStats.totalMissions,
-          avgScore:      apiStats.avgScore,
-        });
-        setApiOffline(false);
-      } catch (err) {
-        console.error("Admin API error:", err);
+        const fullSnapshot = await getDocs(collection(db, "users"));
+        const allDocs = fullSnapshot.docs.map((d) => d.data());
+        const totalUsers = allDocs.length;
+        const totalMissions = allDocs.reduce((sum, u) => sum + (u.missionsCompleted || 0), 0);
+        const avgScore = totalUsers > 0
+          ? Math.round(allDocs.reduce((sum, u) => sum + (u.totalScore || 0), 0) / totalUsers)
+          : 0;
 
-        // ── Fallback: Firestore se seedha padho ───────────────
-        setApiOffline(true);
-        try {
-          const q        = query(collection(db, "users"), orderBy("createdAt", "desc"), limit(10));
-          const snapshot = await getDocs(q);
-          setUsers(snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() })));
-
-          const fullSnapshot  = await getDocs(collection(db, "users"));
-          const allDocs       = fullSnapshot.docs.map((d) => d.data());
-          const totalUsers    = allDocs.length;
-          const totalMissions = allDocs.reduce((sum, u) => sum + (u.missionsCompleted || 0), 0);
-          const avgScore      = totalUsers > 0
-            ? Math.round(allDocs.reduce((sum, u) => sum + (u.totalScore || 0), 0) / totalUsers)
-            : 0;
-
-          setStats({ totalUsers, totalMissions, avgScore });
-        } catch (fallbackErr) {
-          console.error("Firestore fallback error:", fallbackErr);
-        }
-      } finally {
-        setLoadingUsers(false);
+        setStats({ totalUsers, totalMissions, avgScore, weeklyActivity: [] });
+      } catch (fallbackErr) {
+        console.error("Firestore fallback error:", fallbackErr);
       }
-    };
-
-    loadData();
+    } finally {
+      setLoadingUsers(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // ─── Logout handler ──────────────────────────────────────────
   const handleLogout = async () => {
@@ -288,15 +283,22 @@ export default function AdminDashboard() {
                   New users and missions completed this week
                 </p>
               </div>
-              <button className="flex items-center gap-1.5 text-[#8B949E] text-xs
-                                 hover:text-white transition-colors">
+              <button
+                onClick={loadData}
+                className="flex items-center gap-1.5 text-[#8B949E] text-xs hover:text-white transition-colors"
+              >
                 <RefreshCw size={14} />
                 Refresh
               </button>
             </div>
 
+            {stats.weeklyActivity.length === 0 ? (
+              <div className="h-[220px] flex items-center justify-center text-[#8B949E] text-sm">
+                No activity in the last 7 days.
+              </div>
+            ) : (
             <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={CHART_DATA}>
+              <LineChart data={stats.weeklyActivity}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#30363D" />
                 <XAxis
                   dataKey="day"
@@ -336,6 +338,7 @@ export default function AdminDashboard() {
                 />
               </LineChart>
             </ResponsiveContainer>
+            )}
 
             {/* Legend */}
             <div className="flex items-center gap-6 mt-2">

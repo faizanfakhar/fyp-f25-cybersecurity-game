@@ -16,13 +16,14 @@ Chaar parts hain:
 | **AI service** | `ai-service/` | Python + FastAPI | Internal AI/ML — scenario generation, chatbot, mastery (scaffold) |
 
 **Data ka source of truth Firebase hai** (Firestore + Auth). Web aur mobile
-dono Firebase client SDK use karte hain — leaderboard, missions, profile aur
-scores sab wahan se aate hain.
+dono Firebase client SDK use karte hain — profile, published content aur
+leaderboard wahan se aate hain.
 
-Server sirf **admin panel** ke liye hai. Uska kaam hai Firebase ID token
-verify karke admin role check karna, phir users list aur platform stats
-dena. Ye authorization server side hota hai, sirf React route guard par
-nahi.
+**Scoring aur domain writes Express API se hote hain.** Client sirf mission
+choices bhejta hai; server answer key check karke score, level aur progress
+Admin SDK se update karta hai. Firestore rules client ko score, role,
+attempts aur progress write karne se rok dete hain. Admin endpoints bhi
+server side authorize hote hain (`verifyToken` + `requireAdmin`).
 
 ```
 Browser ──► React web app ──┬──► Firebase Auth + Firestore (data)
@@ -37,8 +38,8 @@ Browser ──► React web app ──┬──► Firebase Auth + Firestore (da
 
 - **Auth** — email/password sign-up, sign-in, logout; `player` aur `admin` roles
 - **Missions** — phishing email detection, fake banking portal detection
-- **Score system** — har mission ka score Firestore me save hota hai, level
-  total score se calculate hota hai
+- **Score system** — server-authoritative scoring; first completion points
+  award karta hai, replay par 0 points, level total score se calculate hota hai
 - **Leaderboard** — top players, live Firestore query se
 - **Admin panel** — users list, platform stats, weekly activity chart
 
@@ -52,9 +53,10 @@ cd client/fyp-f25-cybersecurity-game
 npm install
 npm run dev          # http://localhost:5173
 
-# 2. Server (admin panel ke liye)
+# 2. Server (scoring API + admin panel)
 cd server
 npm install
+cp .env.example .env  # Firebase service account values
 npm start            # http://localhost:5001
 
 # 3. AI service (optional until AI features are wired)
@@ -85,17 +87,18 @@ hardcoded hai.
 
 ## Security Notes
 
-- Admin role kabhi client side set nahi hota — registration hamesha
-  `role: "player"` likhta hai, admin role manually Firestore Console se
-  set hota hai.
-- Admin API ka access server side authorize hota hai (`verifyToken` +
-  `requireAdmin` middleware).
+- Players cannot write scores, levels, roles, attempts, or progress directly
+  to Firestore. Those writes go through the Express API using the Firebase
+  Admin SDK.
+- Registration creates a `player` document with zero progress. Admin access
+  uses the `admin: true` custom claim, with a Firestore role fallback during
+  migration. Set it with `npm run set-admin -- <uid-or-email>`.
+- Firestore rules and indexes live in `firebase/`. Deploy them with
+  `firebase deploy --only firestore:rules,firestore:indexes`.
 - `.env` files git-ignored hain, `.DS_Store` bhi.
 
-**Jaani-boojh kar chhoda gaya:** score abhi bhi client-side calculate hota
-hai, matlab technically ek user apna score manually update kar sakta hai.
-Cheat-proof scoring ke liye score calculation server side (ya Firebase
-Cloud Functions me) move karna hoga. Ye future work ke liye noted hai.
+Sprint 0 details, API endpoints, and remaining limitations:
+[docs/sprint-0.md](./docs/sprint-0.md).
 
 ## License
 

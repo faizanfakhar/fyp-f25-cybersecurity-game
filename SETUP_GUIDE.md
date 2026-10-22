@@ -12,7 +12,8 @@ npm install
 ```
 
 ### Server (Node.js) ke liye:
-> Admin panel ke liye zaroori hai — user list aur stats server se aate hain.
+> Scoring API aur admin panel dono ke liye zaroori hai — mission attempts
+> server side score hote hain.
 ```bash
 cd server
 npm install
@@ -76,10 +77,14 @@ fyp-f25-cybersecurity-game/
 │       └── services/                    ← firebase.js, scoreService.js, apiService.js
 │
 ├── server/                              ← Express + Firebase Admin (backend)
-│   ├── index.js
-│   ├── services/firebaseAdmin.js
-│   ├── middleware/authMiddleware.js
-│   └── routes/                          ← userRoutes.js, adminRoutes.js
+│   ├── app.js                           ← middleware + route mounting
+│   ├── index.js                         ← server listener
+│   ├── content/missions.js              ← server-side answer keys
+│   ├── services/                        ← firebaseAdmin, scoring, attempts
+│   ├── middleware/                      ← auth, validation, errors
+│   └── routes/                          ← user, admin, attempt routes
+│
+├── firebase/                            ← Firestore rules + indexes
 │
 └── mobile/                              ← React Native / Expo app
     └── src/
@@ -131,12 +136,18 @@ npm run dev
 ```
 App chalegi: http://localhost:5173
 
-### Server (Terminal 2) — admin panel ke liye zaroori:
+### Server (Terminal 2) — scoring API + admin panel:
 ```bash
 cd server
+cp .env.example .env   # pehli baar: service account values bharo
 npm start
 ```
 API chalegi: http://localhost:5001
+
+### Firestore rules deploy (pehli baar / rules change par):
+```bash
+firebase deploy --only firestore:rules,firestore:indexes
+```
 
 ### Mobile (Terminal 3) — optional:
 ```bash
@@ -157,10 +168,13 @@ npx expo start
 3. Firestore Console mein check karo — user document ban gaya?
 4. Logout karo
 5. Login karo — /dashboard pe aana chahiye
-6. Admin role set karo (Firestore mein manually)
-7. Admin email se login karo — /admin pe aana chahiye
+6. Admin access do: `cd server && npm run set-admin -- <uid-or-email>`
+7. Admin email se dobara login karo — /admin pe aana chahiye
 8. Server chal raha hai to `curl http://localhost:5001/api/health` par
-   `{"status":"Server is running ✅"}` dikhna chahiye
+   `{"status":"ok","service":"sentinel-api",...}` dikhna chahiye
+9. Mission complete karo — score server API se save hoga, browser console se
+   Firestore `users` document mein score manually badalne ki koshish fail honi
+   chahiye (rules deployed hone ke baad)
 
 ---
 
@@ -171,7 +185,7 @@ npx expo start
 | "Module not found: firebase" | `npm install firebase` client folder mein |
 | "Module not found: recharts" | `npm install recharts` client folder mein |
 | "Cannot read env variables" | .env file client/fyp-f25-cybersecurity-game/ ki root mein hai? |
-| Admin page nahi khul raha | Firestore mein role: "admin" set kiya? |
+| Admin page nahi khul raha | `npm run set-admin -- <uid-or-email>` chalao, phir sign out/in karo |
 | CORS error console mein | server/.env mein CLIENT_URL sahi hai? |
 | Admin page par "API OFFLINE" | Server nahi chal raha — `cd server && npm start` |
 | "Failed to fetch" admin page par | client/.env ka VITE_API_BASE_URL aur server/.env ka PORT match nahi kar rahe |
