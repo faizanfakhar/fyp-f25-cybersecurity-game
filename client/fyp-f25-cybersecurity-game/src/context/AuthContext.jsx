@@ -1,15 +1,14 @@
 // ============================================================
 // AuthContext.jsx — Poori app ka auth state yahan manage hota hai
-// useAuth() hook se kisi bhi component mein user, role aur
-// userData milta hai
+// useAuth() hook (src/hooks/useAuth.js) se kisi bhi component
+// mein user, role aur userData milta hai
 // ============================================================
 
-import { createContext, useContext, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
-
-const AuthContext = createContext({});
+import { AuthContext } from "./authContextValue";
 
 export function AuthProvider({ children }) {
   const [user,     setUser]     = useState(null); // Firebase user object
@@ -70,6 +69,3 @@ export function AuthProvider({ children }) {
     </AuthContext.Provider>
   );
 }
-
-// Custom hook — har jagah se easily use kar sako
-export const useAuth = () => useContext(AuthContext);

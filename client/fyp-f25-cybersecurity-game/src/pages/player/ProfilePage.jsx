@@ -5,7 +5,7 @@
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, Star,

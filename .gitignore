@@ -18,6 +18,17 @@ node_modules*/
 dist/
 build/
 
+# Python (AI service)
+.venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
 # Firebase service account key — kabhi commit mat karo
 # (sirf key wali file ignore karni hai, saare .json nahi!)
 firebase-service-account*.json

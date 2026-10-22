@@ -6,7 +6,7 @@
 
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 import { saveMissionScore } from "../../services/scoreService";
 import {
   Inbox, Star, Send, Trash2, AlertTriangle,

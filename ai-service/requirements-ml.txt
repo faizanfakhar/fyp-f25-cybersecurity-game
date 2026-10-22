@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# Optional ML track: Bayesian Knowledge Tracing helpers and phishing classifier
+numpy>=2.1,<3.0
+pandas>=2.2,<3.0
+scikit-learn>=1.5,<2.0

@@ -9,7 +9,7 @@ import { signOut }             from "firebase/auth";
 import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { auth, db }            from "../../services/firebase";
 import { fetchAdminUsers, fetchAdminStats } from "../../services/apiService";
-import { useAuth }             from "../../context/AuthContext";
+import { useAuth }             from "../../hooks/useAuth";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,

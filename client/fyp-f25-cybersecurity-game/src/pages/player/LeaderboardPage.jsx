@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { auth, db } from "../../services/firebase";
-import { useAuth } from "../../context/AuthContext";
+import { useAuth } from "../../hooks/useAuth";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, TrendingUp,
@@ -30,12 +30,10 @@ const RANK_COLORS = {
 
 export default function LeaderboardPage() {
   const navigate = useNavigate();
-  const { user, userData, role } = useAuth();
+  const { user, role } = useAuth();
   const [players, setPlayers]   = useState([]);
   const [loading, setLoading]   = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
-
-  const displayName = userData?.displayName || user?.displayName || "Player";
 
   useEffect(() => {
     const fetchPlayers = async () => {
@@ -61,7 +59,7 @@ export default function LeaderboardPage() {
     try {
       await signOut(auth);
       navigate("/login");
-    } catch (err) {
+    } catch {
       setLoggingOut(false);
     }
   };
