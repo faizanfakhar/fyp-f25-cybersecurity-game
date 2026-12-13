@@ -7,8 +7,7 @@ import LoginPage        from "./pages/auth/LoginPage";
 import RegisterPage     from "./pages/auth/RegisterPage";
 import PlayerDashboard  from "./pages/player/PlayerDashboard";
 import AdminDashboard   from "./pages/admin/AdminDashboard";
-import BankingMission  from "./game/scenes/BankingMission";
-import PhishingMission  from "./game/scenes/PhishingMission";
+import MissionRunner    from "./game/MissionRunner";
 import MissionsPage     from "./pages/player/MissionsPage";
 import LeaderboardPage  from "./pages/player/LeaderboardPage";
 import ProfilePage      from "./pages/player/ProfilePage";
@@ -25,8 +24,8 @@ export default function App() {
           <Route path="/missions"    element={<ProtectedRoute><MissionsPage /></ProtectedRoute>} />
           <Route path="/leaderboard" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
           <Route path="/profile"     element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-          <Route path="/mission/banking"  element={<ProtectedRoute><BankingMission /></ProtectedRoute>} />
-          <Route path="/mission/phishing" element={<ProtectedRoute><PhishingMission /></ProtectedRoute>} />
+          <Route path="/mission/:missionId" element={<ProtectedRoute><MissionRunner /></ProtectedRoute>} />
+          <Route path="/world/:missionId" element={<ProtectedRoute><MissionRunner world /></ProtectedRoute>} />
           <Route path="/admin"       element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="*"            element={<Navigate to="/login" replace />} />
         </Routes>

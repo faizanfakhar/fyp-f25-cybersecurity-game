@@ -13,11 +13,12 @@ Chaar parts hain:
 | **Web** | `client/fyp-f25-cybersecurity-game/` | React + Vite + Tailwind | Player dashboard, missions, leaderboard, profile, admin panel |
 | **Mobile** | `mobile/` | React Native + Expo | Same player experience, mobile screens |
 | **Backend** | `server/` | Express + Firebase Admin | Public API — auth, scoring, missions, admin |
-| **AI service** | `ai-service/` | Python + FastAPI | Internal AI/ML — scenario generation, chatbot, mastery (scaffold) |
+| **AI service** | `ai-service/` | Python + FastAPI | Internal AI/ML — scenario generation, validation, chatbot, mastery (ML track) |
 
 **Data ka source of truth Firebase hai** (Firestore + Auth). Web aur mobile
-dono Firebase client SDK use karte hain — profile, published content aur
-leaderboard wahan se aate hain.
+dono Firebase client SDK use karte hain — profile aur leaderboard wahan se aate
+hain. Published AI scenarios Express API se aate hain taake answer keys browser
+tak na pahunchein.
 
 **Scoring aur domain writes Express API se hote hain.** Client sirf mission
 choices bhejta hai; server answer key check karke score, level aur progress
@@ -38,10 +39,15 @@ Browser ──► React web app ──┬──► Firebase Auth + Firestore (da
 
 - **Auth** — email/password sign-up, sign-in, logout; `player` aur `admin` roles
 - **Missions** — phishing email detection, fake banking portal detection
+- **AI scenario bank** — FastAPI generates validated drafts, admins review/edit,
+  and only `published` scenarios reach the player content API
+- **AI assistant** — contextual hints inside missions; direct answers are
+  filtered and OpenAI failures use an offline fallback
 - **Score system** — server-authoritative scoring; first completion points
   award karta hai, replay par 0 points, level total score se calculate hota hai
 - **Leaderboard** — top players, live Firestore query se
-- **Admin panel** — users list, platform stats, weekly activity chart
+- **Admin panel** — users, platform stats, weekly activity chart, and scenario
+  generation/review/publish workflow
 
 ## Quick Start
 
@@ -59,7 +65,7 @@ npm install
 cp .env.example .env  # Firebase service account values
 npm start            # http://localhost:5001
 
-# 3. AI service (optional until AI features are wired)
+# 3. AI service (scenario generation + in-game assistant)
 cd ai-service
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements-dev.txt -r requirements-ml.txt
@@ -90,6 +96,11 @@ hardcoded hai.
 - Players cannot write scores, levels, roles, attempts, or progress directly
   to Firestore. Those writes go through the Express API using the Firebase
   Admin SDK.
+- Scenario documents contain answer keys and are denied to all browser clients.
+  Players receive a safe projection from `/api/scenarios`; admins manage content
+  through `/api/admin/scenarios`.
+- The FastAPI service is internal. Express sends the shared `INTERNAL_API_KEY`
+  so the AI port can stay private.
 - Registration creates a `player` document with zero progress. Admin access
   uses the `admin: true` custom claim, with a Firestore role fallback during
   migration. Set it with `npm run set-admin -- <uid-or-email>`.
@@ -99,6 +110,9 @@ hardcoded hai.
 
 Sprint 0 details, API endpoints, and remaining limitations:
 [docs/sprint-0.md](./docs/sprint-0.md).
+
+Sprint 1 AI scenario pipeline and assistant:
+[docs/sprint-1.md](./docs/sprint-1.md).
 
 ## License
 

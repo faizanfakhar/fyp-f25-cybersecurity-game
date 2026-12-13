@@ -12,9 +12,17 @@ const verifyToken = async (req, res, next) => {
   }
   const token = authHeader.split("Bearer ")[1];
   try {
-    req.user = await auth.verifyIdToken(token);
-    next();
-  } catch {
+    // checkRevoked also rejects disabled accounts, so a suspension takes
+    // effect on the very next request instead of when the token expires.
+    req.user = await auth.verifyIdToken(token, true);
+    return next();
+  } catch (error) {
+    if (error.code === "auth/user-disabled" || error.code === "auth/id-token-revoked") {
+      return res.status(403).json({
+        error: "Your account has been suspended. Please contact the administrator.",
+        code: "account_suspended",
+      });
+    }
     return res.status(401).json({ error: "Token is invalid or expired." });
   }
 };

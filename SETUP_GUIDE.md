@@ -49,7 +49,23 @@ CLIENT_URL=http://localhost:5173
 FIREBASE_PROJECT_ID=yourproject-id
 FIREBASE_CLIENT_EMAIL=firebase-adminsdk-xxx@yourproject.iam.gserviceaccount.com
 FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nYOUR KEY HERE\n-----END PRIVATE KEY-----\n"
+
+# Internal AI service (default already localhost:8001)
+AI_SERVICE_URL=http://localhost:8001
+INTERNAL_API_KEY=change-me
 ```
+
+### ai-service/.env  (FastAPI AI service ke liye)
+```
+ENVIRONMENT=development
+OPENAI_API_KEY=your_openai_key
+OPENAI_MODEL=gpt-4o-mini
+INTERNAL_API_KEY=change-me
+ALLOWED_ORIGINS=http://localhost:5173
+```
+
+`INTERNAL_API_KEY` dono files mein same hona chahiye. OpenAI key na ho to bhi
+service deterministic fallback scenarios aur chat replies deti hai.
 
 ### Firebase Admin Keys Kahan Se Milengi:
 1. Firebase Console kholo
@@ -149,7 +165,18 @@ API chalegi: http://localhost:5001
 firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-### Mobile (Terminal 3) — optional:
+### AI service (Terminal 3) — scenario generation + assistant:
+```bash
+cd ai-service
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements-dev.txt -r requirements-ml.txt
+cp .env.example .env   # OpenAI key + INTERNAL_API_KEY
+.venv/bin/uvicorn app.main:app --reload --port 8001
+```
+AI service internal hai: browser se direct call mat karo. Express
+`AI_SERVICE_URL` par call karta hai.
+
+### Mobile (Terminal 4) — optional:
 ```bash
 cd mobile
 npx expo start
@@ -175,6 +202,11 @@ npx expo start
 9. Mission complete karo — score server API se save hoga, browser console se
    Firestore `users` document mein score manually badalne ki koshish fail honi
    chahiye (rules deployed hone ke baad)
+10. Admin panel > Scenarios kholo, ek AI draft generate karo, review karke
+    Publish karo. Player API `/api/scenarios` sirf published content dega aur
+    answer key fields nahi bhejega.
+11. Mission ke andar "Need a hint?" button se AI assistant test karo. Assistant
+    direct answer nahi dega; OpenAI na ho to fallback reply aayega.
 
 ---
 

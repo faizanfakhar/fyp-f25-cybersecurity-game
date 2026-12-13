@@ -10,6 +10,8 @@ import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { auth, db }            from "../../services/firebase";
 import { fetchAdminUsers, fetchAdminStats } from "../../services/apiService";
 import { useAuth }             from "../../hooks/useAuth";
+import AdminScenarios          from "./AdminScenarios";
+import AdminUsers              from "./AdminUsers";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -22,11 +24,11 @@ import {
 
 // ─── Sidebar nav ─────────────────────────────────────────────
 const ADMIN_NAV = [
-  { icon: LayoutDashboard, label: "Overview",  active: true  },
-  { icon: Users,           label: "Users",     active: false },
-  { icon: Target,          label: "Scenarios", active: false },
-  { icon: BarChart2,       label: "Analytics", active: false },
-  { icon: Settings,        label: "Settings",  active: false },
+  { icon: LayoutDashboard, label: "Overview",  section: "overview" },
+  { icon: Users,           label: "Users",     section: "users" },
+  { icon: Target,          label: "Scenarios", section: "scenarios" },
+  { icon: BarChart2,       label: "Analytics", section: null },
+  { icon: Settings,        label: "Settings",  section: null },
 ];
 
 // ─── Level badge component ────────────────────────────────────
@@ -57,6 +59,7 @@ export default function AdminDashboard() {
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [apiOffline,   setApiOffline]   = useState(false);
   const [loggingOut,   setLoggingOut]   = useState(false);
+  const [activeSection, setActiveSection] = useState("overview");
 
   const displayName = userData?.displayName || user?.displayName || "Admin";
 
@@ -144,21 +147,28 @@ export default function AdminDashboard() {
 
         {/* Nav */}
         <nav className="flex-1 p-4 space-y-1">
-          {ADMIN_NAV.map((item) => (
-            <button
-              key={item.label}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg
-                          text-sm font-medium transition-colors duration-200
-                          ${item.active
-                            ? "bg-orange-500/10 text-orange-400 border border-orange-500/20"
-                            : "text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D1117]"
-                          }`}
-            >
-              <item.icon size={18} />
-              {item.label}
-              {item.active && <ChevronRight className="ml-auto" size={16} />}
-            </button>
-          ))}
+          {ADMIN_NAV.map((item) => {
+            const isActive = item.section === activeSection;
+            return (
+              <button
+                key={item.label}
+                onClick={() => item.section && setActiveSection(item.section)}
+                disabled={!item.section}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg
+                            text-sm font-medium transition-colors duration-200
+                            ${isActive
+                              ? "bg-orange-500/10 text-orange-400 border border-orange-500/20"
+                              : item.section
+                                ? "text-[#8B949E] hover:text-[#E6EDF3] hover:bg-[#0D1117]"
+                                : "text-[#484F58] cursor-not-allowed"
+                            }`}
+              >
+                <item.icon size={18} />
+                {item.label}
+                {isActive && <ChevronRight className="ml-auto" size={16} />}
+              </button>
+            );
+          })}
         </nav>
 
         {/* Logout */}
@@ -184,7 +194,9 @@ export default function AdminDashboard() {
         <header className="sticky top-0 z-40 bg-[#161B22] border-b border-[#30363D]
                            px-6 py-4 flex items-center">
           <div>
-            <p className="text-white font-semibold text-sm">Admin Overview</p>
+            <p className="text-white font-semibold text-sm">
+              {{ scenarios: "Scenario Management", users: "User Management" }[activeSection] || "Admin Overview"}
+            </p>
             <p className="text-[#8B949E] text-xs">
               Logged in as: {displayName}
             </p>
@@ -213,224 +225,230 @@ export default function AdminDashboard() {
 
         {/* Content */}
         <main className="flex-1 p-6 space-y-6 overflow-y-auto">
-
-          {/* Page Title */}
-          <div>
-            <h1 className="text-xl font-bold text-white">Platform Overview</h1>
-            <p className="text-[#8B949E] text-sm mt-0.5">
-              Summary of all users and platform activity
-            </p>
-          </div>
-
-          {/* ── Stats Cards ─────────────────────────────────── */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-            <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[#8B949E] text-xs font-medium uppercase tracking-wider">
-                  Total Users
-                </p>
-                <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex
-                                items-center justify-center">
-                  <Users className="text-blue-400" size={16} />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-white">{stats.totalUsers}</p>
-              <p className="text-[#8B949E] text-xs mt-2 flex items-center gap-1">
-                <UserCheck size={12} className="text-green-400" />
-                <span className="text-green-400">Active platform users</span>
-              </p>
-            </div>
-
-            <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[#8B949E] text-xs font-medium uppercase tracking-wider">
-                  Missions Completed
-                </p>
-                <div className="w-8 h-8 bg-cyan-500/10 rounded-lg flex
-                                items-center justify-center">
-                  <Target className="text-cyan-400" size={16} />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-white">{stats.totalMissions}</p>
-              <p className="text-[#8B949E] text-xs mt-2">Across all users</p>
-            </div>
-
-            <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-[#8B949E] text-xs font-medium uppercase tracking-wider">
-                  Average Score
-                </p>
-                <div className="w-8 h-8 bg-yellow-500/10 rounded-lg flex
-                                items-center justify-center">
-                  <TrendingUp className="text-yellow-400" size={16} />
-                </div>
-              </div>
-              <p className="text-3xl font-bold text-white">
-                {stats.avgScore.toLocaleString()}
-              </p>
-              <p className="text-[#8B949E] text-xs mt-2">Per player average</p>
-            </div>
-
-          </div>
-
-          {/* ── Chart ───────────────────────────────────────── */}
-          <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-6">
-            <div className="flex items-center justify-between mb-6">
+          {activeSection === "users" ? (
+            <AdminUsers users={users} currentUid={user?.uid} onChanged={loadData} />
+          ) : activeSection === "scenarios" ? (
+            <AdminScenarios />
+          ) : (
+            <>
+              {/* Page Title */}
               <div>
-                <h2 className="text-white font-semibold">Weekly Activity</h2>
-                <p className="text-[#8B949E] text-xs mt-0.5">
-                  New users and missions completed this week
+                <h1 className="text-xl font-bold text-white">Platform Overview</h1>
+                <p className="text-[#8B949E] text-sm mt-0.5">
+                  Summary of all users and platform activity
                 </p>
               </div>
-              <button
-                onClick={loadData}
-                className="flex items-center gap-1.5 text-[#8B949E] text-xs hover:text-white transition-colors"
-              >
-                <RefreshCw size={14} />
-                Refresh
-              </button>
-            </div>
 
-            {stats.weeklyActivity.length === 0 ? (
-              <div className="h-[220px] flex items-center justify-center text-[#8B949E] text-sm">
-                No activity in the last 7 days.
-              </div>
-            ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <LineChart data={stats.weeklyActivity}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#30363D" />
-                <XAxis
-                  dataKey="day"
-                  tick={{ fill: "#8B949E", fontSize: 12 }}
-                  axisLine={{ stroke: "#30363D" }}
-                  tickLine={false}
-                />
-                <YAxis
-                  tick={{ fill: "#8B949E", fontSize: 12 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "#161B22",
-                    border: "1px solid #30363D",
-                    borderRadius: "8px",
-                    color: "#E6EDF3",
-                    fontSize: "12px",
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="users"
-                  stroke="#06B6D4"
-                  strokeWidth={2}
-                  dot={false}
-                  name="New Users"
-                />
-                <Line
-                  type="monotone"
-                  dataKey="missions"
-                  stroke="#F59E0B"
-                  strokeWidth={2}
-                  dot={false}
-                  name="Missions"
-                />
-              </LineChart>
-            </ResponsiveContainer>
-            )}
+              {/* ── Stats Cards ─────────────────────────────────── */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
-            {/* Legend */}
-            <div className="flex items-center gap-6 mt-2">
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-0.5 bg-cyan-400 rounded" />
-                <span className="text-[#8B949E] text-xs">New Users</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="w-3 h-0.5 bg-yellow-400 rounded" />
-                <span className="text-[#8B949E] text-xs">Missions</span>
-              </div>
-            </div>
-          </div>
+                <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[#8B949E] text-xs font-medium uppercase tracking-wider">
+                      Total Users
+                    </p>
+                    <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex
+                                    items-center justify-center">
+                      <Users className="text-blue-400" size={16} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-bold text-white">{stats.totalUsers}</p>
+                  <p className="text-[#8B949E] text-xs mt-2 flex items-center gap-1">
+                    <UserCheck size={12} className="text-green-400" />
+                    <span className="text-green-400">Active platform users</span>
+                  </p>
+                </div>
 
-          {/* ── Users Table ─────────────────────────────────── */}
-          <div className="bg-[#161B22] border border-[#30363D] rounded-xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-[#30363D] flex items-center
-                            justify-between">
-              <h2 className="text-white font-semibold">Recent Users</h2>
-              <span className="text-[#8B949E] text-xs">Last 10 registered</span>
-            </div>
+                <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[#8B949E] text-xs font-medium uppercase tracking-wider">
+                      Missions Completed
+                    </p>
+                    <div className="w-8 h-8 bg-cyan-500/10 rounded-lg flex
+                                    items-center justify-center">
+                      <Target className="text-cyan-400" size={16} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-bold text-white">{stats.totalMissions}</p>
+                  <p className="text-[#8B949E] text-xs mt-2">Across all users</p>
+                </div>
 
-            {loadingUsers ? (
-              <div className="p-8 text-center">
-                <RefreshCw className="text-[#8B949E] animate-spin mx-auto mb-2" size={20} />
-                <p className="text-[#8B949E] text-sm">Loading users...</p>
+                <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-[#8B949E] text-xs font-medium uppercase tracking-wider">
+                      Average Score
+                    </p>
+                    <div className="w-8 h-8 bg-yellow-500/10 rounded-lg flex
+                                    items-center justify-center">
+                      <TrendingUp className="text-yellow-400" size={16} />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-bold text-white">
+                    {stats.avgScore.toLocaleString()}
+                  </p>
+                  <p className="text-[#8B949E] text-xs mt-2">Per player average</p>
+                </div>
+
               </div>
-            ) : users.length === 0 ? (
-              <div className="p-8 text-center">
-                <AlertTriangle className="text-yellow-400 mx-auto mb-2" size={20} />
-                <p className="text-[#8B949E] text-sm">No users registered yet.</p>
+
+              {/* ── Chart ───────────────────────────────────────── */}
+              <div className="bg-[#161B22] border border-[#30363D] rounded-xl p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <h2 className="text-white font-semibold">Weekly Activity</h2>
+                    <p className="text-[#8B949E] text-xs mt-0.5">
+                      New users and missions completed this week
+                    </p>
+                  </div>
+                  <button
+                    onClick={loadData}
+                    className="flex items-center gap-1.5 text-[#8B949E] text-xs hover:text-white transition-colors"
+                  >
+                    <RefreshCw size={14} />
+                    Refresh
+                  </button>
+                </div>
+
+                {stats.weeklyActivity.length === 0 ? (
+                  <div className="h-[220px] flex items-center justify-center text-[#8B949E] text-sm">
+                    No activity in the last 7 days.
+                  </div>
+                ) : (
+                <ResponsiveContainer width="100%" height={220}>
+                  <LineChart data={stats.weeklyActivity}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#30363D" />
+                    <XAxis
+                      dataKey="day"
+                      tick={{ fill: "#8B949E", fontSize: 12 }}
+                      axisLine={{ stroke: "#30363D" }}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      tick={{ fill: "#8B949E", fontSize: 12 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "#161B22",
+                        border: "1px solid #30363D",
+                        borderRadius: "8px",
+                        color: "#E6EDF3",
+                        fontSize: "12px",
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="users"
+                      stroke="#06B6D4"
+                      strokeWidth={2}
+                      dot={false}
+                      name="New Users"
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="missions"
+                      stroke="#F59E0B"
+                      strokeWidth={2}
+                      dot={false}
+                      name="Missions"
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+                )}
+
+                {/* Legend */}
+                <div className="flex items-center gap-6 mt-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-0.5 bg-cyan-400 rounded" />
+                    <span className="text-[#8B949E] text-xs">New Users</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-3 h-0.5 bg-yellow-400 rounded" />
+                    <span className="text-[#8B949E] text-xs">Missions</span>
+                  </div>
+                </div>
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
-                    <tr className="border-b border-[#30363D]">
-                      {["Name", "Email", "Level", "Score", "Missions", "Status"].map((h) => (
-                        <th key={h}
-                            className="px-6 py-3 text-left text-xs font-medium
-                                       text-[#8B949E] uppercase tracking-wider">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#30363D]">
-                    {users.map((u) => (
-                      <tr key={u.id}
-                          className="hover:bg-[#0D1117] transition-colors duration-150">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="w-7 h-7 bg-cyan-500/10 rounded-full
-                                            flex items-center justify-center">
-                              <span className="text-cyan-400 text-xs font-bold">
-                                {(u.displayName || "?").charAt(0).toUpperCase()}
+
+              {/* ── Users Table ─────────────────────────────────── */}
+              <div className="bg-[#161B22] border border-[#30363D] rounded-xl overflow-hidden">
+                <div className="px-6 py-4 border-b border-[#30363D] flex items-center
+                                justify-between">
+                  <h2 className="text-white font-semibold">Recent Users</h2>
+                  <span className="text-[#8B949E] text-xs">Last 10 registered</span>
+                </div>
+
+                {loadingUsers ? (
+                  <div className="p-8 text-center">
+                    <RefreshCw className="text-[#8B949E] animate-spin mx-auto mb-2" size={20} />
+                    <p className="text-[#8B949E] text-sm">Loading users...</p>
+                  </div>
+                ) : users.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <AlertTriangle className="text-yellow-400 mx-auto mb-2" size={20} />
+                    <p className="text-[#8B949E] text-sm">No users registered yet.</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead>
+                        <tr className="border-b border-[#30363D]">
+                          {["Name", "Email", "Level", "Score", "Missions", "Status"].map((h) => (
+                            <th key={h}
+                                className="px-6 py-3 text-left text-xs font-medium
+                                           text-[#8B949E] uppercase tracking-wider">
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#30363D]">
+                        {users.map((u) => (
+                          <tr key={u.id}
+                              className="hover:bg-[#0D1117] transition-colors duration-150">
+                            <td className="px-6 py-4">
+                              <div className="flex items-center gap-3">
+                                <div className="w-7 h-7 bg-cyan-500/10 rounded-full
+                                                flex items-center justify-center">
+                                  <span className="text-cyan-400 text-xs font-bold">
+                                    {(u.displayName || "?").charAt(0).toUpperCase()}
+                                  </span>
+                                </div>
+                                <span className="text-[#E6EDF3] text-sm font-medium">
+                                  {u.displayName || "—"}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="px-6 py-4 text-[#8B949E] text-sm">
+                              {u.email || "—"}
+                            </td>
+                            <td className="px-6 py-4">
+                              <LevelBadge level={u.level || 1} />
+                            </td>
+                            <td className="px-6 py-4 text-[#E6EDF3] text-sm">
+                              {(u.totalScore || 0).toLocaleString()}
+                            </td>
+                            <td className="px-6 py-4 text-[#E6EDF3] text-sm">
+                              {u.missionsCompleted || 0}
+                            </td>
+                            <td className="px-6 py-4">
+                              <span className={`px-2 py-0.5 rounded-full text-xs font-medium
+                                ${u.isActive
+                                  ? "bg-green-500/10 text-green-400"
+                                  : "bg-red-500/10 text-red-400"
+                                }`}>
+                                {u.isActive ? "Active" : "Inactive"}
                               </span>
-                            </div>
-                            <span className="text-[#E6EDF3] text-sm font-medium">
-                              {u.displayName || "—"}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-[#8B949E] text-sm">
-                          {u.email || "—"}
-                        </td>
-                        <td className="px-6 py-4">
-                          <LevelBadge level={u.level || 1} />
-                        </td>
-                        <td className="px-6 py-4 text-[#E6EDF3] text-sm">
-                          {(u.totalScore || 0).toLocaleString()}
-                        </td>
-                        <td className="px-6 py-4 text-[#E6EDF3] text-sm">
-                          {u.missionsCompleted || 0}
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium
-                            ${u.isActive
-                              ? "bg-green-500/10 text-green-400"
-                              : "bg-red-500/10 text-red-400"
-                            }`}>
-                            {u.isActive ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-
+            </>
+          )}
         </main>
       </div>
     </div>

@@ -10,6 +10,7 @@ import {
   submitMissionResponse,
   completeMissionAttempt,
 } from "../../services/apiService";
+import AIChatWidget from "../../components/AIChatWidget";
 import {
   ChevronLeft, Shield, CheckCircle, XCircle,
   AlertTriangle, Lock, Globe, Eye, EyeOff, RefreshCw,
@@ -476,6 +477,24 @@ export default function BankingMission() {
           </div>
         )}
       </div>
+
+      <AIChatWidget
+        context={{
+          module: "banking",
+          missionTitle: "Fake Banking Portal Detection",
+          stage: `Portal ${currentIdx + 1} of ${SCENARIOS.length}`,
+          scenarioText: [
+            `Bank: ${scenario.bankName}`,
+            `URL: ${scenario.url}`,
+            `Connection: ${scenario.sslText}`,
+            `Login fields: ${scenario.fields.join(", ")}`,
+            scenario.notice ? `Notice: ${scenario.notice}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+          answerLabels: ["fake", "legitimate"],
+        }}
+      />
     </div>
   );
 }

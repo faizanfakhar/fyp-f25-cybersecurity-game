@@ -7,15 +7,19 @@
 const express = require("express");
 const router  = express.Router();
 const { verifyToken, requireAdmin } = require("../middleware/authMiddleware");
+const { z } = require("zod");
 const { db } = require("../services/firebaseAdmin");
+const { validateBody } = require("../middleware/validate");
+const { asyncHandler } = require("../lib/asyncHandler");
+const { deleteUser, listAuditLogs, setUserActive } = require("../services/adminUserService");
 
-// GET /api/admin/users — Fetch all users (most recent 10)
+// GET /api/admin/users — Fetch users (most recent 200)
 router.get("/users", verifyToken, requireAdmin, async (req, res) => {
   try {
     const snapshot = await db
       .collection("users")
       .orderBy("createdAt", "desc")
-      .limit(10)
+      .limit(200)
       .get();
 
     const users = snapshot.docs.map((doc) => ({
@@ -103,5 +107,41 @@ router.get("/stats", verifyToken, requireAdmin, async (req, res) => {
     return res.status(500).json({ error: "Failed to fetch platform stats." });
   }
 });
+
+const statusSchema = z.object({
+  active: z.boolean(),
+  reason: z.string().trim().max(200).optional(),
+});
+
+// PATCH /api/admin/users/:uid/status — suspend or reactivate (FR-10b)
+router.patch(
+  "/users/:uid/status",
+  verifyToken,
+  requireAdmin,
+  validateBody(statusSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await setUserActive(req.user.uid, req.params.uid, req.body.active, req.body.reason));
+  })
+);
+
+// DELETE /api/admin/users/:uid — permanent delete (FR-10b)
+router.delete(
+  "/users/:uid",
+  verifyToken,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    res.json(await deleteUser(req.user.uid, req.params.uid));
+  })
+);
+
+// GET /api/admin/audit — recent admin actions (FR-10c)
+router.get(
+  "/audit",
+  verifyToken,
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    res.json({ logs: await listAuditLogs() });
+  })
+);
 
 module.exports = router;

@@ -34,7 +34,7 @@ const MISSIONS = [
     points: 400,
     icon: "🎯",
     available: true,
-    route: "/mission/phishing",
+    route: "/world/phishing",
   },
   {
     id: 2,
@@ -44,7 +44,7 @@ const MISSIONS = [
     points: 500,
     icon: "🏦",
     available: true,
-    route: "/mission/banking",
+    route: "/world/banking",
   },
   {
     id: 3,

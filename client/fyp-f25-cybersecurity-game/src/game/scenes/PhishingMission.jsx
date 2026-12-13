@@ -11,6 +11,7 @@ import {
   submitMissionResponse,
   completeMissionAttempt,
 } from "../../services/apiService";
+import AIChatWidget from "../../components/AIChatWidget";
 import {
   Inbox, Star, Send, Trash2, AlertTriangle,
   ChevronLeft, Search,
@@ -669,6 +670,22 @@ export default function PhishingMission() {
           )}
         </div>
       </div>
+
+      <AIChatWidget
+        context={{
+          module: "banking",
+          missionTitle: "Phishing Email Detection",
+          stage: selectedEmail ? "Inspecting an email" : "Choosing an email",
+          scenarioText: selectedEmail
+            ? [
+                `From: ${selectedEmail.fromName} <${selectedEmail.from}>`,
+                `Subject: ${selectedEmail.subject}`,
+                `Body: ${selectedEmail.body}`,
+              ].join("\n")
+            : "No email is selected yet.",
+          answerLabels: ["phishing", "legitimate"],
+        }}
+      />
     </div>
   );
 }

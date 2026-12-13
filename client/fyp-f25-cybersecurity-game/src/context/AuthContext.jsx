@@ -5,7 +5,7 @@
 // ============================================================
 
 import { useState, useEffect } from "react";
-import { onAuthStateChanged } from "firebase/auth";
+import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 import { AuthContext } from "./authContextValue";
@@ -33,6 +33,15 @@ export function AuthProvider({ children }) {
           (docSnap) => {
             if (docSnap.exists()) {
               const data = docSnap.data();
+              // Suspended while signed in: end the session and say why.
+              if (data.isActive === false) {
+                sessionStorage.setItem(
+                  "authNotice",
+                  "Your account has been suspended. Please contact the administrator."
+                );
+                signOut(auth);
+                return;
+              }
               setUserData(data);
               setRole(data.role || "player");
             }

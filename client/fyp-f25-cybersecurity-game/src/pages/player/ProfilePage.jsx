@@ -2,11 +2,13 @@
 // src/pages/player/ProfilePage.jsx — Profile Page
 // ============================================================
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
 import { levelProgress } from "../../utils/level";
+import { fetchBadges } from "../../services/apiService";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, Star,
@@ -21,15 +23,6 @@ const NAV_ITEMS = [
   { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
 ];
 
-const ACHIEVEMENTS = [
-  { icon: "🎯", title: "First Mission",     desc: "Completed your first mission",    earned: true  },
-  { icon: "🔥", title: "On Fire",           desc: "Complete 3 missions in a row",    earned: false },
-  { icon: "🛡️", title: "Cyber Defender",    desc: "Score over 1000 points",          earned: false },
-  { icon: "🏆", title: "Top Player",        desc: "Reach the top 10 leaderboard",    earned: false },
-  { icon: "⚡", title: "Speed Runner",      desc: "Complete a mission under 2 mins", earned: false },
-  { icon: "🎓", title: "Phishing Expert",   desc: "Get 100% on phishing mission",    earned: false },
-];
-
 export default function ProfilePage() {
   const navigate   = useNavigate();
   const { user, userData, role } = useAuth();
@@ -41,18 +34,16 @@ export default function ProfilePage() {
   const missionsCompleted = userData?.missionsCompleted ?? 0;
   const xp = levelProgress(totalScore, level);
 
-  const achievements = ACHIEVEMENTS.map((achievement) => {
-    if (achievement.title === "First Mission") {
-      return { ...achievement, earned: missionsCompleted >= 1 };
-    }
-    if (achievement.title === "On Fire") {
-      return { ...achievement, earned: missionsCompleted >= 3 };
-    }
-    if (achievement.title === "Cyber Defender") {
-      return { ...achievement, earned: totalScore >= 1000 };
-    }
-    return achievement;
-  });
+  const [achievements, setAchievements] = useState([]);
+  const [badgeError, setBadgeError] = useState("");
+
+  // Badges are awarded by the server; the profile only displays them.
+  // Re-fetch when mission count changes so a fresh award shows up.
+  useEffect(() => {
+    fetchBadges()
+      .then((data) => { setAchievements(data.badges); setBadgeError(""); })
+      .catch((err) => setBadgeError(err.message));
+  }, [missionsCompleted]);
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -191,18 +182,19 @@ export default function ProfilePage() {
               <p className="text-[#8B949E] text-xs mt-0.5">
                 {achievements.filter(a => a.earned).length} of {achievements.length} earned
               </p>
+              {badgeError && <p className="text-red-400 text-xs mt-1" role="alert">Could not load badges: {badgeError}</p>}
             </div>
             <div className="divide-y divide-[#30363D]">
-              {achievements.map((item, idx) => (
+              {achievements.map((item) => (
                 <div
-                  key={idx}
+                  key={item.id}
                   className={`flex items-center gap-4 px-6 py-4
                               ${!item.earned ? "opacity-40" : ""}`}
                 >
                   <span className="text-2xl">{item.icon}</span>
                   <div className="flex-1">
                     <p className="text-[#E6EDF3] text-sm font-medium">{item.title}</p>
-                    <p className="text-[#8B949E] text-xs mt-0.5">{item.desc}</p>
+                    <p className="text-[#8B949E] text-xs mt-0.5">{item.description}</p>
                   </div>
                   {item.earned && <CheckCircle className="text-green-400" size={18} />}
                 </div>

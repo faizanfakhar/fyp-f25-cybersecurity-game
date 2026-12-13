@@ -3,6 +3,7 @@
 // Admin panel ke liye — Firebase ID token ke saath requests bhejta hai
 // ============================================================
 
+import { signOut } from "firebase/auth";
 import { auth } from "./firebase";
 
 // Server ka address .env se aata hai (VITE_API_BASE_URL)
@@ -37,6 +38,11 @@ export const apiRequest = async (path, options = {}) => {
     });
 
     const data = await res.json().catch(() => ({}));
+    if (res.status === 403 && data.code === "account_suspended") {
+      // Remember why, so the login screen can explain the sign-out.
+      sessionStorage.setItem("authNotice", data.error);
+      await signOut(auth);
+    }
     if (!res.ok) {
       throw new Error(data.error || `Request failed (${res.status})`);
     }
@@ -49,9 +55,71 @@ export const apiRequest = async (path, options = {}) => {
 // ─── Admin endpoints ─────────────────────────────────────────
 export const fetchAdminUsers = () => apiRequest("/api/admin/users");
 export const fetchAdminStats = () => apiRequest("/api/admin/stats");
+export const setAdminUserActive = (uid, active, reason) =>
+  apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ active, ...(reason ? { reason } : {}) }),
+  });
+export const deleteAdminUser = (uid) =>
+  apiRequest(`/api/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
+export const fetchAdminAudit = () => apiRequest("/api/admin/audit");
+
+// ─── Admin scenario pipeline ─────────────────────────────────
+export const fetchAdminScenarios = (filters = {}) => {
+  const params = new URLSearchParams();
+  if (filters.status) params.set("status", filters.status);
+  if (filters.module) params.set("module", filters.module);
+  const suffix = params.toString() ? `?${params.toString()}` : "";
+  return apiRequest(`/api/admin/scenarios${suffix}`);
+};
+
+export const generateAdminScenarios = (input) =>
+  apiRequest("/api/admin/scenarios/generate", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+export const createAdminScenario = (scenario) =>
+  apiRequest("/api/admin/scenarios", {
+    method: "POST",
+    body: JSON.stringify(scenario),
+  });
+
+export const updateAdminScenario = (scenarioId, scenario) =>
+  apiRequest(`/api/admin/scenarios/${scenarioId}`, {
+    method: "PATCH",
+    body: JSON.stringify(scenario),
+  });
+
+export const updateAdminScenarioStatus = (scenarioId, status) =>
+  apiRequest(`/api/admin/scenarios/${scenarioId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
+
+export const deleteAdminScenario = (scenarioId) =>
+  apiRequest(`/api/admin/scenarios/${scenarioId}`, { method: "DELETE" });
+
+// ─── Published content + AI assistant ────────────────────────
+export const fetchPublishedScenarios = (module) =>
+  apiRequest(`/api/scenarios${module ? `?module=${encodeURIComponent(module)}` : ""}`);
+
+export const sendChatMessage = (message, { history = [], context = {} } = {}) =>
+  apiRequest("/api/chat", {
+    method: "POST",
+    body: JSON.stringify({ message, history, context }),
+  });
 
 // ─── Player endpoints ────────────────────────────────────────
 export const fetchMyProfile = () => apiRequest("/api/me");
+
+// ─── Badges ──────────────────────────────────────────────────
+export const fetchBadges = () => apiRequest("/api/badges");
+
+// ─── Mission catalogue ───────────────────────────────────────
+export const fetchMissions = () => apiRequest("/api/missions");
+export const fetchMission = (missionId) =>
+  apiRequest(`/api/missions/${encodeURIComponent(missionId)}`);
 
 // ─── Server-authoritative mission attempts ───────────────────
 export const startMissionAttempt = (missionId) =>

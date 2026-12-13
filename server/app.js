@@ -12,10 +12,23 @@ const rateLimit = require("express-rate-limit");
 
 const userRoutes = require("./routes/userRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const adminScenarioRoutes = require("./routes/adminScenarioRoutes");
 const attemptRoutes = require("./routes/attemptRoutes");
+const chatRoutes = require("./routes/chatRoutes");
+const contentRoutes = require("./routes/contentRoutes");
+const missionRoutes = require("./routes/missionRoutes");
+const badgeRoutes = require("./routes/badgeRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
+
+const chatLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many chat messages. Please try again later." },
+});
 
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
@@ -49,7 +62,12 @@ app.get("/api/health", (req, res) => {
 app.use("/api/users", userRoutes);
 app.use("/api", userRoutes); // also exposes /api/me
 app.use("/api/admin", adminRoutes);
+app.use("/api/admin/scenarios", adminScenarioRoutes);
+app.use("/api/missions", missionRoutes);
+app.use("/api/badges", badgeRoutes);
 app.use("/api/attempts", attemptRoutes);
+app.use("/api/scenarios", contentRoutes);
+app.use("/api/chat", chatLimiter, chatRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

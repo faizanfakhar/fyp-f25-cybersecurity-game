@@ -62,9 +62,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Scenario documents contain answer keys (correctOptionId, clues,
+    // explanation). All reads go through the Express API, which strips those
+    // fields for players; clients must never read this collection directly.
     match /scenarios/{scenarioId} {
-      allow read: if signedIn() && (resource.data.status == 'published' || isAdmin());
-      allow write: if false;
+      allow read, write: if false;
+    }
+
+    // Audit trail of admin actions. Written by the API only; read via /api/admin/audit.
+    match /adminAuditLogs/{logId} {
+      allow read, write: if false;
     }
 
     // Attempts hold answer keys and server-computed scores.

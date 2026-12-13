@@ -9,6 +9,9 @@ import {
 } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
+import {
+  clearFailures, formatLockMessage, lockRemaining, recordFailure,
+} from "../../utils/loginLockout";
 import { Shield, Mail, Lock, Eye, EyeOff, AlertCircle, CheckCircle } from "lucide-react";
 
 export default function LoginPage() {
@@ -23,6 +26,12 @@ export default function LoginPage() {
   const [error,      setError]      = useState("");
   const [resetSent,  setResetSent]  = useState(false);
   const [signedIn,   setSignedIn]   = useState(false);
+  // Why the player was signed out (e.g. suspended mid-session).
+  const [notice,     setNotice]     = useState(() => {
+    const message = sessionStorage.getItem("authNotice") || "";
+    sessionStorage.removeItem("authNotice");
+    return message;
+  });
 
   // Sign-in ke baad role AuthContext ke onSnapshot se aata hai.
   // Role milne tak intezaar karo, phir sahi page pe bhejo.
@@ -37,6 +46,7 @@ export default function LoginPage() {
       case "auth/wrong-password":         return "Incorrect password. Please try again.";
       case "auth/invalid-email":          return "Invalid email format.";
       case "auth/too-many-requests":      return "Too many attempts. Please try again later.";
+      case "auth/user-disabled":          return "Your account has been suspended. Please contact the administrator.";
       case "auth/network-request-failed": return "Network error. Check your connection.";
       case "auth/invalid-credential":     return "Invalid email or password.";
       default:                            return "Something went wrong. Please try again.";
@@ -46,6 +56,14 @@ export default function LoginPage() {
   const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
+    setNotice("");
+
+    const locked = lockRemaining(email);
+    if (locked > 0) {
+      setError(formatLockMessage(locked));
+      return;
+    }
+
     setLoading(true);
     try {
       await setPersistence(
@@ -53,10 +71,23 @@ export default function LoginPage() {
         rememberMe ? browserLocalPersistence : browserSessionPersistence
       );
       await signInWithEmailAndPassword(auth, email, password);
+      clearFailures(email);
       // Role yahan padhte hain — AuthContext useEffect handle karega
       setSignedIn(true);
     } catch (err) {
-      setError(getFriendlyError(err.code));
+      const badCredentials = [
+        "auth/invalid-credential", "auth/wrong-password", "auth/user-not-found",
+      ].includes(err.code);
+      if (badCredentials) {
+        const state = recordFailure(email);
+        setError(
+          state.locked
+            ? formatLockMessage(lockRemaining(email))
+            : `Invalid email or password. ${state.remainingAttempts} attempt${state.remainingAttempts === 1 ? "" : "s"} left.`
+        );
+      } else {
+        setError(getFriendlyError(err.code));
+      }
     } finally {
       setLoading(false);
     }
@@ -111,6 +142,14 @@ export default function LoginPage() {
                             rounded-lg flex items-center gap-2 text-green-400 text-sm">
               <CheckCircle size={16} />
               Password reset link sent. Check your email.
+            </div>
+          )}
+
+          {notice && (
+            <div className="mb-5 p-3 bg-yellow-500/10 border border-yellow-500/30
+                            rounded-lg flex items-center gap-2 text-yellow-300 text-sm" role="alert">
+              <AlertCircle size={16} />
+              {notice}
             </div>
           )}
 
