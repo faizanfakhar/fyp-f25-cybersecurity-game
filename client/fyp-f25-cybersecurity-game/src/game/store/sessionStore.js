@@ -1,7 +1,10 @@
 // ============================================================
 // sessionStore.js — state of the current play session.
 //   loading → ready (click to play) → playing ⇄ paused
+//                                     playing ⇄ phone
 //   any → error
+// Only "playing" lets the player move; the phone and the pause
+// menu both release the pointer and freeze input.
 // ============================================================
 
 import { create } from "zustand";
@@ -11,6 +14,7 @@ export const SESSION_STATUS = Object.freeze({
   READY: "ready",
   PLAYING: "playing",
   PAUSED: "paused",
+  PHONE: "phone",
   ERROR: "error",
 });
 

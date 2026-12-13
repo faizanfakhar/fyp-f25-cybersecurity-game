@@ -15,6 +15,17 @@ export const EVENTS = Object.freeze({
   RESUME_REQUEST: "game:resume-request", // overlay asks the game to re-lock the pointer
   POINTER_LOCK_CHANGE: "input:pointer-lock", // payload: boolean
 
+  // Phone (P key or HUD button)
+  PHONE_TOGGLE: "phone:toggle", // overlay or input asks to open/close the phone
+  PHONE_OPENED: "phone:opened",
+  PHONE_CLOSED: "phone:closed",
+
+  // World
+  INTERACT: "world:interact", // payload: { id, kind, label, data, sceneKey }
+  INTERACT_REQUEST: "world:interact-request", // touch "use" button (desktop uses E)
+  LOCATION_CHANGED: "world:location", // payload: { id, name, sceneKey }
+  DOOR_LOCKED: "world:door-locked", // payload: { locationId, message }
+
   // Settings
   QUALITY_CHANGED: "settings:quality", // payload: resolved preset object
 

@@ -7,6 +7,8 @@
 import { usePlayerStore } from "./playerStore";
 import { useSettingsStore } from "./settingsStore";
 import { useSessionStore, SESSION_STATUS } from "./sessionStore";
+import { useWorldStore } from "./worldStore";
+import { usePhoneStore } from "./phoneStore";
 
 /** True when the player may move and look around. */
 export function isInputActive() {
@@ -64,4 +66,44 @@ export function createPositionWriter(hz = 5, now = () => performance.now()) {
     });
     return true;
   };
+}
+
+// ── World (Phase 2) ──────────────────────────────────────────
+
+export function getUnlocked() {
+  return useWorldStore.getState().unlocked;
+}
+
+export function getTransition() {
+  return useWorldStore.getState().transition;
+}
+
+export function setTransition(transition) {
+  useWorldStore.getState().setTransition(transition);
+}
+
+/** prompt: { id, text } or null. Only writes when it changes. */
+export function setPrompt(prompt) {
+  const cur = useWorldStore.getState().prompt;
+  if ((cur?.id ?? null) === (prompt?.id ?? null) && cur?.text === prompt?.text) return;
+  useWorldStore.getState().setPrompt(prompt);
+}
+
+export function showToast(text) {
+  useWorldStore.getState().showToast(text);
+}
+
+export function setPhoneOpen(open) {
+  usePhoneStore.getState().setOpen(open);
+}
+
+/** listener(unlockedIds) whenever the unlocked list changes. */
+export function subscribeUnlocked(listener) {
+  return useWorldStore.subscribe((s, prev) => {
+    if (s.unlocked !== prev.unlocked) listener(s.unlocked);
+  });
+}
+
+export function setObjective(text) {
+  useWorldStore.getState().setObjective(text);
 }
