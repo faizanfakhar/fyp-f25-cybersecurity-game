@@ -20,7 +20,7 @@ import {
 } from "../services/apiService";
 import AIChatWidget from "../components/AIChatWidget";
 import { VIEWERS, describeItem } from "./viewers";
-import WorldStage, { webglSupported } from "./world/WorldStage";
+import WorldStage, { webglSupported } from "./legacy-stage/WorldStage";
 
 const FAST_SECONDS = 8; // keep in step with FAST_MS in server/services/scoring.js
 
