@@ -31,7 +31,9 @@ export function createEventBus() {
   function emit(event, ...args) {
     const set = handlers.get(event);
     if (!set) return;
-    // Copy so a handler can unsubscribe while we iterate.
+    // Copy so a handler can (un)subscribe while we iterate: handlers added
+    // during an emit must not run in that same emit.
+    // oxlint-disable-next-line unicorn/no-useless-spread
     for (const fn of [...set]) fn(...args);
   }
 
