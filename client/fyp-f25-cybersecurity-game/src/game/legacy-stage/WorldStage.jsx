@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import StageHtml from "./StageHtml";
 import * as THREE from "three";
 import { Humanoid } from "./Characters";
 import { Scene, themeFor } from "./Environment";
@@ -117,14 +117,14 @@ function Hacker({ visit, fromStreet, outcome, kind, onPosition }) {
   return (
     <Humanoid ref={ref} body={color} legs="#0f172a" hood laptop={mode === "counter" || mode === "breach"} walking={walking}>
       {bubble && (
-        <Html position={[0, 2.5, 0]} center distanceFactor={9} pointerEvents="none">
+        <StageHtml position={[0, 2.5, 0]} distanceFactor={9}>
           <div style={{
             background: "rgba(13,17,23,.85)", border: `1px solid ${bubble.tone}`, color: "#fff",
             padding: "4px 10px", borderRadius: 999, fontSize: 14, whiteSpace: "nowrap", fontFamily: "system-ui",
           }}>
             {bubble.icon} {bubble.text}
           </div>
-        </Html>
+        </StageHtml>
       )}
     </Humanoid>
   );
@@ -135,11 +135,11 @@ function Teller({ outcome }) {
   return (
     <Humanoid position={[0, 0, -7.5]} body="#2563eb" legs="#1e293b">
       {outcome === "correct" && (
-        <Html position={[0, 2.5, 0]} center distanceFactor={9} pointerEvents="none">
+        <StageHtml position={[0, 2.5, 0]} distanceFactor={9}>
           <div style={{ background: "rgba(13,17,23,.85)", border: "1px solid #22c55e", color: "#86efac", padding: "4px 10px", borderRadius: 999, fontSize: 14, whiteSpace: "nowrap" }}>
             🛡️ Threat stopped
           </div>
-        </Html>
+        </StageHtml>
       )}
     </Humanoid>
   );

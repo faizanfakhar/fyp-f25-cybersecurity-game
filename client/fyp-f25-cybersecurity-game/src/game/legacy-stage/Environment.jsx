@@ -7,7 +7,7 @@
 //   Z > 5   : road        Z 0..5 : pavement      Z < 0 : interior
 // ============================================================
 
-import { Html } from "@react-three/drei";
+import StageHtml from "./StageHtml";
 
 export const THEMES = {
   bank: {
@@ -209,11 +209,11 @@ export function Scene({ theme }) {
         <Box key={x} p={[x, 2.2, 0.17]} s={[2.4, 1.4, 0.04]} c="#0b1220" emissive={theme.accent} ei={0.25} />
       ))}
       <Box p={[0, 4.35, 0.1]} s={[w * 2 + 0.3, 0.7, 0.5]} c="#1e293b" />
-      <Html position={[0, 4.35, 0.4]} center transform distanceFactor={9} occlude={false} pointerEvents="none">
+      <StageHtml position={[0, 4.35, 0.4]} distanceFactor={9}>
         <div style={{ color: "#fff", fontWeight: 800, letterSpacing: 4, fontSize: 40, textShadow: `0 0 18px ${theme.accent}`, whiteSpace: "nowrap" }}>
           {theme.sign}
         </div>
-      </Html>
+      </StageHtml>
       {/* door frame glow */}
       <Box p={[0, 1.3, 0.05]} s={[2.4, 0.06, 0.1]} c={theme.accent} emissive={theme.accent} ei={1} />
 
