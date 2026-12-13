@@ -59,22 +59,22 @@ const MISSIONS = {
       {
         id: 1,
         view: {
-          from: "support@paypa1-helpdesk.com",
-          fromName: "PayPal Support",
+          from: "support@payn3st-helpdesk.pk",
+          fromName: "PayNest Support",
           subject: "Your account is limited — act now",
           time: "8:02 AM",
           body: `Dear customer,
 
 We limited your account. Confirm your password within 12 hours or it will be closed permanently.
 
-Click here: http://paypa1-helpdesk.com/confirm
+Click here: http://payn3st-helpdesk.pk/confirm
 
-PayPal Support`,
+PayNest Support`,
           attachments: [],
         },
         correctOptionId: "phishing",
         clues: [
-          "'paypa1' uses the digit 1 instead of the letter l — a look-alike domain",
+          "'payn3st' uses the digit 3 instead of the letter e — a look-alike domain",
           "A 12-hour deadline is manufactured urgency",
           "It asks you to confirm your password through a link",
         ],
@@ -83,23 +83,23 @@ PayPal Support`,
       {
         id: 2,
         view: {
-          from: "no-reply@github.com",
-          fromName: "GitHub",
-          subject: "[GitHub] A new SSH key was added to your account",
+          from: "no-reply@codevault.pk",
+          fromName: "CodeVault",
+          subject: "[CodeVault] A new SSH key was added to your account",
           time: "Yesterday",
           body: `Hey there,
 
 A new SSH key was added to your account. If you did this, no action is needed.
 
-If you did not, review your keys at https://github.com/settings/keys.
+If you did not, review your keys at https://codevault.pk/settings/keys.
 
-— The GitHub Team`,
+— The CodeVault Team`,
           attachments: [],
         },
         correctOptionId: "legitimate",
         clues: [],
         explanation:
-          "The sender domain is exactly github.com, no secrets are requested, and the link points to the real github.com. Safe — though you should still type the address yourself if you are unsure.",
+          "The sender domain is exactly codevault.pk, no secrets are requested, and the link points to the real codevault.pk. Safe — though you should still type the address yourself if you are unsure.",
       },
       {
         id: 3,
@@ -146,7 +146,7 @@ Lucky Draw Team`,
     briefing: {
       headline: "Inbox under attack",
       story:
-        "Several Bank Islami customers reported strange emails this morning. The fraud desk forwarded you the suspect inbox. Decide which messages are phishing and which are genuine before anyone clicks something they shouldn't.",
+        "Several Sutlej Bank customers reported strange emails this morning. The fraud desk forwarded you the suspect inbox. Decide which messages are phishing and which are genuine before anyone clicks something they shouldn't.",
       objectives: [
         "Inspect sender domains and links",
         "Spot urgency and requests for credentials",
@@ -160,16 +160,16 @@ Lucky Draw Team`,
       {
         id: 1,
         view: {
-          from: "security@bankislami-verify.com",
-          fromName: "Bank Islami Security",
+          from: "security@sutlejbank-verify.com",
+          fromName: "Sutlej Bank Security",
           subject: "⚠️ URGENT: Your account will be suspended in 24 hours",
           time: "10:23 AM",
           body: `Dear Valued Customer,
 
-We have detected suspicious activity on your Bank Islami account. Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.
+We have detected suspicious activity on your Sutlej Bank account. Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.
 
 Click the link below to verify your account:
-http://bankislami-secure-verify.xyz/login
+http://sutlejbank-secure-verify.xyz/login
 
 You will need to provide:
 • Full Name
@@ -180,14 +180,14 @@ You will need to provide:
 Failure to verify will result in permanent account suspension.
 
 Regards,
-Bank Islami Security Team`,
+Sutlej Bank Security Team`,
           attachments: [],
         },
         correctOptionId: "phishing",
         clues: [
-          "Sender domain is 'bankislami-verify.com' — not the official 'bankislami.com'",
+          "Sender domain is 'sutlejbank-verify.com' — not the official 'sutlejbank.pk'",
           "Creates urgency with a 24-hour suspension threat",
-          "Link goes to 'bankislami-secure-verify.xyz' — a suspicious domain",
+          "Link goes to 'sutlejbank-secure-verify.xyz' — a suspicious domain",
           "Asks for your PIN/password — banks never ask for this",
           "Poor grammar and unprofessional tone",
         ],
@@ -196,25 +196,25 @@ Bank Islami Security Team`,
       {
         id: 2,
         view: {
-          from: "noreply@github.com",
-          fromName: "GitHub",
+          from: "noreply@codevault.pk",
+          fromName: "CodeVault",
           subject: "Your pull request has been merged",
           time: "9:15 AM",
-          body: `Hi faizanfakhar,
+          body: `Hi bilal-dev,
 
-Your pull request #142 "feat: add authentication system" has been successfully merged into the main branch of fyp-f25-cybersecurity-game.
+Your pull request #142 "feat: add authentication system" has been successfully merged into the main branch of campus-app.
 
-View the changes at: https://github.com/faizanfakhar/fyp-f25-cybersecurity-game/pull/142
+View the changes at: https://codevault.pk/bilal-dev/campus-app/pull/142
 
 Thanks for your contribution!
 
-The GitHub Team`,
+The CodeVault Team`,
           attachments: [],
         },
         correctOptionId: "legitimate",
         clues: [],
         explanation:
-          "Sender domain matches github.com, the link goes to the official site, it addresses you by username, and it asks for no personal information.",
+          "Sender domain matches codevault.pk, the link goes to the official site, it addresses you by username, and it asks for no personal information.",
       },
       {
         id: 3,
@@ -253,23 +253,23 @@ HR Department`,
       {
         id: 4,
         view: {
-          from: "no-reply@google.com",
-          fromName: "Google",
-          subject: "Security alert for your Google Account",
+          from: "no-reply@nimbusmail.pk",
+          fromName: "Nimbus Mail",
+          subject: "Security alert for your Nimbus account",
           time: "Yesterday",
-          body: `Hi Faizan,
+          body: `Hi Bilal,
 
-Your Google Account was just signed in to from a new Windows device. If this was you, you don't need to do anything.
+Your Nimbus account was just signed in to from a new Windows device. If this was you, you don't need to do anything.
 
-If you didn't sign in recently, your account may be compromised. Review activity at myaccount.google.com
+If you didn't sign in recently, your account may be compromised. Review activity at account.nimbusmail.pk
 
-The Google Accounts team`,
+The Nimbus Mail accounts team`,
           attachments: [],
         },
         correctOptionId: "legitimate",
         clues: [],
         explanation:
-          "Official google.com sender, no credentials requested, and it only points you to the real myaccount.google.com. A routine sign-in notice.",
+          "Official nimbusmail.pk sender, no credentials requested, and it only points you to the real account.nimbusmail.pk. A routine sign-in notice.",
       },
     ],
   },
@@ -310,21 +310,21 @@ The Google Accounts team`,
       {
         id: 1,
         view: {
-          bankName: "HBL Bank",
-          url: "https://hbl-secure-login.xyz/account/signin",
+          bankName: "Ravi Bank",
+          url: "https://ravi-secure-login.xyz/account/signin",
           ssl: false,
           sslText: "Not Secure",
-          pageTitle: "HBL Internet Banking - Secure Login",
+          pageTitle: "Ravi Bank Internet Banking - Secure Login",
           logoColor: "#006400",
-          welcomeText: "Welcome to HBL Internet Banking",
+          welcomeText: "Welcome to Ravi Bank Internet Banking",
           subText: "Please enter your credentials to access your account",
           fields: ["Customer ID", "Password", "PIN"],
           notice: "⚠️ Your account has been temporarily suspended. Login immediately to restore access.",
-          footer: "© 2024 HBL Bank Pakistan. All Rights Reserved.",
+          footer: "© 2024 Ravi Bank Pakistan. All Rights Reserved.",
         },
         correctOptionId: "fake",
         clues: [
-          "URL domain is 'hbl-secure-login.xyz' — not official 'hbl.com'",
+          "URL domain is 'ravi-secure-login.xyz' — not the official 'ravibank.pk'",
           "No SSL certificate — the browser shows 'Not Secure'",
           "Asks for a PIN along with a password — real banks do not",
           "Creates urgency with an 'account suspended' message",
@@ -334,17 +334,17 @@ The Google Accounts team`,
       {
         id: 2,
         view: {
-          bankName: "Meezan Bank",
-          url: "https://www.meezanbank.com/internet-banking/login",
+          bankName: "Shalimar Bank",
+          url: "https://www.shalimarbank.pk/internet-banking/login",
           ssl: true,
           sslText: "Secure",
-          pageTitle: "Meezan Bank - Internet Banking Login",
+          pageTitle: "Shalimar Bank - Internet Banking Login",
           logoColor: "#1B4F72",
-          welcomeText: "Meezan Bank Internet Banking",
+          welcomeText: "Shalimar Bank Internet Banking",
           subText: "Secure login to your account",
           fields: ["User ID", "Password"],
           notice: null,
-          footer: "© 2024 Meezan Bank Limited. All Rights Reserved.",
+          footer: "© 2024 Shalimar Bank Limited. All Rights Reserved.",
         },
         correctOptionId: "legitimate",
         clues: [],
@@ -353,22 +353,22 @@ The Google Accounts team`,
       {
         id: 3,
         view: {
-          bankName: "UBL United Bank",
-          url: "http://ubl-banking-secure.pk.net/login/verify",
+          bankName: "Margalla Bank",
+          url: "http://margalla-banking-secure.pk.net/login/verify",
           ssl: false,
           sslText: "Not Secure",
-          pageTitle: "UBL - Urgent Account Verification Required",
+          pageTitle: "Margalla Bank - Urgent Account Verification Required",
           logoColor: "#8B0000",
-          welcomeText: "UBL Internet Banking - Account Verification",
+          welcomeText: "Margalla Bank Internet Banking - Account Verification",
           subText: "Verify your account to avoid suspension",
           fields: ["Account Number", "Password", "CNIC Number", "OTP"],
           notice: "🔴 URGENT: Your account will be blocked in 24 hours. Verify now!",
-          footer: "© UBL Bank Verification Portal 2024",
+          footer: "© Margalla Bank Verification Portal 2024",
         },
         correctOptionId: "fake",
         clues: [
           "URL uses HTTP, not HTTPS — completely insecure",
-          "Domain is 'ubl-banking-secure.pk.net' — not official 'ubl.com'",
+          "Domain is 'margalla-banking-secure.pk.net' — not the official 'margallabank.pk'",
           "Asks for a CNIC number — banks never ask for this online",
           "Extremely urgent language designed to panic users",
         ],
@@ -377,40 +377,40 @@ The Google Accounts team`,
       {
         id: 4,
         view: {
-          bankName: "Allied Bank",
-          url: "https://www.abl.com/internet-banking/login",
+          bankName: "Chenab Bank",
+          url: "https://www.chenabbank.pk/internet-banking/login",
           ssl: true,
           sslText: "Secure",
-          pageTitle: "Allied Bank Limited - Internet Banking",
+          pageTitle: "Chenab Bank Limited - Internet Banking",
           logoColor: "#00008B",
-          welcomeText: "Allied Bank Internet Banking",
+          welcomeText: "Chenab Bank Internet Banking",
           subText: "Please enter your login credentials",
           fields: ["User ID", "Password"],
           notice: null,
-          footer: "© 2024 Allied Bank Limited. Regulated by State Bank of Pakistan.",
+          footer: "© 2024 Chenab Bank Limited.",
         },
         correctOptionId: "legitimate",
         clues: [],
-        explanation: "The official abl.com domain over HTTPS with a normal two-field login and no pressure tactics.",
+        explanation: "The official chenabbank.pk domain over HTTPS with a normal two-field login and no pressure tactics.",
       },
       {
         id: 5,
         view: {
-          bankName: "MCB Bank",
-          url: "https://mcb-account-verify.com/secure/login.php",
+          bankName: "Kohsar Bank",
+          url: "https://kohsar-account-verify.com/secure/login.php",
           ssl: true,
           sslText: "Secure",
-          pageTitle: "MCB Bank - Account Security Update Required",
+          pageTitle: "Kohsar Bank - Account Security Update Required",
           logoColor: "#006400",
-          welcomeText: "MCB Internet Banking - Security Update",
+          welcomeText: "Kohsar Bank Internet Banking - Security Update",
           subText: "Update your security details to continue",
           fields: ["Username", "Password", "ATM Card Number", "Card PIN"],
           notice: "Your account security needs to be updated. Enter your card details below.",
-          footer: "© MCB Bank Security Department 2024",
+          footer: "© Kohsar Bank Security Department 2024",
         },
         correctOptionId: "fake",
         clues: [
-          "Domain is 'mcb-account-verify.com' — not official 'mcb.com.pk'",
+          "Domain is 'kohsar-account-verify.com' — not the official 'kohsarbank.pk'",
           "Asks for ATM card number and PIN — never give this online",
           "Even with SSL present, the domain is wrong",
           "Requests card details that legitimate banks never ask for online",
@@ -457,8 +457,8 @@ The Google Accounts team`,
         id: 1,
         view: {
           time: "09:14:22", severity: "info", type: "DNS Query", source: "10.0.5.24", user: "j.ahmad",
-          summary: "DNS lookup for 'github.com'",
-          detail: "Query resolved to 140.82.121.4 (GitHub, US). Standard outbound traffic from a managed workstation.",
+          summary: "DNS lookup for 'codevault.pk'",
+          detail: "Query resolved to 203.0.113.40 (CodeVault). Standard outbound traffic from a managed workstation.",
         },
         correctOptionId: "benign",
         clues: [],
@@ -499,7 +499,7 @@ The Google Accounts team`,
         view: {
           time: "11:19:03", severity: "info", type: "Firewall Allow", source: "10.0.5.31", user: "m.ali",
           summary: "Outbound TCP 443 to 104.18.32.47",
-          detail: "Destination is the Cloudflare-fronted 'cdn.jsdelivr.net' package CDN. Session lasted 4 minutes.",
+          detail: "Destination is the 'cdn.pkgmirror.pk' package CDN. Session lasted 4 minutes.",
         },
         correctOptionId: "benign",
         clues: [],

@@ -18,8 +18,8 @@ import { saveMissionScore } from "../services/scoreService";
 const EMAILS = [
   {
     id: 1,
-    from: "security@bankislami-verify.com",
-    fromName: "Bank Islami Security",
+    from: "security@sutlejbank-verify.com",
+    fromName: "Sutlej Bank Security",
     subject: "⚠️ URGENT: Your account will be suspended in 24 hours",
     preview: "Dear Customer, We have detected suspicious activity...",
     time: "10:23 AM",
@@ -27,10 +27,10 @@ const EMAILS = [
     isPhishing: true,
     body: `Dear Valued Customer,
 
-We have detected suspicious activity on your Bank Islami account. Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.
+We have detected suspicious activity on your Sutlej Bank account. Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.
 
 Click the link below to verify your account:
-http://bankislami-secure-verify.xyz/login
+http://sutlejbank-secure-verify.xyz/login
 
 You will need to provide:
 • Full Name
@@ -41,9 +41,9 @@ You will need to provide:
 Failure to verify will result in permanent account suspension.
 
 Regards,
-Bank Islami Security Team`,
+Sutlej Bank Security Team`,
     clues: [
-      "Sender domain is 'bankislami-verify.com' — not official",
+      "Sender domain is 'sutlejbank-verify.com' — not official",
       "Creates urgency with '24 hours' threat",
       "Link goes to suspicious '.xyz' domain",
       "Asks for PIN/Password — banks never do this",
@@ -51,23 +51,23 @@ Bank Islami Security Team`,
   },
   {
     id: 2,
-    from: "noreply@github.com",
-    fromName: "GitHub",
+    from: "noreply@codevault.pk",
+    fromName: "CodeVault",
     subject: "Your pull request has been merged",
     preview: "Congratulations! Your pull request #142 has been merged...",
     time: "9:15 AM",
     read: true,
     isPhishing: false,
-    body: `Hi faizanfakhar,
+    body: `Hi bilal-dev,
 
 Your pull request #142 "feat: add authentication system" has been successfully merged into the main branch.
 
 View the changes at:
-https://github.com/faizanfakhar/fyp-f25-cybersecurity-game/pull/142
+https://codevault.pk/bilal-dev/campus-app/pull/142
 
 Thanks for your contribution!
 
-The GitHub Team`,
+The CodeVault Team`,
     clues: [],
   },
   {
@@ -100,20 +100,20 @@ HR Department`,
   },
   {
     id: 4,
-    from: "no-reply@google.com",
-    fromName: "Google",
-    subject: "Security alert for your Google Account",
+    from: "no-reply@nimbusmail.pk",
+    fromName: "Nimbus Mail",
+    subject: "Security alert for your Nimbus account",
     preview: "A new sign-in on Windows. If this was you...",
     time: "Yesterday",
     read: true,
     isPhishing: false,
-    body: `Hi Faizan,
+    body: `Hi Bilal,
 
-Your Google Account was just signed in to from a new Windows device. If this was you, you don't need to do anything.
+Your Nimbus account was just signed in to from a new Windows device. If this was you, you don't need to do anything.
 
-If you didn't sign in recently, your account may be compromised. Review activity at myaccount.google.com
+If you didn't sign in recently, your account may be compromised. Review activity at account.nimbusmail.pk
 
-The Google Accounts team`,
+The Nimbus Mail accounts team`,
     clues: [],
   },
 ];
