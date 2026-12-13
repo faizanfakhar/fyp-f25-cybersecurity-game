@@ -21,6 +21,30 @@ function loseContext(gl) {
   gl?.getExtension?.("WEBGL_lose_context")?.loseContext();
 }
 
+/**
+ * Enable3D's Canvas() probes WebGL2 support by opening a context on a
+ * throwaway, detached canvas and never releasing it, so each mount of
+ * /play would leak one live context (Chrome caps them at ~16). Run fn
+ * while recording WebGL contexts made on detached canvases, then lose
+ * them. The real game canvas is attached before its context is made.
+ */
+function withProbeContextsReleased(fn) {
+  const proto = HTMLCanvasElement.prototype;
+  const original = proto.getContext;
+  const probes = [];
+  proto.getContext = function getContext(type, ...rest) {
+    const ctx = original.call(this, type, ...rest);
+    if (ctx && !this.isConnected && /webgl/.test(type)) probes.push(ctx);
+    return ctx;
+  };
+  try {
+    return fn();
+  } finally {
+    proto.getContext = original;
+    probes.forEach(loseContext);
+  }
+}
+
 function removeEnable3dStyles() {
   for (const el of document.head.querySelectorAll("style")) {
     if (el.textContent.includes("#enable3d-three-canvas")) el.remove();
@@ -31,7 +55,9 @@ export function createGame(container) {
   if (container.id !== GAME_CONTAINER_ID) {
     throw new Error(`Game container must have id="${GAME_CONTAINER_ID}"`);
   }
-  const { canvas, context } = Canvas({ parent: GAME_CONTAINER_ID, antialias: false });
+  const { canvas, context } = withProbeContextsReleased(() =>
+    Canvas({ parent: GAME_CONTAINER_ID, antialias: false }),
+  );
   canvas.style.display = "block";
 
   const game = new Phaser.Game(createGameConfig({ canvas, context, scenes: [BootScene, CityScene] }));

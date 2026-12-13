@@ -1,2 +1,11 @@
 @import "tailwindcss";
 @variant dark (&:where(.dark, .dark *));
+/* CyberCity: Enable3D copies the Phaser canvas's inline width/height onto
+   the three.js canvas on every resize. Under Scale.RESIZE those are empty,
+   so with a pixel ratio > 1 the three.js canvas would be drawn at its
+   backing-store size (2x on retina) and cropped. Pin both canvases to the
+   container. */
+#cybercity-game > canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
