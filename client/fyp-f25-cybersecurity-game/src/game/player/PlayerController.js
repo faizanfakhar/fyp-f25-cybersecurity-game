@@ -1,0 +1,130 @@
+// ============================================================
+// PlayerController.js — capsule physics body + placeholder mesh.
+// WASD moves relative to the camera, Shift runs, Space jumps when
+// grounded. The rigged character replaces the mesh in Phase 2.
+// ============================================================
+
+import * as THREE from "three";
+import { ExtendedObject3D } from "@enable3d/phaser-extension";
+import {
+  moveVelocity,
+  facingAngle,
+  lerpAngle,
+  damp,
+  JUMP_VELOCITY,
+} from "./movement";
+
+export const PLAYER_RADIUS = 0.35;
+export const PLAYER_HEIGHT = 1.0; // cylinder part; total = height + 2r = 1.7 m
+const HALF_TOTAL = PLAYER_HEIGHT / 2 + PLAYER_RADIUS;
+const GROUND_RAY_EXTRA = 0.15;
+const TURN_SPEED = 14;
+
+export default class PlayerController {
+  /**
+   * @param {import('@enable3d/phaser-extension').Scene3D} scene
+   * @param {{x:number,y:number,z:number}} spawn
+   */
+  constructor(scene, spawn) {
+    this.scene = scene;
+    this.third = scene.third;
+    this.grounded = false;
+
+    this.object = new ExtendedObject3D();
+    this.object.name = "player";
+    this.object.position.set(spawn.x, spawn.y, spawn.z);
+    this.object.add(this.buildMesh());
+    this.third.add.existing(this.object);
+
+    this.third.physics.add.existing(this.object, {
+      shape: "capsule",
+      radius: PLAYER_RADIUS,
+      height: PLAYER_HEIGHT,
+      mass: 70,
+    });
+    const body = this.object.body;
+    body.setAngularFactor(0, 0, 0); // never tip over
+    body.setFriction(0); // velocity is set directly; friction would fight it
+    body.setDamping(0, 0);
+    body.setCcdMotionThreshold(0.5);
+    body.setCcdSweptSphereRadius(PLAYER_RADIUS * 0.8);
+
+    this.groundRay = this.third.physics.add.raycaster("closest");
+  }
+
+  buildMesh() {
+    const group = new THREE.Group();
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0x2f80ed });
+    const capsule = new THREE.Mesh(
+      new THREE.CapsuleGeometry(PLAYER_RADIUS, PLAYER_HEIGHT, 4, 12),
+      bodyMat,
+    );
+    capsule.castShadow = true;
+    group.add(capsule);
+
+    // A visor on the front so you can see which way the player faces (+Z).
+    const visor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.4, 0.14, 0.12),
+      new THREE.MeshLambertMaterial({ color: 0x111827 }),
+    );
+    visor.position.set(0, 0.45, PLAYER_RADIUS - 0.02);
+    group.add(visor);
+    this.visual = group;
+    return group;
+  }
+
+  get position() {
+    return this.object.position;
+  }
+
+  checkGrounded() {
+    const p = this.object.position;
+    this.groundRay.setRayFromWorld(p.x, p.y, p.z);
+    this.groundRay.setRayToWorld(p.x, p.y - HALF_TOTAL - GROUND_RAY_EXTRA, p.z);
+    this.groundRay.rayTest();
+    if (!this.groundRay.hasHit()) return false;
+    return this.groundRay.getCollisionObject() !== this.object;
+  }
+
+  /**
+   * @param {number} dt seconds
+   * @param {{ keys: object, jump: boolean, active: boolean }} input
+   * @param {number} cameraYaw
+   */
+  update(dt, input, cameraYaw) {
+    const body = this.object.body;
+    this.grounded = this.checkGrounded();
+    const vy = body.velocity.y;
+
+    if (!input.active) {
+      body.setVelocity(0, vy, 0);
+      return;
+    }
+
+    const v = moveVelocity(input.keys, cameraYaw, input.keys.run);
+    let nextVy = vy;
+    if (input.jump && this.grounded) nextVy = JUMP_VELOCITY;
+    body.setVelocity(v.x, nextVy, v.z);
+
+    if (v.x !== 0 || v.z !== 0) {
+      const target = facingAngle(v);
+      this.visual.rotation.y = lerpAngle(this.visual.rotation.y, target, damp(TURN_SPEED, dt));
+    }
+  }
+
+  /** Teleport (respawn, scene transitions in Phase 2). */
+  teleport({ x, y, z }) {
+    const body = this.object.body;
+    body.setCollisionFlags(2); // kinematic for one step
+    this.object.position.set(x, y, z);
+    body.needUpdate = true;
+    body.once.update(() => {
+      body.setCollisionFlags(0);
+      body.setVelocity(0, 0, 0);
+    });
+  }
+
+  destroy() {
+    this.groundRay?.destroy();
+  }
+}

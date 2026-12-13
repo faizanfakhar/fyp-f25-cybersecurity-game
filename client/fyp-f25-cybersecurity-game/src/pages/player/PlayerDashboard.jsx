@@ -12,7 +12,7 @@ import { levelProgress } from "../../utils/level";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, Star, Zap, Lock,
-  ChevronRight, Bell,
+  ChevronRight, Bell, Gamepad2,
 } from "lucide-react";
 
 // ─── Sidebar navigation items ────────────────────────────────
@@ -271,6 +271,25 @@ export default function PlayerDashboard() {
             </div>
 
           </div>
+
+          {/* ── CyberCity (open world, in development) ────────── */}
+          <button
+            onClick={() => navigate("/play")}
+            className="w-full text-left bg-gradient-to-r from-sky-500/15 to-cyan-500/5
+                       border border-sky-500/30 hover:border-sky-400/60 rounded-xl p-5
+                       flex items-center gap-4 transition-colors duration-200"
+          >
+            <div className="w-12 h-12 rounded-xl bg-sky-500/15 flex items-center justify-center flex-shrink-0">
+              <Gamepad2 className="text-sky-300" size={24} />
+            </div>
+            <div className="flex-1">
+              <p className="text-white font-semibold">Enter CyberCity</p>
+              <p className="text-[#8B949E] text-sm">
+                Preview of the 3D open world: walk the street (more locations coming soon).
+              </p>
+            </div>
+            <ChevronRight className="text-sky-300" size={20} />
+          </button>
 
           {/* ── Missions Section ─────────────────────────────── */}
           <div>
