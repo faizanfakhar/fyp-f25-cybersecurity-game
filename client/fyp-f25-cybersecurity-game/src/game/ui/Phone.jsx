@@ -1,0 +1,147 @@
+// ============================================================
+// Phone.jsx — the in-game phone (GAME_PLAN §5). App grid with
+// unread badges; Messages lists notifications; the other apps are
+// placeholders until their phases (Calls / Authenticator from
+// Phase 4–5 scenarios, Map now, Cyber Buddy in Phase 8).
+// Closing (P, Esc or the button) re-locks the pointer.
+// ============================================================
+
+import { useEffect } from "react";
+import EventBus from "../engine/EventBus";
+import { EVENTS } from "../engine/events";
+import { usePhoneStore, PHONE_APPS, unreadCount } from "../store/phoneStore";
+import { useWorldStore } from "../store/worldStore";
+import { usePlayerStore } from "../store/playerStore";
+
+const close = () => EventBus.emit(EVENTS.PHONE_TOGGLE);
+
+function Messages() {
+  const all = usePhoneStore((s) => s.notifications);
+  const notifications = all.filter((n) => n.app === "messages");
+  if (!notifications.length) return <Empty text="No messages yet." />;
+  return (
+    <ul className="space-y-2">
+      {notifications.map((n) => (
+        <li key={n.id} className="rounded-xl bg-slate-800 p-3">
+          <div className="text-xs font-semibold text-sky-300">{n.from}</div>
+          <p className="mt-1 text-sm leading-snug text-slate-100">{n.text}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const MAP_ORDER = [
+  ["home", "Home"],
+  ["street", "The Street"],
+  ["mail", "Mail Centre"],
+  ["bank", "SecureBank"],
+  ["office", "Nexus Corp"],
+  ["hospital", "City Hospital"],
+  ["plant", "Power Plant"],
+];
+
+function MapApp() {
+  const unlocked = useWorldStore((s) => s.unlocked);
+  const here = usePlayerStore((s) => s.location);
+  return (
+    <ol className="space-y-1.5">
+      {MAP_ORDER.map(([id, name], i) => {
+        const open = unlocked.includes(id);
+        return (
+          <li key={id} className="flex items-center justify-between rounded-lg bg-slate-800 px-3 py-2 text-sm">
+            <span className={open ? "text-slate-100" : "text-slate-500"}>
+              {i + 1}. {name}
+            </span>
+            <span className="text-xs">{id === here ? "📍 You" : open ? "Open" : "🔒"}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Empty({ text }) {
+  return <p className="mt-8 text-center text-sm text-slate-400">{text}</p>;
+}
+
+const APP_BODY = {
+  messages: <Messages />,
+  calls: <Empty text="No recent calls." />,
+  authenticator: <Empty text="No accounts added yet. Codes will appear here once you set up 2-step verification." />,
+  map: <MapApp />,
+  buddy: <Empty text="Cyber Buddy is coming soon: ask it anything about staying safe online." />,
+};
+
+export default function Phone() {
+  const open = usePhoneStore((s) => s.open);
+  const app = usePhoneStore((s) => s.app);
+  const notifications = usePhoneStore((s) => s.notifications);
+  const { openApp, closeApp } = usePhoneStore.getState();
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        if (usePhoneStore.getState().app) closeApp();
+        else close();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, closeApp]);
+
+  if (!open) return null;
+  const current = PHONE_APPS.find((a) => a.id === app);
+
+  return (
+    <div className="pointer-events-auto absolute inset-0 flex items-end justify-end bg-slate-950/30 p-4 sm:items-center sm:pr-10">
+      <div
+        role="dialog"
+        aria-label="Phone"
+        className="flex h-[min(86vh,620px)] w-[min(92vw,320px)] flex-col overflow-hidden rounded-[2rem] border-4 border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+      >
+        <div className="flex items-center justify-between px-5 pb-2 pt-3 text-xs text-slate-400">
+          <span>CyberCity</span>
+          <span className="tabular-nums">{new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+        </div>
+
+        {current ? (
+          <>
+            <div className="flex items-center gap-2 border-b border-slate-800 px-4 pb-3">
+              <button onClick={closeApp} className="rounded-md px-2 py-1 text-sky-300 hover:bg-slate-800" aria-label="Back">
+                ‹
+              </button>
+              <span className="font-semibold">
+                {current.icon} {current.name}
+              </span>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">{APP_BODY[current.id]}</div>
+          </>
+        ) : (
+          <div className="grid flex-1 grid-cols-3 content-start gap-4 p-5">
+            {PHONE_APPS.map((a) => {
+              const n = unreadCount(notifications, a.id);
+              return (
+                <button key={a.id} onClick={() => openApp(a.id)} className="group flex flex-col items-center gap-1.5">
+                  <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-2xl group-hover:bg-slate-700">
+                    {a.icon}
+                    {n > 0 && (
+                      <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold">
+                        {n}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[11px] text-slate-300">{a.name}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        <button onClick={close} className="mx-auto mb-3 mt-1 h-1.5 w-28 rounded-full bg-slate-600 hover:bg-slate-400" aria-label="Close phone (P)" />
+      </div>
+    </div>
+  );
+}

@@ -4,6 +4,8 @@ const CONTROLS = [
   ["Mouse", "Look around"],
   ["Shift", "Run"],
   ["Space", "Jump"],
+  ["E", "Interact"],
+  ["P", "Phone"],
   ["Esc", "Pause / free the mouse"],
 ];
 

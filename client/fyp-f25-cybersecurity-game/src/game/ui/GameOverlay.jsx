@@ -1,8 +1,8 @@
 // ============================================================
-// GameOverlay.jsx — React layer above the game canvas for the
-// Phase 1 states: start card, pause panel, error, controls hint
-// and (dev only) the FPS counter. The full HUD, phone and pause
-// menu arrive in Phase 2.
+// GameOverlay.jsx — React layer above the game canvas: HUD,
+// phone, interaction prompt, toasts, scene fade, start card,
+// pause menu (resume, settings, controls, quit), error panel and
+// (dev only) the FPS counter.
 // ============================================================
 
 import { useNavigate } from "react-router-dom";
@@ -10,12 +10,17 @@ import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
 import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
 import { useSettingsStore, QUALITY_SETTINGS } from "../store/settingsStore";
+import { useWorldStore } from "../store/worldStore";
+import { LOCATIONS } from "../scenes/cityLayout";
 import ControlsHelp from "./ControlsHelp";
 import FpsCounter from "./FpsCounter";
+import Hud from "./Hud";
+import Phone from "./Phone";
+import { InteractPrompt, Toast, SceneFade } from "./WorldFeedback";
 
 function Panel({ children }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/55 backdrop-blur-[2px]">
+    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/70">
       <div className="w-[min(92vw,380px)] rounded-2xl border border-slate-700 bg-slate-900/95 p-6 text-slate-100 shadow-2xl">
         {children}
       </div>
@@ -27,7 +32,8 @@ function SettingsQuick() {
   const quality = useSettingsStore((s) => s.quality);
   const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
   const invertY = useSettingsStore((s) => s.invertY);
-  const { setQuality, setMouseSensitivity, setInvertY } = useSettingsStore.getState();
+  const volume = useSettingsStore((s) => s.volume);
+  const { setQuality, setMouseSensitivity, setInvertY, setVolume } = useSettingsStore.getState();
 
   return (
     <div className="space-y-3 text-sm">
@@ -58,6 +64,18 @@ function SettingsQuick() {
         />
       </label>
       <label className="flex items-center justify-between gap-4">
+        <span className="text-slate-300">Volume</span>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={volume}
+          onChange={(e) => setVolume(e.target.value)}
+          className="w-32 accent-sky-400"
+        />
+      </label>
+      <label className="flex items-center justify-between gap-4">
         <span className="text-slate-300">Invert Y</span>
         <input
           type="checkbox"
@@ -70,9 +88,25 @@ function SettingsQuick() {
   );
 }
 
+/** Dev builds only: open every door to test interiors before Phase 3. */
+function DevUnlock() {
+  const all = LOCATIONS.map((l) => l.id);
+  const unlocked = useWorldStore((s) => s.unlocked);
+  const everything = all.every((id) => unlocked.includes(id));
+  return (
+    <button
+      onClick={() => useWorldStore.getState().setUnlocked(everything ? ["home", "street"] : all)}
+      className="mt-1 w-full py-1 text-xs text-amber-400/80 hover:text-amber-300"
+    >
+      [dev] {everything ? "Re-lock locations" : "Unlock all locations"}
+    </button>
+  );
+}
+
 export default function GameOverlay() {
   const status = useSessionStore((s) => s.status);
   const error = useSessionStore((s) => s.error);
+  const inWorld = [SESSION_STATUS.PLAYING, SESSION_STATUS.PAUSED, SESSION_STATUS.PHONE].includes(status);
   const navigate = useNavigate();
 
   // Must run inside the click so the browser accepts requestPointerLock().
@@ -83,17 +117,22 @@ export default function GameOverlay() {
     <div className="pointer-events-none absolute inset-0 select-none">
       {import.meta.env.DEV && <FpsCounter />}
 
+      <SceneFade />
+      {inWorld && <Hud />}
       {status === SESSION_STATUS.PLAYING && (
         <div className="absolute bottom-3 left-3 rounded-md bg-black/45 px-3 py-1.5 text-xs text-slate-200">
-          WASD move · Shift run · Space jump · Esc pause
+          WASD move · Shift run · Space jump · E interact · P phone · Esc pause
         </div>
       )}
+      <InteractPrompt onTap={() => EventBus.emit(EVENTS.INTERACT_REQUEST)} />
+      <Toast />
+      <Phone />
 
       {status === SESSION_STATUS.READY && (
         <div className="pointer-events-auto">
           <Panel>
             <h1 className="text-2xl font-bold">CyberCity</h1>
-            <p className="mt-1 text-sm text-slate-400">Phase 1 preview: walk the street.</p>
+            <p className="mt-1 text-sm text-slate-400">Explore the street and step on a glowing door pad to go inside.</p>
             <div className="my-5">
               <ControlsHelp />
             </div>
@@ -131,6 +170,7 @@ export default function GameOverlay() {
             <button onClick={quit} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
               Quit to dashboard
             </button>
+            {import.meta.env.DEV && <DevUnlock />}
           </Panel>
         </div>
       )}
