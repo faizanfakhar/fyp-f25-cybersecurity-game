@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { createEventBus } from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
-import { detectQuality, resolveQuality, QUALITY_PRESETS } from "../engine/quality";
+import { detectQuality, resolveQuality, isIntegratedGpu, QUALITY_PRESETS } from "../engine/quality";
 import { LOCATIONS, footprint, footprintsOverlap, doorPosition, SPAWN, PAVEMENT_EDGE } from "../scenes/cityLayout";
 
 describe("EventBus", () => {
@@ -49,6 +49,17 @@ describe("quality", () => {
     expect(detectQuality({ deviceMemory: 8, cores: 8 })).toBe("high");
     expect(detectQuality({ cores: 12 })).toBe("high"); // Safari/Firefox hide deviceMemory
     expect(detectQuality({})).toBe("medium");
+  });
+
+  it("never auto-picks high on an integrated GPU", () => {
+    const strong = { deviceMemory: 8, cores: 12 };
+    expect(detectQuality({ ...strong, gpu: "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)" })).toBe("high");
+    expect(detectQuality({ ...strong, gpu: "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) UHD Graphics 630)" })).toBe("medium");
+    expect(detectQuality({ ...strong, gpu: "Mali-G78" })).toBe("medium");
+    expect(detectQuality({ ...strong })).toBe("high"); // unknown GPU: trust memory and cores
+    expect(isIntegratedGpu("Intel(R) Iris(R) Xe Graphics")).toBe(true);
+    expect(isIntegratedGpu("AMD Radeon RX 6600")).toBe(false);
+    expect(isIntegratedGpu(null)).toBe(false);
   });
 
   it("explicit settings win over detection and clamp pixel ratio", () => {

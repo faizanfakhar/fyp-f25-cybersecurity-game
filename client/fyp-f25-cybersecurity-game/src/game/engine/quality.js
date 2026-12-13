@@ -13,15 +13,28 @@ export const QUALITY_PRESETS = Object.freeze({
 });
 
 /**
+ * Integrated / mobile GPUs share memory bandwidth with the CPU. Measured
+ * on an Intel UHD 630 (sprint-4): high ≈ 25 fps, medium ≈ 48 fps, so
+ * "auto" never picks high on these.
+ */
+const INTEGRATED_GPU = /intel|uhd|iris|hd graphics|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe|software/i;
+
+export function isIntegratedGpu(renderer) {
+  return typeof renderer === "string" && INTEGRATED_GPU.test(renderer);
+}
+
+/**
  * Pick a preset from what the browser tells us about the device.
  * Missing values are treated as "unknown", not as weak hardware.
- * @param {{ isTouch?: boolean, deviceMemory?: number, cores?: number, devicePixelRatio?: number }} caps
+ * @param {{ isTouch?: boolean, deviceMemory?: number, cores?: number,
+ *   devicePixelRatio?: number, gpu?: string }} caps
  */
 export function detectQuality(caps = {}) {
-  const { isTouch = false, deviceMemory, cores } = caps;
+  const { isTouch = false, deviceMemory, cores, gpu } = caps;
 
   // Phones and tablets: always low (30 fps target, see GAME_PLAN §2).
   if (isTouch) return "low";
+  const integrated = isIntegratedGpu(gpu);
 
   const lowMemory = deviceMemory !== undefined && deviceMemory <= 4;
   const fewCores = cores !== undefined && cores <= 4;
@@ -29,7 +42,23 @@ export function detectQuality(caps = {}) {
 
   const bigMemory = deviceMemory === undefined || deviceMemory >= 8;
   const manyCores = cores !== undefined && cores >= 8;
-  return bigMemory && manyCores ? "high" : "medium";
+  return bigMemory && manyCores && !integrated ? "high" : "medium";
+}
+
+let cachedGpu;
+/** GPU name from WEBGL_debug_renderer_info, read once. */
+function readGpu() {
+  if (cachedGpu !== undefined) return cachedGpu;
+  cachedGpu = null;
+  try {
+    const gl = document.createElement("canvas").getContext("webgl");
+    const ext = gl?.getExtension("WEBGL_debug_renderer_info");
+    cachedGpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // do not keep a context alive
+  } catch {
+    cachedGpu = null;
+  }
+  return cachedGpu;
 }
 
 /** Read capabilities from the real browser (not used in tests). */
@@ -41,6 +70,7 @@ export function readDeviceCaps() {
     deviceMemory: nav.deviceMemory,
     cores: nav.hardwareConcurrency,
     devicePixelRatio: window.devicePixelRatio,
+    gpu: readGpu(),
   };
 }
 
