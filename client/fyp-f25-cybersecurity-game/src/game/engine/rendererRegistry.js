@@ -17,3 +17,8 @@ export function takeRenderers(game) {
   registry.delete(game);
   return [...set];
 }
+
+/** A scene that disposed its own renderer on shutdown drops it here. */
+export function unregisterRenderer(game, renderer) {
+  registry.get(game)?.delete(renderer);
+}

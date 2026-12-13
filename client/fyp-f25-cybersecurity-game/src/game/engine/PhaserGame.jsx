@@ -8,6 +8,8 @@
 import { useEffect, useRef } from "react";
 import { GAME_CONTAINER_ID } from "./constants";
 import { useSessionStore } from "../store/sessionStore";
+import { useWorldStore } from "../store/worldStore";
+import { usePhoneStore } from "../store/phoneStore";
 
 export default function PhaserGame({ className = "" }) {
   const containerRef = useRef(null);
@@ -15,7 +17,10 @@ export default function PhaserGame({ className = "" }) {
   useEffect(() => {
     let cancelled = false;
     let destroyGame = null;
+    // A fresh game: no half-finished fade or open phone from last time.
     useSessionStore.getState().reset();
+    useWorldStore.getState().reset();
+    usePhoneStore.getState().reset();
 
     import("./createGame")
       .then(({ createGame }) => {

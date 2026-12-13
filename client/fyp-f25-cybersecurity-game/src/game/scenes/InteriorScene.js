@@ -1,0 +1,105 @@
+// ============================================================
+// InteriorScene.js — base for the 6 enterable buildings. Builds
+// a room shell (floor, walls with colliders, a doorway in the
+// front wall at +Z), the exit pad back to the street, and then
+// lets the layout place furniture and interactables.
+//
+// Room space: centred on the origin, floor at y = 0, the front
+// wall (with the street door) at z = +depth/2.
+// ============================================================
+
+import WorldScene from "./WorldScene";
+import { StaticBatch } from "./kit/props";
+import { locationById, doorPosition } from "./cityLayout";
+import { exitSpawn } from "../systems/transitions";
+import { setObjective } from "../store/bridge";
+
+const WALL_T = 0.3;
+const DOOR_W = 2.4;
+
+/**
+ * @typedef {{ id: string, size: { w: number, d: number, h: number },
+ *   floor: number, wall: number, trim?: number, sky?: number,
+ *   objective: string,
+ *   build: (api: object) => void }} InteriorLayout  (api: see api())
+ */
+
+export default class InteriorScene extends WorldScene {
+  /** @param {string} key @param {InteriorLayout} layout */
+  constructor(key, layout) {
+    super(key);
+    this.layout = layout;
+    this.indoor = true;
+    this.sky = layout.sky ?? 0x1e293b;
+    this.fogNear = 60;
+    const loc = locationById(layout.id);
+    this.location = { id: layout.id, name: loc?.name ?? layout.id };
+    const { d } = layout.size;
+    this.defaultSpawn = { x: 0, y: 1.2, z: d / 2 - 2.6, yaw: 0 };
+  }
+
+  buildWorld() {
+    const { w, d, h } = this.layout.size;
+    const L = this.layout;
+
+    // Shell: floor and walls are physics boxes (the camera ray hits them).
+    this.addSolid(0, -0.25, 0, w + 2, 0.5, d + 2, L.floor, { shadow: false });
+    this.addSolid(0, h / 2, -d / 2, w, h, WALL_T, L.wall); // back
+    this.addSolid(-w / 2, h / 2, 0, WALL_T, h, d, L.wall); // left
+    this.addSolid(w / 2, h / 2, 0, WALL_T, h, d, L.wall); // right
+    const side = (w - DOOR_W) / 2;
+    this.addSolid(-(DOOR_W / 2 + side / 2), h / 2, d / 2, side, h, WALL_T, L.wall); // front, left of door
+    this.addSolid(DOOR_W / 2 + side / 2, h / 2, d / 2, side, h, WALL_T, L.wall); // front, right of door
+    this.addSolid(0, (h + 2.6) / 2, d / 2, DOOR_W, h - 2.6, WALL_T, L.wall); // lintel
+    // Invisible plug just outside the doorway: the camera's wall ray hits
+    // it, so the camera stays inside instead of looking in from the street.
+    // It sits beyond the exit pad, so the player still reaches the pad.
+    this.addCollider(0, 1.3, d / 2 + 0.35, DOOR_W, 2.6, 0.3);
+
+    const batch = new StaticBatch();
+    // Skirting trim and the doorway (dark panel just outside).
+    const trim = L.trim ?? 0x334155;
+    batch.add([
+      { shape: "box", size: [w, 0.15, 0.05], at: [0, 0.075, -d / 2 + 0.17], color: trim },
+      { shape: "box", size: [DOOR_W, 2.6, 0.1], at: [0, 1.3, d / 2 + 0.25], color: 0x0b1220 },
+      { shape: "box", size: [DOOR_W + 0.3, 0.12, 0.35], at: [0, 2.66, d / 2 - 0.05], color: trim },
+    ]);
+
+    this.addDoor({
+      id: "exit",
+      x: 0,
+      z: d / 2 - 0.9,
+      color: 0x22c55e,
+      onEnter: () => this.leaveBuilding(),
+    });
+
+    L.build(this.api(batch));
+    this.third.scene.add(batch.build());
+    setObjective(L.objective);
+  }
+
+  /** Small helper surface the layouts use. */
+  api(batch) {
+    return {
+      size: this.layout.size,
+      /** Static prop, optional collider footprint [w, h, d] (unrotated). */
+      place: (prefab, x, z, rotY = 0, { y = 0, collide = null, scale = 1 } = {}) => {
+        batch.add(prefab, { x, y, z, rotY, scale });
+        if (collide) {
+          const [cw, ch, cd] = collide;
+          const turned = Math.abs(Math.sin(rotY)) > 0.7;
+          this.addCollider(x, y + ch / 2, z, turned ? cd : cw, ch, turned ? cw : cd);
+        }
+      },
+      interact: (item) => this.addInteractable({ ...item, id: `${this.layout.id}:${item.id}` }),
+      collider: (x, y, z, w, h, d) => this.addCollider(x, y, z, w, h, d),
+      solid: (x, y, z, w, h, d, color) => this.addSolid(x, y, z, w, h, d, color),
+    };
+  }
+
+  leaveBuilding() {
+    const loc = locationById(this.layout.id);
+    const spawn = loc ? exitSpawn(doorPosition(loc), loc.side) : undefined;
+    this.goTo("CityScene", { spawn });
+  }
+}

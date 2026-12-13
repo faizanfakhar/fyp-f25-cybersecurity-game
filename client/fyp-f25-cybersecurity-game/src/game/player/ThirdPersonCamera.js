@@ -17,13 +17,14 @@ const FOLLOW_SPEED = 12; // position smoothing
 const ZOOM_OUT_SPEED = 4; // how fast it backs out after a wall
 
 export default class ThirdPersonCamera {
-  constructor(scene, camera, target, { yaw = 0, pitch = 0.35 } = {}) {
+  constructor(scene, camera, target, { yaw = 0, pitch = 0.35, distance = DISTANCE } = {}) {
     this.scene = scene;
     this.camera = camera;
     this.target = target; // THREE.Object3D (the player)
     this.yaw = yaw;
     this.pitch = pitch;
-    this.currentDistance = DISTANCE;
+    this.distance = distance; // indoors uses a shorter boom
+    this.currentDistance = distance;
     this.ray = scene.third.physics.add.raycaster("closest");
     this.head = new THREE.Vector3();
     this.wanted = new THREE.Vector3();
@@ -39,12 +40,12 @@ export default class ThirdPersonCamera {
 
   /** Distance the camera can sit from the head without entering a wall. */
   clearDistance() {
-    const off = cameraOffset(this.yaw, this.pitch, DISTANCE);
+    const off = cameraOffset(this.yaw, this.pitch, this.distance);
     const h = this.head;
     this.ray.setRayFromWorld(h.x, h.y, h.z);
     this.ray.setRayToWorld(h.x + off.x, h.y + off.y, h.z + off.z);
     this.ray.rayTest();
-    if (!this.ray.hasHit() || this.ray.getCollisionObject() === this.target) return DISTANCE;
+    if (!this.ray.hasHit() || this.ray.getCollisionObject() === this.target) return this.distance;
     const p = this.ray.getHitPointWorld();
     const d = Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z) - WALL_PADDING;
     return Math.max(MIN_DISTANCE, d);
@@ -58,7 +59,7 @@ export default class ThirdPersonCamera {
   }
 
   snapTo() {
-    this.computeWanted(DISTANCE);
+    this.computeWanted(this.distance);
     this.camera.position.copy(this.wanted);
     this.camera.lookAt(this.head);
   }
@@ -76,7 +77,7 @@ export default class ThirdPersonCamera {
 
     this.computeWanted(this.currentDistance);
     // Follow smoothly, but never lag behind into a wall.
-    if (allowed < DISTANCE) this.camera.position.copy(this.wanted);
+    if (allowed < this.distance) this.camera.position.copy(this.wanted);
     else this.camera.position.lerp(this.wanted, damp(FOLLOW_SPEED, dt));
     this.camera.lookAt(this.head);
   }

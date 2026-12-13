@@ -16,6 +16,7 @@ import { createGameConfig, GAME_CONTAINER_ID } from "./config";
 import { takeRenderers } from "./rendererRegistry";
 import BootScene from "../scenes/BootScene";
 import CityScene from "../scenes/CityScene";
+import { INTERIOR_SCENES } from "../scenes/interiors";
 
 function loseContext(gl) {
   gl?.getExtension?.("WEBGL_lose_context")?.loseContext();
@@ -60,18 +61,31 @@ export function createGame(container) {
   );
   canvas.style.display = "block";
 
-  const game = new Phaser.Game(createGameConfig({ canvas, context, scenes: [BootScene, CityScene] }));
+  const game = new Phaser.Game(createGameConfig({ canvas, context, scenes: [BootScene, CityScene, ...INTERIOR_SCENES] }));
+
+  // Dev builds only: a handle for profiling from the browser console.
+  if (import.meta.env.DEV) window.__cybercityGame = game;
 
   let destroyed = false;
   return function destroyGame() {
     if (destroyed) return;
     destroyed = true;
+    if (import.meta.env.DEV && window.__cybercityGame === game) delete window.__cybercityGame;
 
     const cleanupThree = () => {
+      // Scenes dispose and unregister their own renderers on shutdown
+      // (enable3dCleanup.js); anything still registered is handled here.
       for (const r of takeRenderers(game)) {
         r.dispose();
         r.forceContextLoss();
         r.domElement.remove();
+      }
+      // Every scene's renderer shares the one three.js canvas: release its
+      // context directly, whatever the renderers did.
+      const threeCanvas = container.querySelector("#enable3d-three-canvas");
+      if (threeCanvas) {
+        loseContext(threeCanvas.getContext("webgl2") ?? threeCanvas.getContext("webgl"));
+        threeCanvas.remove();
       }
       loseContext(context);
       canvas.remove();

@@ -22,15 +22,19 @@ export const STREET = Object.freeze({
 export const PAVEMENT_EDGE = STREET.roadWidth / 2 + STREET.pavementWidth; // 10
 export const BUILDING_SETBACK = 2; // gap between pavement and front wall
 
-/** Order = unlock order from GAME_PLAN §3. side: -1 north, +1 south. */
+/**
+ * Order = unlock order from GAME_PLAN §3. side: -1 north, +1 south.
+ * sceneKey: the interior scene its door opens; null for the cafe,
+ * because "The Street" location is CityScene itself.
+ */
 export const LOCATIONS = Object.freeze([
-  { id: "home", name: "Home", x: -70, side: 1, width: 14, depth: 12, height: 9, color: 0xf2c57c },
-  { id: "street", name: "Daily Grind Cafe", x: -45, side: -1, width: 16, depth: 12, height: 7, color: 0xd98c5f },
-  { id: "mail", name: "Mail Centre", x: -15, side: 1, width: 20, depth: 14, height: 10, color: 0x7fb3d5 },
-  { id: "bank", name: "SecureBank", x: 15, side: -1, width: 20, depth: 14, height: 14, color: 0x9fd5a8 },
-  { id: "office", name: "Nexus Corp", x: 45, side: 1, width: 22, depth: 16, height: 30, color: 0x8e9cc9 },
-  { id: "hospital", name: "City Hospital", x: 72, side: -1, width: 26, depth: 18, height: 18, color: 0xf0f0f0 },
-  { id: "plant", name: "Power Plant", x: 100, side: 1, width: 30, depth: 24, height: 16, color: 0xb0a090 },
+  { id: "home", name: "Home", sceneKey: "HomeScene", x: -70, side: 1, width: 14, depth: 12, height: 9, color: 0xf2c57c },
+  { id: "street", name: "Daily Grind Cafe", sceneKey: null, x: -45, side: -1, width: 16, depth: 12, height: 7, color: 0xd98c5f },
+  { id: "mail", name: "Mail Centre", sceneKey: "MailCentreScene", x: -15, side: 1, width: 20, depth: 14, height: 10, color: 0x7fb3d5 },
+  { id: "bank", name: "SecureBank", sceneKey: "BankScene", x: 15, side: -1, width: 20, depth: 14, height: 14, color: 0x9fd5a8 },
+  { id: "office", name: "Nexus Corp", sceneKey: "OfficeScene", x: 45, side: 1, width: 22, depth: 16, height: 30, color: 0x8e9cc9 },
+  { id: "hospital", name: "City Hospital", sceneKey: "HospitalScene", x: 72, side: -1, width: 26, depth: 18, height: 18, color: 0xf0f0f0 },
+  { id: "plant", name: "Power Plant", sceneKey: "PowerPlantScene", x: 100, side: 1, width: 30, depth: 24, height: 16, color: 0xb0a090 },
 ]);
 
 /** Centre of a building's footprint. */
@@ -65,3 +69,11 @@ export const SPAWN = Object.freeze({ x: -70, y: 1.2, z: 7.5, yaw: Math.PI });
 
 /** Street-lamp x positions on both pavements. */
 export const LAMP_XS = Object.freeze([-90, -60, -30, 0, 30, 60, 90]);
+
+export function locationById(id) {
+  return LOCATIONS.find((l) => l.id === id) ?? null;
+}
+
+export function locationBySceneKey(sceneKey) {
+  return LOCATIONS.find((l) => l.sceneKey === sceneKey) ?? null;
+}

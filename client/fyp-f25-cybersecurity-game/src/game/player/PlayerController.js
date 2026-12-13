@@ -34,6 +34,8 @@ export default class PlayerController {
     this.object.name = "player";
     this.object.position.set(spawn.x, spawn.y, spawn.z);
     this.object.add(this.buildMesh());
+    // Face away from the camera at spawn (camera yaw 0 looks along -Z).
+    this.visual.rotation.y = (spawn.yaw ?? 0) + Math.PI;
     this.third.add.existing(this.object);
 
     this.third.physics.add.existing(this.object, {
@@ -77,6 +79,18 @@ export default class PlayerController {
     return this.object.position;
   }
 
+  /** Unit vector the character faces on the XZ plane. */
+  get facing() {
+    const a = this.visual.rotation.y;
+    return { x: Math.sin(a), z: Math.cos(a) };
+  }
+
+  /** Horizontal speed, m/s (drives idle/walk/run blending). */
+  get speed() {
+    const v = this.object.body.velocity;
+    return Math.hypot(v.x, v.z);
+  }
+
   checkGrounded() {
     const p = this.object.position;
     this.groundRay.setRayFromWorld(p.x, p.y, p.z);
@@ -112,7 +126,7 @@ export default class PlayerController {
     }
   }
 
-  /** Teleport (respawn, scene transitions in Phase 2). */
+  /** Teleport (respawn). */
   teleport({ x, y, z }) {
     const body = this.object.body;
     body.setCollisionFlags(2); // kinematic for one step

@@ -1,0 +1,370 @@
+// ============================================================
+// WorldScene.js — base class for every walkable 3D scene (the
+// street and the 6 interiors). Subclasses implement buildWorld()
+// and set this.location; this class owns everything shared:
+//
+//  - Enable3D setup, quality presets, sky / fog / lights
+//  - player, input, third-person camera, position writes
+//  - doors: pads that switch scene with a fade, or say "locked"
+//  - interactions: nearest object shows a prompt, E uses it
+//  - phone (P) and pause, which both freeze input
+//  - teardown, including what Enable3D leaves behind on a scene
+//    switch (its renderer, resize listener and GPU resources)
+// ============================================================
+
+import * as THREE from "three";
+import { Scene3D } from "@enable3d/phaser-extension";
+import EventBus from "../engine/EventBus";
+import { EVENTS } from "../engine/events";
+import { resolveQuality, readDeviceCaps } from "../engine/quality";
+import { registerRenderer } from "../engine/rendererRegistry";
+import PlayerController from "../player/PlayerController";
+import ThirdPersonCamera from "../player/ThirdPersonCamera";
+import InputController from "../player/InputController";
+import {
+  getSettings,
+  subscribeSettings,
+  isInputActive,
+  getSessionStatus,
+  setSessionStatus,
+  setPlayerLocation,
+  createPositionWriter,
+  getTransition,
+  setTransition,
+  setPrompt,
+  showToast,
+  setPhoneOpen,
+} from "../store/bridge";
+import { SESSION_STATUS } from "../store/sessionStore";
+import { InteractionRegistry, promptText } from "../systems/interaction";
+import {
+  PHASE,
+  FADE_MS,
+  startTransition,
+  sceneSwitched,
+  transitionDone,
+  onPad,
+} from "../systems/transitions";
+import { captureEnable3dSetup, releaseEnable3d } from "../engine/enable3dCleanup";
+
+export const STATIC = { mass: 0, collisionFlags: 1 };
+const FALL_LIMIT = -20;
+
+export default class WorldScene extends Scene3D {
+  /**
+   * Subclasses set in their constructor or buildWorld():
+   *   this.location = { id, name }        HUD name, store location
+   *   this.sky, this.fogNear              look
+   *   this.defaultSpawn = {x,y,z,yaw}     where the player starts
+   */
+  constructor(key) {
+    super({ key });
+    this.sky = 0xbfe3ff;
+    this.fogNear = 30;
+    this.indoor = false;
+  }
+
+  init(data = {}) {
+    this.spawnData = data.spawn ?? null;
+    this.tornDown = false;
+    this.leaving = false;
+    this.quality = resolveQuality(getSettings().quality, readDeviceCaps());
+
+    // Registered before accessThirdDimension(): Enable3D's own shutdown
+    // handler deletes this.third, and ours must run first to dispose it.
+    this.events.once("shutdown", () => this.teardown());
+    this.events.once("destroy", () => this.teardown());
+
+    // Record what Enable3D adds, so teardown can undo it (enable3dCleanup.js).
+    this.enable3d = captureEnable3dSetup(this, (config) =>
+      this.accessThirdDimension({ ...config, antialias: this.quality.antialias }),
+    );
+    registerRenderer(this.game, this.third.renderer);
+  }
+
+  create() {
+    const { renderer } = this.third;
+    this.third.scene.background = new THREE.Color(this.sky);
+    this.third.scene.fog = new THREE.Fog(this.sky, this.fogNear, this.quality.drawDistance);
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    this.doors = [];
+    this.padInside = null; // id of the pad the player is standing on
+    this.interactions = new InteractionRegistry((item) =>
+      setPrompt(item ? { id: item.id, text: promptText(item) } : null),
+    );
+
+    this.buildLights();
+    this.buildWorld();
+
+    const cam = this.third.camera;
+    cam.fov = 60;
+    cam.near = 0.1;
+    this.applyQuality(this.quality);
+
+    const spawn = this.spawnData ?? this.defaultSpawn;
+    this.player = new PlayerController(this, spawn);
+    this.input3d = new InputController(this.game.canvas);
+    this.followCam = new ThirdPersonCamera(this, cam, this.player.object, {
+      yaw: spawn.yaw ?? 0,
+      distance: this.indoor ? 4.2 : 6,
+    });
+    this.writePosition = createPositionWriter(5);
+    setPlayerLocation(this.location.id);
+    EventBus.emit(EVENTS.LOCATION_CHANGED, { ...this.location, sceneKey: this.scene.key });
+
+    this.onCanvasClick = () => {
+      if (getSessionStatus() === SESSION_STATUS.READY || getSessionStatus() === SESSION_STATUS.PAUSED) {
+        this.input3d.requestLock();
+      }
+    };
+    this.game.canvas.addEventListener("click", this.onCanvasClick);
+
+    this.cleanups = [
+      EventBus.on(EVENTS.PAUSE, () => {
+        if (getSessionStatus() === SESSION_STATUS.PLAYING) setSessionStatus(SESSION_STATUS.PAUSED);
+      }),
+      EventBus.on(EVENTS.POINTER_LOCK_CHANGE, (locked) => {
+        if (locked) setSessionStatus(SESSION_STATUS.PLAYING);
+      }),
+      EventBus.on(EVENTS.PHONE_TOGGLE, () => this.togglePhone()),
+      EventBus.on(EVENTS.INTERACT_REQUEST, () => this.input3d.queueInteract()),
+      subscribeSettings((s, prev) => {
+        if (s.quality !== prev.quality) this.applyQuality(resolveQuality(s.quality, readDeviceCaps()));
+      }),
+    ];
+
+    this.statsTimer = 0;
+
+    // First scene of the session: show "click to play". After a door
+    // transition the session is already playing (pointer stays locked).
+    if (getSessionStatus() === SESSION_STATUS.LOADING) {
+      setSessionStatus(SESSION_STATUS.READY);
+      EventBus.emit(EVENTS.GAME_READY);
+    }
+
+    this.finishIncomingTransition();
+  }
+
+  /** Override: add meshes, colliders, doors and interactables. */
+  buildWorld() {}
+
+  /** Override for per-frame world logic (NPCs etc.). */
+  updateWorld() {}
+
+  // ── Lights / quality ───────────────────────────────────────
+  buildLights() {
+    const scene = this.third.scene;
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8d7c6a, this.indoor ? 1.9 : 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, this.indoor ? 1.2 : 2.2);
+    const area = this.indoor ? 20 : 120;
+    sun.position.set(-40, 80, 30);
+    if (this.indoor) sun.position.set(-6, 14, 8);
+    sun.shadow.mapSize.set(2048, 2048);
+    const s = sun.shadow.camera;
+    s.left = -area;
+    s.right = area;
+    s.top = this.indoor ? area : 60;
+    s.bottom = this.indoor ? -area : -60;
+    s.near = 1;
+    s.far = 250;
+    sun.shadow.bias = -0.0005;
+    scene.add(sun, sun.target);
+    this.sun = sun;
+  }
+
+  applyQuality(q) {
+    this.quality = q;
+    const { renderer, camera, scene } = this.third;
+    renderer.setPixelRatio(q.pixelRatio);
+    renderer.setSize(this.scale.baseSize.width, this.scale.baseSize.height, false);
+    renderer.shadowMap.enabled = q.shadows;
+    if (this.sun) this.sun.castShadow = q.shadows;
+    camera.far = q.drawDistance + 20;
+    camera.updateProjectionMatrix();
+    if (scene.fog) scene.fog.far = q.drawDistance;
+    scene.traverse((o) => {
+      if (o.material) o.material.needsUpdate = true;
+    });
+    EventBus.emit(EVENTS.QUALITY_CHANGED, q);
+  }
+
+  // ── Static geometry helpers ────────────────────────────────
+  /** Invisible static collider box (centre + size). */
+  addCollider(x, y, z, width, height, depth) {
+    return this.third.physics.add.box(
+      { x, y, z, width, height, depth, ...STATIC },
+      { lambert: { visible: false } },
+    );
+  }
+
+  /** Visible static box with a collider (walls, floors). */
+  addSolid(x, y, z, width, height, depth, color, { shadow = true } = {}) {
+    const b = this.third.physics.add.box(
+      { x, y, z, width, height, depth, ...STATIC },
+      { lambert: { color } },
+    );
+    b.receiveShadow = true;
+    b.castShadow = shadow;
+    return b;
+  }
+
+  // ── Doors ──────────────────────────────────────────────────
+  /**
+   * @param {{ id: string, x: number, z: number, radius?: number,
+   *   onEnter: () => void, visible?: boolean }} door
+   */
+  addDoor(door) {
+    const radius = door.radius ?? 1.1;
+    if (door.visible !== false) {
+      const pad = new THREE.Mesh(
+        new THREE.CircleGeometry(radius, 24),
+        new THREE.MeshBasicMaterial({ color: door.color ?? 0x38bdf8, transparent: true, opacity: 0.55 }),
+      );
+      pad.rotation.x = -Math.PI / 2;
+      pad.position.set(door.x, 0.04, door.z);
+      this.third.scene.add(pad);
+      door.mesh = pad;
+    }
+    this.doors.push({ ...door, radius });
+    return door;
+  }
+
+  checkDoors() {
+    const p = this.player.position;
+    const hit = this.doors.find((d) => onPad(p, d, d.radius));
+    const id = hit?.id ?? null;
+    // Edge-triggered: only when stepping onto a pad, not while on it.
+    if (id && id !== this.padInside) hit.onEnter();
+    this.padInside = id;
+  }
+
+  /** Fade out, then start another scene with spawn data. */
+  goTo(sceneKey, data = {}) {
+    if (this.leaving) return false;
+    const res = startTransition(getTransition(), { from: this.scene.key, to: sceneKey });
+    if (!res.ok) return false;
+    this.leaving = true;
+    setTransition(res.state);
+    setPrompt(null);
+    this.time.delayedCall(FADE_MS, () => this.scene.start(sceneKey, data));
+    return true;
+  }
+
+  finishIncomingTransition() {
+    const t = getTransition();
+    if (t.phase !== PHASE.FADING_OUT) return;
+    setTransition(sceneSwitched(t));
+    // One frame for the first render, then fade in.
+    this.time.delayedCall(50, () => {
+      setTransition(transitionDone(getTransition()));
+    });
+  }
+
+  lockedDoor(message) {
+    showToast(message);
+  }
+
+  // ── Interactions ───────────────────────────────────────────
+  /**
+   * @param {{ id, label, verb?, kind?, x, y?, z, radius?, data? }} item
+   */
+  addInteractable({ x, y = 1, z, ...item }) {
+    return this.interactions.register({ ...item, position: { x, y, z } });
+  }
+
+  useInteractable(item) {
+    EventBus.emit(EVENTS.INTERACT, {
+      id: item.id,
+      kind: item.kind ?? "inspect",
+      label: item.label,
+      data: item.data ?? null,
+      sceneKey: this.scene.key,
+    });
+    // Until scenarios exist (Phase 3), show the object's description.
+    if (item.data?.description) showToast(item.data.description);
+  }
+
+  // ── Phone ──────────────────────────────────────────────────
+  togglePhone() {
+    const status = getSessionStatus();
+    if (status === SESSION_STATUS.PLAYING) {
+      setSessionStatus(SESSION_STATUS.PHONE); // before releasing the lock: not a pause
+      setPhoneOpen(true);
+      this.input3d.releaseLock();
+      EventBus.emit(EVENTS.PHONE_OPENED);
+    } else if (status === SESSION_STATUS.PHONE) {
+      setPhoneOpen(false);
+      // Paused until the pointer is locked again (needs a user gesture;
+      // P key and the close button both are one).
+      setSessionStatus(SESSION_STATUS.PAUSED);
+      this.input3d.requestLock();
+      EventBus.emit(EVENTS.PHONE_CLOSED);
+    }
+  }
+
+  // ── Loop ───────────────────────────────────────────────────
+  update(_time, deltaMs) {
+    if (!this.player) return;
+    const dt = Math.min(deltaMs / 1000, 0.1);
+    const active = isInputActive() && !this.leaving;
+
+    const look = this.input3d.consumeLook();
+    if (active) {
+      const s = getSettings();
+      this.followCam.look(look.dx, look.dy, s.mouseSensitivity, s.invertY);
+    }
+
+    this.player.update(
+      dt,
+      { keys: this.input3d.keys, jump: this.input3d.consumeJump(), active },
+      this.followCam.yaw,
+    );
+    this.followCam.update(dt);
+
+    const p = this.player.position;
+    if (p.y < FALL_LIMIT) this.player.teleport(this.defaultSpawn);
+    this.writePosition(p);
+
+    this.updateWorld(dt, p);
+
+    if (!this.leaving) {
+      this.checkDoors();
+      const current = this.interactions.update(p, this.player.facing);
+      if (this.input3d.consumeInteract() && current && active) this.useInteractable(current);
+    }
+
+    if (import.meta.env.DEV) this.reportStats(deltaMs);
+  }
+
+  reportStats(deltaMs) {
+    this.statsTimer += deltaMs;
+    if (this.statsTimer < 500) return;
+    this.statsTimer = 0;
+    const info = this.third.renderer.info.render;
+    EventBus.emit(EVENTS.STATS, {
+      fps: Math.round(this.game.loop.actualFps),
+      drawCalls: info.calls,
+      triangles: info.triangles,
+      scene: this.scene.key,
+    });
+  }
+
+  teardown() {
+    if (this.tornDown) return;
+    this.tornDown = true;
+    this.cleanups?.forEach((u) => u());
+    this.game.canvas?.removeEventListener("click", this.onCanvasClick);
+    this.interactions?.clear();
+    // Switching scene through a door keeps the pointer locked.
+    this.input3d?.destroy({ keepLock: this.leaving });
+    this.followCam?.destroy();
+    this.player?.destroy();
+    setPrompt(null);
+
+    releaseEnable3d(this, this.enable3d);
+    // Drop references so the old world can be garbage collected.
+    this.player = this.followCam = this.input3d = this.interactions = null;
+    this.doors = [];
+  }
+}

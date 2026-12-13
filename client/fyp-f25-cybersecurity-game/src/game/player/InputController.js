@@ -7,7 +7,8 @@
 
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
-import { isInputActive, setPointerLocked } from "../store/bridge";
+import { isInputActive, setPointerLocked, getSessionStatus } from "../store/bridge";
+import { SESSION_STATUS } from "../store/sessionStore";
 
 const KEY_MAP = {
   KeyW: "forward",
@@ -35,6 +36,7 @@ export default class InputController {
     this.lockTarget = lockTarget;
     this.keys = { forward: false, back: false, left: false, right: false, run: false, jump: false };
     this.jumpQueued = false;
+    this.interactQueued = false;
     this.mouseDX = 0;
     this.mouseDY = 0;
     this.unsubscribers = [];
@@ -76,7 +78,8 @@ export default class InputController {
     EventBus.emit(EVENTS.POINTER_LOCK_CHANGE, locked);
     if (!locked) {
       this.releaseAll();
-      EventBus.emit(EVENTS.PAUSE);
+      // The phone releases the pointer on purpose: that is not a pause.
+      if (getSessionStatus() !== SESSION_STATUS.PHONE) EventBus.emit(EVENTS.PAUSE);
     }
   }
 
@@ -86,6 +89,18 @@ export default class InputController {
       // With pointer lock the browser eats Esc and fires
       // pointerlockchange instead; this branch covers the rest.
       if (isInputActive()) EventBus.emit(EVENTS.PAUSE);
+      return;
+    }
+    if (e.code === "KeyP" && !e.repeat) {
+      const status = getSessionStatus();
+      if (status === SESSION_STATUS.PLAYING || status === SESSION_STATUS.PHONE) {
+        e.preventDefault();
+        EventBus.emit(EVENTS.PHONE_TOGGLE);
+      }
+      return;
+    }
+    if (e.code === "KeyE" && !e.repeat) {
+      if (isInputActive()) this.interactQueued = true;
       return;
     }
     const action = KEY_MAP[e.code];
@@ -113,6 +128,7 @@ export default class InputController {
   releaseAll() {
     for (const k of Object.keys(this.keys)) this.keys[k] = false;
     this.jumpQueued = false;
+    this.interactQueued = false;
     this.mouseDX = 0;
     this.mouseDY = 0;
   }
@@ -125,19 +141,39 @@ export default class InputController {
     return d;
   }
 
+  consumeInteract() {
+    const i = this.interactQueued;
+    this.interactQueued = false;
+    return i;
+  }
+
+  /** The touch "use" button calls this (Phase 9 adds touch controls). */
+  queueInteract() {
+    if (isInputActive()) this.interactQueued = true;
+  }
+
+  /** Release the pointer without pausing (used by the phone). */
+  releaseLock() {
+    if (this.locked) document.exitPointerLock?.();
+  }
+
   consumeJump() {
     const j = this.jumpQueued;
     this.jumpQueued = false;
     return j;
   }
 
-  destroy() {
+  /**
+   * @param {{ keepLock?: boolean }} [opts] keepLock: a door transition
+   *   hands the locked pointer to the next scene's controller.
+   */
+  destroy({ keepLock = false } = {}) {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
     document.removeEventListener("mousemove", this.onMouseMove);
     document.removeEventListener("pointerlockchange", this.onLockChange);
     this.unsubscribers.forEach((u) => u());
-    if (this.locked) document.exitPointerLock?.();
+    if (this.locked && !keepLock) document.exitPointerLock?.();
   }
 }
