@@ -37,7 +37,7 @@ module.exports = [
       select: "many",
       minSafe: 1,
       options: [
-        { id: "inspect", text: "Look at the link without tapping: it is not the courier's real website", safe: true, feedback: "Right: the domain is a look-alike, not the courier's official site." },
+        { id: "inspect", text: "Check where the link really goes, without tapping it", safe: true, feedback: "Right: the domain is a look-alike, not the courier's official site." },
         { id: "report", text: "Report it as spam and block the sender", safe: true, feedback: "Reporting helps the network block the sender for everyone." },
         { id: "delete", text: "Delete the message", safe: true, feedback: "Good: nothing to keep once it is reported." },
         { id: "pay", text: "Tap the link and pay, it is only a small fee", safe: false, feedback: "The small fee is bait: the form steals your card details." },

@@ -24,7 +24,7 @@ export default function InvestigationPanel({ active }) {
       <p className="text-sm font-medium">{prompt}</p>
       <p className="mt-0.5 text-xs text-slate-400">Click the glowing points on the object, or tick them here.</p>
       <ul className="mt-3 space-y-1.5">
-        {hotspots.map((h) => {
+        {hotspots.map((h, i) => {
           const on = flagged.includes(h.id);
           return (
             <li key={h.id}>
@@ -35,8 +35,11 @@ export default function InvestigationPanel({ active }) {
                 onClick={() => EventBus.emit(EVENTS.HOTSPOT_TOGGLE, { id: h.id })}
                 className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ring-1 ${on ? "bg-red-500/15 ring-red-400" : "bg-slate-800 ring-slate-700 hover:ring-slate-500"}`}
               >
-                <span aria-hidden>{on ? "🚩" : "◯"}</span>
-                {h.label}
+                <span aria-hidden className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${on ? "bg-red-500 text-white" : "bg-amber-400 text-slate-950"}`}>
+                  {i + 1}
+                </span>
+                <span className="flex-1">{h.label}</span>
+                {on && <span aria-hidden>🚩</span>}
               </button>
             </li>
           );

@@ -21,8 +21,11 @@ import CharacterAnimator from "../assets/CharacterAnimator";
 
 const IDLE = 0xfbbf24;
 const FLAGGED = 0xef4444;
-const VIEW = new THREE.Vector3(0, 1.5, 2.4); // camera, in the anchor's frame
-const LOOK = new THREE.Vector3(0, 1.25, 0);
+// Camera, in the anchor's frame: back and to the left, looking slightly
+// past the object so it sits left of centre (the React panel covers the
+// right) and a bystander beside it stays in view.
+const VIEW = new THREE.Vector3(-1.2, 1.7, 3.4);
+const LOOK = new THREE.Vector3(0.3, 1.25, 0);
 
 export default class InvestigationMode {
   /**
@@ -45,19 +48,22 @@ export default class InvestigationMode {
     const toWorld = (v) => v.clone().applyMatrix4(frame);
 
     const geometry = new THREE.SphereGeometry(0.06, 16, 12);
-    for (const h of hotspots) {
+    hotspots.forEach((h, i) => {
       const pos = toWorld(new THREE.Vector3(...h.offset));
       const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: IDLE, depthTest: false, transparent: true }));
       mesh.position.copy(pos);
       mesh.renderOrder = 10;
       mesh.userData.hotspotId = h.id;
-      const label = makeLabel(h.label, { height: 0.13 });
-      label.position.set(pos.x, pos.y + 0.13, pos.z);
+      // A number, not the label: hotspots can be a hand apart, and the
+      // panel lists the same numbers with their names.
+      const label = makeLabel(String(i + 1), { height: 0.09 });
+      label.material.depthTest = false;
+      label.position.set(pos.x + 0.11, pos.y + 0.03, pos.z);
       label.renderOrder = 10;
       this.group.add(mesh, label);
       this.markers.push(mesh);
       if (h.prop === "person") this.addPerson(pos, anchor);
-    }
+    });
     scene.third.scene.add(this.group);
 
     // Hide the player: it stands between the camera and the object.
