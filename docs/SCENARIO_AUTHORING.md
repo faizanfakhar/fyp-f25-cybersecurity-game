@@ -27,6 +27,7 @@ reference scenarios are `home.js` (#2, Decision) and `street.js` (#5 Decision,
 | `attackType` | one of `CITY_ATTACK_TYPES`; the Director tracks success per type |
 | `difficulty` | 1–3 |
 | `required` | default `true`: counts towards completing the location (and unlocking the next) |
+| `tutorial` | default `false`: served first to a player who has played nothing in this location (one per location at most; Home's is #2) |
 | `hint` | Cyber Sense line: a nudge, never the answer |
 | `parTimeSec` | finishing within this earns the speed star |
 | `staging` | how it starts (below) |
@@ -49,6 +50,15 @@ names: whatever should change between plays.
 | `interact` | `target`: an interactable id, e.g. `street:atm`, `home:laptop` (see `scenes/interiors/layouts.js` and `CityScene.js`) | the player presses E on it |
 | `phone` | `app` (`messages`, `calls`, `authenticator`), `delaySec`, `from`, `preview` | after the delay a notification arrives; opening it starts the encounter |
 | `enter` | `delaySec` | the delay after entering the location |
+
+Every trigger also takes `show`: up to 4 staging prop names the scene reveals
+while this encounter is armed (and hides again afterwards), e.g.
+`["atm-skimmer", "atm-loiterer"]`. The scene owns what each name looks like:
+`addStaging()` in `CityScene.buildStagingProps()`, or `api.stage()` in
+`scenes/interiors/layouts.js`. An interactable tied to a prop (`street:usb`)
+only exists while the prop is shown. `interact` staging can also carry
+`networks` (`[{ ssid, secure }]`): the phone's Wi-Fi app lists them while the
+encounter is armed and tapping one starts it.
 
 ## Defence types
 
@@ -75,7 +85,14 @@ offsets line up.
 
 **M — Mini-game.** `gameId` (a key of `server/content/minigames.js`),
 `prompt`, `params` (sent to the game), `passScore` (never sent). The server
-rejects impossible results using the game's limits.
+rejects impossible results using the game's limits. The loader refuses a
+`gameId` with no limits entry. Built so far (scores 0–1000, a win is always
+600 or more, so use `passScore: 600`):
+
+| `gameId` | `params` | Scene |
+|---|---|---|
+| `router-setup` | `brand`, `device`, `ssid` | `minigames/RouterSetupGame.js` |
+| `password-forge` | `bank`, `mail` | `minigames/PasswordForgeGame.js` |
 
 ## What the player sees, and when
 
@@ -92,6 +109,7 @@ carries an answer key.
 ## Scoring (server)
 
 - **Stars**: breach 0; blocked 1, +1 for full accuracy, +1 for beating `parTimeSec`.
+  For a mini-game, a score of 90% of its max or more counts as full accuracy.
 - **XP**: `success.xp × stars ÷ 3`, only the improvement over the player's best
   stars for that scenario (replays cannot farm XP). Added to `totalScore`.
 - **Meters**: on a breach `failure.meters` apply, scaled by the smallest
@@ -104,6 +122,6 @@ carries an answer key.
 ## Checklist
 
 1. Add the object to the scene if the staging or investigation needs a new
-   interactable.
+   interactable, and any `show` props.
 2. Write the scenario; `cd server && npm test`.
 3. Play it in `/play` with each variant; read the debrief for typos.
