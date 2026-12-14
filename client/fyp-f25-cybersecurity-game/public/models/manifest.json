@@ -1,0 +1,585 @@
+{
+  "generatedBy": "scripts/optimize-assets.mjs",
+  "models": {
+    "char-player": {
+      "url": "models/char-player.glb",
+      "scale": 2.5323,
+      "offset": [
+        0,
+        0,
+        0.006
+      ],
+      "size": [
+        1.9427,
+        1.7,
+        0.861
+      ],
+      "rotY": 0,
+      "triangles": 771,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 103128,
+      "source": "Mini Characters — character-male-a.glb"
+    },
+    "char-npc-1": {
+      "url": "models/char-npc-1.glb",
+      "scale": 2.1921,
+      "offset": [
+        0,
+        0,
+        0.0923
+      ],
+      "size": [
+        2.4086,
+        1.7,
+        1.095
+      ],
+      "rotY": 0,
+      "triangles": 924,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 106888,
+      "source": "Mini Characters — character-female-a.glb"
+    },
+    "char-npc-2": {
+      "url": "models/char-npc-2.glb",
+      "scale": 2.5706,
+      "offset": [
+        0,
+        0,
+        -0.0819
+      ],
+      "size": [
+        1.9721,
+        1.7,
+        1.0012
+      ],
+      "rotY": 0,
+      "triangles": 686,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 101988,
+      "source": "Mini Characters — character-male-b.glb"
+    },
+    "char-npc-3": {
+      "url": "models/char-npc-3.glb",
+      "scale": 2.1921,
+      "offset": [
+        0,
+        0,
+        0.0923
+      ],
+      "size": [
+        1.6817,
+        1.7,
+        1.095
+      ],
+      "rotY": 0,
+      "triangles": 780,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 104232,
+      "source": "Mini Characters — character-female-c.glb"
+    },
+    "char-npc-4": {
+      "url": "models/char-npc-4.glb",
+      "scale": 2.3553,
+      "offset": [
+        0,
+        0,
+        0.0056
+      ],
+      "size": [
+        1.8069,
+        1.7,
+        0.8008
+      ],
+      "rotY": 0,
+      "triangles": 759,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 103360,
+      "source": "Mini Characters — character-male-d.glb"
+    },
+    "char-npc-5": {
+      "url": "models/char-npc-5.glb",
+      "scale": 2.3727,
+      "offset": [
+        0,
+        0,
+        0.1326
+      ],
+      "size": [
+        1.8203,
+        1.7,
+        1.2506
+      ],
+      "rotY": 0,
+      "triangles": 804,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 103560,
+      "source": "Mini Characters — character-female-e.glb"
+    },
+    "char-npc-6": {
+      "url": "models/char-npc-6.glb",
+      "scale": 2.5323,
+      "offset": [
+        0,
+        0,
+        0.006
+      ],
+      "size": [
+        1.9427,
+        1.7,
+        0.861
+      ],
+      "rotY": 0,
+      "triangles": 749,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 103776,
+      "source": "Mini Characters — character-male-f.glb"
+    },
+    "char-staff": {
+      "url": "models/char-staff.glb",
+      "scale": 2.0628,
+      "offset": [
+        0,
+        0,
+        -0.0709
+      ],
+      "size": [
+        1.5825,
+        1.7,
+        0.9572
+      ],
+      "rotY": 0,
+      "triangles": 893,
+      "skinned": true,
+      "animations": [
+        "idle",
+        "walk",
+        "sprint",
+        "interact-right"
+      ],
+      "bytes": 105228,
+      "source": "Mini Characters — character-worker.glb"
+    },
+    "street-tree": {
+      "url": "models/street-tree.glb",
+      "scale": 5.4759,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        1.1524,
+        4.2,
+        1.3306
+      ],
+      "rotY": 0,
+      "triangles": 42,
+      "skinned": false,
+      "animations": [],
+      "bytes": 15396,
+      "source": "City Kit (Suburban) — tree-large.glb"
+    },
+    "street-lamp": {
+      "url": "models/street-lamp.glb",
+      "scale": 9,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.45,
+        5.4,
+        2.1375
+      ],
+      "rotY": 0,
+      "triangles": 60,
+      "skinned": false,
+      "animations": [],
+      "bytes": 14960,
+      "source": "City Kit (Roads) — light-square.glb"
+    },
+    "street-bench": {
+      "url": "models/street-bench.glb",
+      "scale": 2.1277,
+      "offset": [
+        -0.4255,
+        0,
+        0.2128
+      ],
+      "size": [
+        0.8511,
+        1,
+        0.4255
+      ],
+      "rotY": 0,
+      "triangles": 170,
+      "skinned": false,
+      "animations": [],
+      "bytes": 3584,
+      "source": "Furniture Kit — bench.glb"
+    },
+    "street-bin": {
+      "url": "models/street-bin.glb",
+      "scale": 2.2203,
+      "offset": [
+        0,
+        0,
+        -0.012
+      ],
+      "size": [
+        0.4611,
+        0.95,
+        0.5198
+      ],
+      "rotY": 0,
+      "triangles": 68,
+      "skinned": false,
+      "animations": [],
+      "bytes": 4128,
+      "source": "Furniture Kit — trashcan.glb"
+    },
+    "street-parasol": {
+      "url": "models/street-parasol.glb",
+      "scale": 5.7778,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        2.0015,
+        2.6,
+        2.3111
+      ],
+      "rotY": 0,
+      "triangles": 96,
+      "skinned": false,
+      "animations": [],
+      "bytes": 15184,
+      "source": "City Kit (Commercial) — detail-parasol-a.glb"
+    },
+    "street-cafe-table": {
+      "url": "models/street-cafe-table.glb",
+      "scale": 2.1269,
+      "offset": [
+        -0.7368,
+        0.5743,
+        0.8508
+      ],
+      "size": [
+        1.4735,
+        0.78,
+        1.7015
+      ],
+      "rotY": 0,
+      "triangles": 80,
+      "skinned": false,
+      "animations": [],
+      "bytes": 2888,
+      "source": "Furniture Kit — tableRound.glb"
+    },
+    "car-sedan": {
+      "url": "models/car-sedan.glb",
+      "scale": 1.6471,
+      "offset": [
+        0,
+        0,
+        0.0412
+      ],
+      "size": [
+        2.4706,
+        2.1412,
+        4.2
+      ],
+      "rotY": 0,
+      "triangles": 1368,
+      "skinned": false,
+      "animations": [],
+      "bytes": 38488,
+      "source": "Car Kit — sedan.glb"
+    },
+    "car-suv": {
+      "url": "models/car-suv.glb",
+      "scale": 1.6296,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        2.4444,
+        2.1185,
+        4.4
+      ],
+      "rotY": 0,
+      "triangles": 1810,
+      "skinned": false,
+      "animations": [],
+      "bytes": 45032,
+      "source": "Car Kit — suv.glb"
+    },
+    "car-taxi": {
+      "url": "models/car-taxi.glb",
+      "scale": 1.5273,
+      "offset": [
+        0,
+        0,
+        0.0382
+      ],
+      "size": [
+        2.2909,
+        2.2909,
+        4.2
+      ],
+      "rotY": 0,
+      "triangles": 1408,
+      "skinned": false,
+      "animations": [],
+      "bytes": 37976,
+      "source": "Car Kit — taxi.glb"
+    },
+    "car-hatchback": {
+      "url": "models/car-hatchback.glb",
+      "scale": 1.3684,
+      "offset": [
+        0,
+        0,
+        0.0342
+      ],
+      "size": [
+        1.7789,
+        1.5053,
+        3.9
+      ],
+      "rotY": 0,
+      "triangles": 1424,
+      "skinned": false,
+      "animations": [],
+      "bytes": 39584,
+      "source": "Car Kit — hatchback-sports.glb"
+    },
+    "car-van": {
+      "url": "models/car-van.glb",
+      "scale": 1.6727,
+      "offset": [
+        0,
+        0,
+        0.0418
+      ],
+      "size": [
+        2.5091,
+        2.2582,
+        4.6
+      ],
+      "rotY": 0,
+      "triangles": 1418,
+      "skinned": false,
+      "animations": [],
+      "bytes": 39148,
+      "source": "Car Kit — van.glb"
+    },
+    "furn-desk": {
+      "url": "models/furn-desk.glb",
+      "scale": 2.1784,
+      "offset": [
+        -0.7782,
+        0,
+        0.4005
+      ],
+      "size": [
+        1.6,
+        0.8374,
+        0.8546
+      ],
+      "rotY": 0,
+      "triangles": 198,
+      "skinned": false,
+      "animations": [],
+      "bytes": 6332,
+      "source": "Furniture Kit — desk.glb"
+    },
+    "furn-chair": {
+      "url": "models/furn-chair.glb",
+      "scale": 1.7281,
+      "offset": [
+        -0.2894,
+        0,
+        0.2716
+      ],
+      "size": [
+        0.5788,
+        1.05,
+        0.5431
+      ],
+      "rotY": 0,
+      "triangles": 588,
+      "skinned": false,
+      "animations": [],
+      "bytes": 11620,
+      "source": "Furniture Kit — chairDesk.glb"
+    },
+    "furn-monitor": {
+      "url": "models/furn-monitor.glb",
+      "scale": 1.5789,
+      "offset": [
+        -0.31,
+        0.78,
+        0.0821
+      ],
+      "size": [
+        0.62,
+        0.4646,
+        0.1642
+      ],
+      "rotY": 0,
+      "triangles": 72,
+      "skinned": false,
+      "animations": [],
+      "bytes": 3952,
+      "source": "Furniture Kit — computerScreen.glb"
+    },
+    "furn-laptop": {
+      "url": "models/furn-laptop.glb",
+      "scale": 1.4394,
+      "offset": [
+        -0.19,
+        0.78,
+        0.1728
+      ],
+      "size": [
+        0.38,
+        0.2329,
+        0.3455
+      ],
+      "rotY": 0,
+      "triangles": 68,
+      "skinned": false,
+      "animations": [],
+      "bytes": 4776,
+      "source": "Furniture Kit — laptop.glb"
+    },
+    "furn-sofa": {
+      "url": "models/furn-sofa.glb",
+      "scale": 2.0408,
+      "offset": [
+        -1,
+        0,
+        0.4184
+      ],
+      "size": [
+        2,
+        0.9388,
+        0.8367
+      ],
+      "rotY": 0,
+      "triangles": 128,
+      "skinned": false,
+      "animations": [],
+      "bytes": 4588,
+      "source": "Furniture Kit — loungeSofa.glb"
+    },
+    "furn-bed": {
+      "url": "models/furn-bed.glb",
+      "scale": 1.8667,
+      "offset": [
+        -0.8923,
+        0,
+        1.05
+      ],
+      "size": [
+        1.7845,
+        0.7,
+        2.1
+      ],
+      "rotY": 0,
+      "triangles": 214,
+      "skinned": false,
+      "animations": [],
+      "bytes": 10432,
+      "source": "Furniture Kit — bedDouble.glb"
+    },
+    "furn-shelf": {
+      "url": "models/furn-shelf.glb",
+      "scale": 2.0455,
+      "offset": [
+        -0.4091,
+        0,
+        0.2557
+      ],
+      "size": [
+        0.8182,
+        1.8,
+        0.5114
+      ],
+      "rotY": 0,
+      "triangles": 320,
+      "skinned": false,
+      "animations": [],
+      "bytes": 4512,
+      "source": "Furniture Kit — bookcaseOpen.glb"
+    },
+    "furn-plant": {
+      "url": "models/furn-plant.glb",
+      "scale": 1.4526,
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.308,
+        0.95,
+        0.3507
+      ],
+      "rotY": 0,
+      "triangles": 60,
+      "skinned": false,
+      "animations": [],
+      "bytes": 5356,
+      "source": "Furniture Kit — pottedPlant.glb"
+    }
+  }
+}

@@ -22,3 +22,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+# Raw CC0 model packs (unzipped from kenney.nl); only optimized GLBs in public/models are committed
+assets-src/
