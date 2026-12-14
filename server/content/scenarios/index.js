@@ -5,6 +5,7 @@
 // ============================================================
 
 const { cityScenarioSchema } = require("../scenarioSchema");
+const { MINIGAMES } = require("../minigames");
 
 const SOURCES = {
   home: require("./home"),
@@ -19,6 +20,9 @@ function loadScenarios(sources = SOURCES) {
       if (!result.success) {
         const issues = result.error.issues.map((x) => `  ${x.path.join(".")}: ${x.message}`).join("\n");
         throw new Error(`Invalid scenario ${raw?.id ?? `#${i}`} in scenarios/${file}.js:\n${issues}`);
+      }
+      if (result.data.defence.type === "M" && !MINIGAMES[result.data.defence.gameId]) {
+        throw new Error(`Scenario ${raw.id} uses unknown mini-game "${result.data.defence.gameId}".`);
       }
       if (result.data.location !== file) {
         throw new Error(`Scenario ${raw.id} is in scenarios/${file}.js but says location "${result.data.location}".`);

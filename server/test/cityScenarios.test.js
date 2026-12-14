@@ -6,7 +6,7 @@ const street = require("../content/scenarios/street");
 const home = require("../content/scenarios/home");
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
-const decision = () => copy(home[0]);
+const decision = () => copy(home.find((s) => s.id === "home-parcel-smish"));
 const talk = () => copy(street.find((s) => s.defence.type === "T"));
 const issues = (raw) => {
   const r = cityScenarioSchema.safeParse(raw);
@@ -19,9 +19,27 @@ test("all shipped scenarios validate, with unique ids and >= 3 variants", () => 
   for (const s of SCENARIOS) assert.ok(s.variants.length >= 3, s.id);
 });
 
-test("shipped content covers Decision, Talk and Investigation", () => {
+test("Home and Street hold scenarios 1–9 with all four defence types", () => {
+  const numbers = SCENARIOS.filter((s) => ["home", "street"].includes(s.location)).map((s) => s.number).sort((a, b) => a - b);
+  assert.deepEqual(numbers, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   const types = new Set(SCENARIOS.map((s) => s.defence.type));
-  for (const t of ["D", "T", "I"]) assert.ok(types.has(t), t);
+  for (const t of ["D", "T", "I", "M"]) assert.ok(types.has(t), t);
+  assert.equal(SCENARIOS.filter((s) => s.tutorial && s.location === "home").length, 1);
+});
+
+test("every debrief has 2–4 red flags and a real-life action; no real brands", () => {
+  const banned = /\b(paypal|google|gmail|facebook|whatsapp|apple|iphone|samsung|microsoft|windows|hbl|meezan|ubl|mcb|jazzcash|easypaisa|tcs|leopards)\b/i;
+  for (const s of SCENARIOS) {
+    assert.ok(s.debrief.redFlags.length >= 2 && s.debrief.redFlags.length <= 4, s.id);
+    assert.ok(s.debrief.action.length > 20, s.id);
+    assert.ok(!banned.test(JSON.stringify(s)), `${s.id} names a real brand`);
+  }
+});
+
+test("loader rejects a mini-game scenario with an unknown game", () => {
+  const m = copy(SCENARIOS.find((s) => s.defence.type === "M"));
+  m.defence.gameId = "tetris";
+  assert.throws(() => loadScenarios({ home: [m] }), /unknown mini-game/);
 });
 
 test("a placeholder missing from a variant is rejected", () => {

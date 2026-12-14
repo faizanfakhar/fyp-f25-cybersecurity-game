@@ -2,7 +2,8 @@
 // services/director.js — the Attack Director (GAME_PLAN §9).
 // Pure: picks which scenario and which variant a location serves
 // next, from the player's world state. Rules, in order:
-//   1. a scenario queued for replay after a knockout comes first
+//   1. a scenario queued for replay after a knockout comes first;
+//      then a tutorial scenario if the player has played nothing here
 //   2. never the scenario the player just finished (if there is another)
 //   3. unplayed scenarios before played ones
 //   4. weighted towards attack types the player blocks least often,
@@ -54,6 +55,10 @@ const pickScenario = (scenarios, world, location, rng = Math.random) => {
   const replayId = world.replay?.[location];
   const replay = replayId && pool.find((s) => s.id === replayId);
   if (replay) return replay;
+
+  const fresh = pool.every((s) => !world.played?.[s.id]);
+  const tutorial = fresh && pool.find((s) => s.tutorial);
+  if (tutorial) return tutorial;
 
   let candidates = pool.filter((s) => s.id !== world.lastScenarioId);
   if (candidates.length === 0) candidates = pool;

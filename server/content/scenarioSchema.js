@@ -172,7 +172,7 @@ const safeOptionSchema = z.object({
 });
 
 const artefactSchema = z.object({
-  kind: z.enum(["sms", "email", "popup", "note", "web", "call"]),
+  kind: z.enum(["sms", "email", "popup", "note", "web", "call", "wifi"]),
   from: text(120).optional(),
   subject: text(160).optional(),
   url: text(200).optional(),
@@ -244,16 +244,23 @@ const miniGameDefence = z.object({
   passScore: z.number().int().min(1),
 });
 
+// show: staging props the scene reveals while this encounter is armed
+// (e.g. "usb-stick", "qr-sticker"); the scene owns what each one looks like.
+const show = z.array(slug).max(4).default([]);
+// networks: the Wi-Fi list the phone's Settings app shows while armed.
+const networks = z.array(z.object({ ssid: text(40), secure: z.boolean() })).max(6).optional();
+
 const stagingSchema = z.discriminatedUnion("trigger", [
-  z.object({ trigger: z.literal("interact"), target: z.string().trim().min(3).max(60) }),
+  z.object({ trigger: z.literal("interact"), target: z.string().trim().min(3).max(60), show, networks }),
   z.object({
     trigger: z.literal("phone"),
     app: z.enum(PHONE_APPS),
     delaySec: z.number().min(0).max(300).default(5),
     from: text(80),
     preview: text(200),
+    show,
   }),
-  z.object({ trigger: z.literal("enter"), delaySec: z.number().min(0).max(300).default(5) }),
+  z.object({ trigger: z.literal("enter"), delaySec: z.number().min(0).max(300).default(5), show }),
 ]);
 
 const meterDeltaSchema = z.object({
@@ -271,6 +278,7 @@ const cityScenarioSchema = z
     attackType: z.enum(CITY_ATTACK_TYPES),
     difficulty: z.number().int().min(1).max(3),
     required: z.boolean().default(true),
+    tutorial: z.boolean().default(false), // served first in its location to a new player
     story: text(800),
     hint: text(160), // Cyber Sense line
     parTimeSec: z.number().int().min(10).max(600),

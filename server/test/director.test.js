@@ -56,3 +56,11 @@ test("variant differs from the last one seen", () => {
   for (let i = 0; i < 30; i += 1) assert.notEqual(pickVariant(POOL[0], w, Math.random), "a");
   assert.equal(pickVariant(POOL[0], world(), seq(0)), "a");
 });
+
+test("a tutorial scenario comes first for a player new to the location", () => {
+  const pool = [...POOL, sc("t1", "phishing", { tutorial: true })];
+  for (let i = 0; i < 20; i += 1) assert.equal(pickScenario(pool, world(), "street", Math.random).id, "t1");
+  // Once anything here has been played, normal rules apply again.
+  const w = world({ played: { t1: 1 }, lastScenarioId: "t1" });
+  for (let i = 0; i < 20; i += 1) assert.notEqual(pickScenario(pool, w, "street", Math.random).id, "t1");
+});

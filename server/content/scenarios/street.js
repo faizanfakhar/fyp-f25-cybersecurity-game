@@ -1,8 +1,7 @@
 // ============================================================
-// Street scenarios (GAME_PLAN §8, #5–9). Phase 3 ships one of
-// each runtime path: #5 Decision on an object, #8 3D
-// investigation and #9 a Talk tree that starts with a call.
-// Phase 4 adds #6 and #7.
+// Street scenarios (GAME_PLAN §8, #5–9): a found USB stick, a QR
+// sticker on the parking meter, the café's evil-twin Wi-Fi, an
+// ATM skimmer with a shoulder surfer and a "bank" call.
 // ============================================================
 
 module.exports = [
@@ -13,10 +12,10 @@ module.exports = [
     title: "Lost and found",
     attackType: "malware",
     difficulty: 1,
-    story: "A USB stick lies on the café table. The label reads \"{{label}}\".",
+    story: "A USB stick lies on the pavement outside the café. The label reads \"{{label}}\".",
     hint: "Free data from a stranger is never free. Who benefits if you plug it in?",
     parTimeSec: 40,
-    staging: { trigger: "interact", target: "street:usb" },
+    staging: { trigger: "interact", target: "street:usb", show: ["usb-stick"] },
     variants: [
       { id: "salaries", vars: { label: "Salaries 2026 - CONFIDENTIAL", company: "Nexus Corp" } },
       { id: "photos", vars: { label: "Wedding photos - Ayesha & Bilal", company: "a wedding studio" } },
@@ -58,7 +57,7 @@ module.exports = [
     story: "You need Rs {{amount}} in cash. The SecureBank ATM looks a little different today.",
     hint: "Machines can be tampered with. Check the parts you touch before you use them.",
     parTimeSec: 70,
-    staging: { trigger: "interact", target: "street:atm" },
+    staging: { trigger: "interact", target: "street:atm", show: ["atm-skimmer", "atm-loiterer"] },
     variants: [
       { id: "morning", vars: { amount: "5,000", stranger: "a man in a grey cap" } },
       { id: "lunch", vars: { amount: "10,000", stranger: "a woman on her phone" } },
@@ -73,7 +72,7 @@ module.exports = [
         { id: "keypad", label: "Keypad", offset: [0, 1.05, 0.45], evidence: true, note: "The keypad sits higher than usual: an overlay records every PIN." },
         { id: "camera", label: "Panel above the screen", offset: [0, 1.75, 0.38], evidence: true, note: "A tiny pinhole in a stuck-on strip: a hidden camera aimed at the keypad." },
         { id: "screen", label: "Screen", offset: [0, 1.45, 0.4], evidence: false, note: "The screen is normal: skimmers rarely change it." },
-        { id: "stranger", label: "{{stranger}} nearby", offset: [1.2, 1.6, 0.9], prop: "person", evidence: true, note: "Standing close enough to watch your PIN: shoulder surfing." },
+        { id: "stranger", label: "{{stranger}} close behind you", offset: [1.1, 1.6, 1.4], evidence: true, note: "Standing close enough to watch your PIN: shoulder surfing." },
       ],
       minEvidence: 2,
       decision: {
@@ -164,6 +163,112 @@ module.exports = [
         "Pressure and threats when you hesitate",
       ],
       action: "Hang up and call the number printed on your card. Never share OTPs or PINs, whoever asks.",
+    },
+  },
+  {
+    id: "street-qr-sticker",
+    number: 6,
+    location: "street",
+    title: "Scan to pay",
+    attackType: "qr",
+    difficulty: 2,
+    story: "You parked for a coffee. The meter says \"Scan to pay: Rs {{fee}} / hour\".",
+    hint: "QR codes hide where they lead. Is this code really part of the meter?",
+    parTimeSec: 60,
+    staging: { trigger: "interact", target: "street:parking-meter", show: ["qr-sticker"] },
+    variants: [
+      { id: "top", vars: { fee: "100", domain: "cc-parking-pay.top" } },
+      { id: "online", vars: { fee: "80", domain: "cybercity-parking.online-pay.site" } },
+      { id: "fast", vars: { fee: "150", domain: "paymeter-fast.click" } },
+    ],
+    defence: {
+      type: "I",
+      target: "street:parking-meter",
+      prompt: "Look closely at the meter and your phone's scan preview. Flag what looks wrong, then decide.",
+      hotspots: [
+        { id: "sticker", label: "QR code", offset: [0.03, 1.27, 0.13], evidence: true, note: "It is a sticker with peeling edges, stuck over the meter's printed code." },
+        { id: "preview", label: "Scan preview: {{domain}}", offset: [-0.28, 1.5, 0.35], evidence: true, note: "The link is not the CyberCity Council's parking site: a look-alike payment page." },
+        { id: "screen", label: "Meter screen", offset: [0, 1.4, 0.13], evidence: false, note: "The meter's own screen shows the normal tariff." },
+        { id: "coins", label: "Coin and card slot", offset: [0, 1.15, 0.13], evidence: false, note: "The official ways to pay, untouched." },
+      ],
+      minEvidence: 1,
+      decision: {
+        prompt: "How do you pay?",
+        options: [
+          { id: "official", text: "Don't scan it. Pay at the meter or in the official city parking app, and report the sticker", safe: true, feedback: "Right: the meter and the council's own app are the only safe ways to pay." },
+          { id: "scan-pay", text: "Scan and pay, the amount looks normal", safe: false, feedback: "The page steals your card details; the normal amount is what makes it convincing." },
+          { id: "scan-check", text: "Scan it and pay if the page looks official", safe: false, feedback: "Fake pages copy official logos. The address is what gives it away." },
+        ],
+      },
+    },
+    consequences: {
+      success: { xp: 80 },
+      failure: { meters: { money: -8000, privacy: -15 }, flags: ["leaked-card"] },
+    },
+    debrief: {
+      lesson: "Criminals stick their own QR codes over real ones on meters, posters and menus. The code takes you to a fake payment page that copies your card.",
+      redFlags: [
+        "A sticker over a printed code, with edges that lift",
+        "A scan preview link that isn't the official site",
+        "Being asked for full card details for a small payment",
+      ],
+      action: "Check the link before you open a QR code, pay through the official app or the machine itself, and report tampered codes.",
+    },
+  },
+  {
+    id: "street-evil-twin",
+    number: 7,
+    location: "street",
+    title: "Free Wi-Fi",
+    attackType: "wifi",
+    difficulty: 2,
+    story: "You want to pay a bill from the café. Your phone shows two networks with almost the same name.",
+    hint: "Anyone can name a hotspot anything. Who can tell you which one is real?",
+    parTimeSec: 45,
+    staging: {
+      trigger: "interact",
+      target: "street:cafe-wifi",
+      networks: [
+        { ssid: "{{real}}", secure: true },
+        { ssid: "{{fake}}", secure: false },
+        { ssid: "PakNet-Home-77", secure: true },
+      ],
+    },
+    variants: [
+      { id: "guest", vars: { real: "Cafe_Guest", fake: "Cafe_Guest_FREE" } },
+      { id: "dailygrind", vars: { real: "DailyGrind_Guest", fake: "DailyGrind_Guest_5G_Free" } },
+      { id: "grind", vars: { real: "Grind-WiFi", fake: "Grind-WiFi-Fast" } },
+    ],
+    defence: {
+      type: "D",
+      prompt: "You need to log in to your bank. What do you do? Pick every action you would take.",
+      artefact: {
+        kind: "wifi",
+        from: "Wi-Fi networks nearby",
+        body: "🔒 {{real}}  (password on the café board)\n📶 {{fake}}  (open, strongest signal)\n🔒 PakNet-Home-77",
+      },
+      select: "many",
+      minSafe: 1,
+      options: [
+        { id: "ask-staff", text: "Ask the café staff which network is theirs", safe: true, feedback: "Right: the staff can confirm the real name and password." },
+        { id: "mobile-data", text: "Use mobile data (or a VPN) for the banking", safe: true, feedback: "Good: banking never needs to cross a shared network." },
+        { id: "free", text: "Join the open one: it's free and has the strongest signal", safe: false, feedback: "An open twin with a near-identical name is a classic trap: its owner can see and alter your traffic." },
+        { id: "either-bank", text: "Join either one, the bank's site is encrypted anyway", safe: false, feedback: "A fake hotspot can send you to a look-alike login page. Encryption doesn't help if the page is fake." },
+      ],
+    },
+    consequences: {
+      success: { xp: 70 },
+      failure: { meters: { security: -10, privacy: -20 }, flags: ["leaked-email"] },
+      upgrades: { vpn: { failureScale: 0.3, note: "Your VPN encrypted your traffic, so the fake hotspot saw very little." } },
+    },
+    debrief: {
+      lesson: "An \"evil twin\" is a hotspot named like a real one. Whoever runs it can watch what you do and send you to fake login pages.",
+      redFlags: [
+        "Two networks with almost the same name",
+        "The open one has no password and a tempting name like FREE or Fast",
+        "Doing banking or logging in on public Wi-Fi",
+      ],
+      action: "Ask staff for the real network name, use mobile data or a VPN for anything sensitive, and turn off auto-join for open networks.",
     },
   },
 ];

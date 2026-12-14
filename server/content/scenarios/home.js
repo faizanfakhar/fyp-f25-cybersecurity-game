@@ -1,9 +1,46 @@
 // ============================================================
-// Home scenarios (GAME_PLAN §8, #1–4). Phase 3 ships #2 as the
-// reference Decision scenario; Phase 4 adds #1, #3 and #4.
+// Home scenarios (GAME_PLAN §8, #1–4). #2 is the tutorial
+// scenario: a new player meets it first (it teaches the phone).
 // ============================================================
 
 module.exports = [
+  {
+    id: "home-router-default",
+    number: 1,
+    location: "home",
+    title: "Who's on my Wi-Fi?",
+    attackType: "wifi",
+    difficulty: 1,
+    story: "Your internet crawls. The {{brand}} router's app lists a device you have never seen: \"{{device}}\".",
+    hint: "A router still on its factory settings is an open door. What would you change first?",
+    parTimeSec: 120,
+    staging: { trigger: "interact", target: "home:router", show: ["router-alert"] },
+    variants: [
+      { id: "netbridge", vars: { brand: "NetBridge", device: "Phone-Bilal-204", ssid: "NetBridge-5F21" } },
+      { id: "linkstar", vars: { brand: "LinkStar", device: "LAPTOP-NEIGHBOUR-3F", ssid: "LinkStar_Home_88" } },
+      { id: "zephyr", vars: { brand: "Zephyr Home", device: "TabletKids-17", ssid: "ZephyrNet-A9C" } },
+    ],
+    defence: {
+      type: "M",
+      gameId: "router-setup",
+      prompt: "Open the {{brand}} admin page and lock your router down before the time runs out.",
+      params: { brand: "{{brand}}", device: "{{device}}", ssid: "{{ssid}}" },
+      passScore: 600,
+    },
+    consequences: {
+      success: { xp: 100 },
+      failure: { meters: { security: -15, privacy: -20 }, flags: ["open-wifi"] },
+    },
+    debrief: {
+      lesson: "Routers ship with a default admin password printed on a sticker and often with old settings switched on. Anyone nearby who guesses them can join, watch your traffic or change your router.",
+      redFlags: [
+        "A device on your network that you do not recognise",
+        "The admin login is still the one on the sticker",
+        "Wi-Fi using old or no encryption, or WPS switched on",
+      ],
+      action: "Log in to your router, change the admin password, use WPA2 or WPA3 with a long Wi-Fi password, turn off WPS and remote management, update the firmware and remove devices you do not know.",
+    },
+  },
   {
     id: "home-parcel-smish",
     number: 2,
@@ -11,13 +48,14 @@ module.exports = [
     title: "The parcel that never was",
     attackType: "smishing",
     difficulty: 1,
+    tutorial: true,
     story: "Your phone buzzes. A courier says a parcel for you is on hold.",
     hint: "Unexpected delivery fee? Look closely at the link before you tap anything.",
     parTimeSec: 45,
     staging: {
       trigger: "phone",
       app: "messages",
-      delaySec: 6,
+      delaySec: 12,
       from: "{{sender}}",
       preview: "Your parcel is on hold. Pay the Rs {{fee}} redelivery fee...",
     },
@@ -56,6 +94,94 @@ module.exports = [
         "A link to a look-alike domain, not the courier's site",
       ],
       action: "Never pay from an SMS link. Check deliveries in the courier's official app or website, then report the message as spam.",
+    },
+  },
+  {
+    id: "home-fake-update",
+    number: 3,
+    location: "home",
+    title: "Update required!",
+    attackType: "malware",
+    difficulty: 1,
+    story: "You open your laptop to check the news. A flashing window covers the page.",
+    hint: "Real updates don't come from flashing web pages. Where do updates normally come from?",
+    parTimeSec: 45,
+    staging: { trigger: "interact", target: "home:laptop", show: ["laptop-popup"] },
+    variants: [
+      { id: "browser", vars: { product: "WebNova Browser", file: "WebNova_Update.exe", domain: "webnova-update-center.xyz" } },
+      { id: "player", vars: { product: "SwiftView Video Player", file: "SwiftView_Codec_Pack.exe", domain: "swiftview-codecs.live" } },
+      { id: "antivirus", vars: { product: "SafeGuard Pro", file: "SafeGuard_Cleaner.exe", domain: "safeguard-scan-now.click" } },
+    ],
+    defence: {
+      type: "D",
+      prompt: "The pop-up won't stop flashing. What do you do? Pick every action you would take.",
+      artefact: {
+        kind: "popup",
+        from: "{{product}} Security Alert",
+        subject: "CRITICAL: Your {{product}} is out of date!",
+        url: "http://{{domain}}/update",
+        body: "3 viruses found! Your files and passwords are at risk. Click UPDATE NOW to install {{file}} immediately. Do not close this window.",
+      },
+      select: "many",
+      minSafe: 1,
+      options: [
+        { id: "close-tab", text: "Close the browser tab without clicking anything inside the pop-up", safe: true, feedback: "Right: buttons inside a fake pop-up, even \"Close\", can start the download." },
+        { id: "system-update", text: "Check for updates in the laptop's own system settings", safe: true, feedback: "Real updates come from your operating system or the app's built-in updater." },
+        { id: "update-now", text: "Click UPDATE NOW: it says critical", safe: false, feedback: "The \"update\" is malware. Scary warnings and countdowns are there to rush you." },
+        { id: "call-support", text: "Call the support number shown in the pop-up", safe: false, feedback: "The number leads to scammers who will ask for remote access or payment." },
+      ],
+    },
+    consequences: {
+      success: { xp: 60 },
+      failure: { meters: { security: -25, privacy: -10 }, flags: ["malware-infected"] },
+      upgrades: { antivirus: { failureScale: 0.5, note: "Your antivirus blocked part of the fake update, so the damage was halved." } },
+    },
+    debrief: {
+      lesson: "Fake update pop-ups use alarm and urgency to make you download malware. Real updates never arrive as a flashing web page.",
+      redFlags: [
+        "A web page claims your computer has viruses",
+        "Pressure: CRITICAL, do not close this window",
+        "The download comes from an odd web address, not the system updater",
+      ],
+      action: "Close the tab (or the whole browser), never click inside the pop-up, and install updates only from system settings or the app itself.",
+    },
+  },
+  {
+    id: "home-weak-passwords",
+    number: 4,
+    location: "home",
+    title: "New accounts, old habits",
+    attackType: "password",
+    difficulty: 2,
+    story: "Time to set up online banking with {{bank}} and a new {{mail}} email account. Both ask for a password.",
+    hint: "Attackers try leaked and common passwords first. Long, unique and random beats clever.",
+    parTimeSec: 120,
+    staging: { trigger: "interact", target: "home:laptop", show: ["laptop-signup"] },
+    variants: [
+      { id: "securebank", vars: { bank: "SecureBank", mail: "PakMail" } },
+      { id: "crescent", vars: { bank: "Crescent Bank", mail: "QuickMail" } },
+      { id: "indus", vars: { bank: "Indus Mutual Bank", mail: "MailBox.pk" } },
+    ],
+    defence: {
+      type: "M",
+      gameId: "password-forge",
+      prompt: "Forge a strong, different password for each account before time runs out. Nothing you type leaves your computer.",
+      params: { bank: "{{bank}}", mail: "{{mail}}" },
+      passScore: 600,
+    },
+    consequences: {
+      success: { xp: 100 },
+      failure: { meters: { security: -10, privacy: -10 }, flags: ["weak-password"] },
+      upgrades: { "password-manager": { failureScale: 0.3, note: "Your password manager generated strong, unique passwords, so little was at risk." } },
+    },
+    debrief: {
+      lesson: "Short, common or reused passwords fall in seconds to guessing and to lists leaked from other sites. Length and uniqueness matter more than symbols.",
+      redFlags: [
+        "Names, dates, \"123\" and keyboard patterns",
+        "The same password on more than one account",
+        "Short passwords, even with a symbol on the end",
+      ],
+      action: "Use a long passphrase of random words, a different one for every account, a password manager to remember them, and turn on 2-step verification.",
     },
   },
 ];

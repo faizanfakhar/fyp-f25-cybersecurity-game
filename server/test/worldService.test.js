@@ -34,6 +34,15 @@ async function play(location, win = true, ms = 5000) {
     const ids = d.options.filter((o) => o.safe === win).map((o) => o.id);
     return svc.respond(UID, encounter.id, { optionIds: d.select === "one" ? ids.slice(0, 1) : ids });
   }
+  if (defence.type === "M") {
+    age(encounter.id, 30000);
+    return svc.submitMiniGame(UID, encounter.id, {
+      gameId: d.gameId,
+      score: win ? d.passScore : d.passScore - 1,
+      durationMs: 25000,
+      events: [{ t: 1000, type: "step" }],
+    });
+  }
   if (defence.type === "I") {
     return svc.respond(UID, encounter.id, {
       flagged: d.hotspots.filter((h) => h.evidence).map((h) => h.id),
@@ -56,7 +65,8 @@ test("world state starts with Home and the Street open and full meters", async (
   const w = await svc.getWorldState(UID);
   assert.deepEqual(w.unlockedLocations, ["home", "street"]);
   assert.deepEqual(w.meters, { security: 100, money: 50000, privacy: 100 });
-  assert.equal(w.locations.find((l) => l.id === "street").total, 3);
+  assert.equal(w.locations.find((l) => l.id === "home").total, 4);
+  assert.equal(w.locations.find((l) => l.id === "street").total, 5);
 });
 
 test("locked locations get no encounter", async () => {
@@ -85,6 +95,11 @@ test("other players cannot touch an encounter", async () => {
   await assert.rejects(svc.beginEncounter("u2", encounter.id), { status: 403 });
 });
 
+test("a new player's first Home encounter is the tutorial scenario", async () => {
+  const { encounter } = await svc.nextEncounter(UID, "home");
+  assert.equal(encounter.scenarioId, "home-parcel-smish");
+});
+
 test("a block awards stars and XP once, and finishing is idempotent", async () => {
   const out = await play("home", true, 5000);
   assert.equal(out.done, true);
@@ -98,10 +113,7 @@ test("a block awards stars and XP once, and finishing is idempotent", async () =
   const again = await svc.respond(UID, out.result.encounterId, { optionIds: ["report"] });
   assert.equal(again.alreadyDone, true);
   assert.equal(user().totalScore, 60);
-
-  // Replaying for the same stars earns nothing more.
-  const replay = await play("home", true, 5000);
-  assert.equal(replay.result.xp, 0);
+  // (Replays earning only improvements is covered in encounterRules.test.js.)
 });
 
 test("a breach lowers the meters and sets the scenario's flags", async () => {
@@ -114,18 +126,23 @@ test("a breach lowers the meters and sets the scenario's flags", async () => {
 });
 
 test("Security Health at 0 is a knockout that replays the same scenario", async () => {
+  // Home serves the tutorial SMS first (Security −15) for a new player.
   store.set(`users/${UID}`, { totalScore: 0, worldState: { meters: { security: 10, money: 50000, privacy: 100 } } });
-  const out = await play("street", false);
+  const out = await play("home", false);
   assert.equal(out.result.knockedOut, true);
   assert.equal(user().worldState.meters.security, 50);
-  const { encounter } = await svc.nextEncounter(UID, "street");
+  const { encounter } = await svc.nextEncounter(UID, "home");
   assert.equal(encounter.scenarioId, out.result.scenarioId);
 });
 
-test("blocking every Home and Street scenario unlocks the Mail Centre", async () => {
-  await play("home", true);
+test("blocking every Home and Street scenario unlocks the Mail Centre, not before", async () => {
+  for (let i = 0; i < 4; i += 1) await play("home", true);
   let last;
-  for (let i = 0; i < 3; i += 1) last = await play("street", true);
+  for (let i = 0; i < 4; i += 1) {
+    last = await play("street", true);
+    assert.deepEqual(last.result.newlyUnlocked, []);
+  }
+  last = await play("street", true);
   assert.deepEqual(last.result.newlyUnlocked, ["mail"]);
   const w = await svc.getWorldState(UID);
   assert.ok(w.unlockedLocations.includes("mail"));
@@ -145,6 +162,22 @@ test("a talk can resume after a refresh at the node it reached", async () => {
   assert.equal(step.done, false);
   const resumed = await svc.beginEncounter(UID, encounter.id);
   assert.equal(resumed.defence.node.id, "pressure");
+});
+
+test("a mini-game scenario is judged from its result summary", async () => {
+  // Play Home until the router (M) comes up.
+  let { encounter } = await svc.nextEncounter(UID, "home");
+  while (encounter.defenceType !== "M") {
+    await play("home", true);
+    ({ encounter } = await svc.nextEncounter(UID, "home"));
+  }
+  await svc.beginEncounter(UID, encounter.id);
+  age(encounter.id, 30000);
+  const body = { gameId: SCENARIOS.find((s) => s.id === encounter.scenarioId).defence.gameId, score: 999999, durationMs: 25000, events: [] };
+  await assert.rejects(svc.submitMiniGame(UID, encounter.id, body), { status: 400 });
+  const out = await svc.submitMiniGame(UID, encounter.id, { ...body, score: 900 });
+  assert.equal(out.result.outcome, "blocked");
+  assert.equal(out.result.debrief.reveal.passScore, 600);
 });
 
 test("mini-game results are refused for non mini-game encounters", async () => {
