@@ -13,6 +13,10 @@
 //
 // `unlockAfter` lists mission ids that must be passed first. A mission
 // is passed when accuracy >= passPercent (see services/scoring.js).
+//
+// `retired` missions are left out of the catalogue (MISSION_LIST) but
+// kept so old attempts, scores and badges still resolve. The tutorial
+// was retired in Phase 4: CyberCity's in-world tutorial replaces it.
 // ============================================================
 
 const PHISHING_OPTIONS = [
@@ -37,6 +41,7 @@ const MISSIONS = {
     pointsPerItem: 50,
     speedBonusMax: 0,
     guided: true,
+    retired: true,
     summary: "A 3-minute warm-up. Learn the three questions every suspicious message must answer.",
     briefing: {
       headline: "Welcome to Sentinel, rookie.",
@@ -138,7 +143,7 @@ Lucky Draw Team`,
     icon: "🎯",
     estMinutes: 8,
     skills: ["Email Analysis", "Link Inspection", "Sender Verification"],
-    unlockAfter: ["tutorial"],
+    unlockAfter: [],
     passPercent: 70,
     pointsPerItem: 100,
     speedBonusMax: 25,
@@ -699,7 +704,9 @@ The Nimbus Mail accounts team`,
   },
 };
 
-const MISSION_LIST = Object.values(MISSIONS).sort((a, b) => a.order - b.order);
+const MISSION_LIST = Object.values(MISSIONS)
+  .filter((mission) => !mission.retired)
+  .sort((a, b) => a.order - b.order);
 
 const getMission = (missionId) => MISSIONS[missionId] || null;
 

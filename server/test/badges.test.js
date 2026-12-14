@@ -12,7 +12,8 @@ test("badge ids are unique and fully described", () => {
 test("mission-set badges follow the passed missions", () => {
   const at = (completedMissionIds, totalScore = 0) => evaluateBadges({ user: { completedMissionIds, totalScore } });
   assert.deepEqual(at([]), []);
-  assert.ok(at(["tutorial"]).includes("fresh_recruit"));
+  assert.ok(at(["tutorial"]).includes("fresh_recruit")); // legacy passes still count
+  assert.ok(at(["phishing"]).includes("fresh_recruit"));
   assert.equal(at(["phishing"]).includes("bank_guardian"), false);
   assert.ok(at(["phishing", "banking"]).includes("bank_guardian"));
   assert.ok(at(["corporate"]).includes("network_defender"));

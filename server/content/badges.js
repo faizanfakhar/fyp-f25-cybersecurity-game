@@ -9,7 +9,7 @@
 const { MISSION_LIST } = require("./missions");
 
 const BADGES = [
-  { id: "fresh_recruit", icon: "🎓", title: "Fresh Recruit", description: "Pass the Cyber Basics Briefing" },
+  { id: "fresh_recruit", icon: "🎓", title: "Fresh Recruit", description: "Pass your first mission" },
   { id: "bank_guardian", icon: "🏦", title: "Bank Guardian", description: "Pass both banking missions" },
   { id: "network_defender", icon: "🛰️", title: "Network Defender", description: "Pass the Corporate Network Breach mission" },
   { id: "patient_protector", icon: "🏥", title: "Patient Protector", description: "Pass the Healthcare Data Breach mission" },
@@ -26,7 +26,7 @@ const evaluateBadges = ({ user = {}, mission, result, wasPassed = false, hadFail
   const passed = new Set(user.completedMissionIds || []);
   const earned = new Set();
 
-  if (passed.has("tutorial")) earned.add("fresh_recruit");
+  if (passed.size > 0) earned.add("fresh_recruit");
   if (passed.has("phishing") && passed.has("banking")) earned.add("bank_guardian");
   if (passed.has("corporate")) earned.add("network_defender");
   if (passed.has("healthcare")) earned.add("patient_protector");

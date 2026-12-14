@@ -74,11 +74,10 @@ test("missions unlock in order and stay unlocked once passed", () => {
   const banking = getMission("banking");
 
   assert.equal(isUnlocked(tutorial, {}), true);
-  assert.equal(isUnlocked(phishing, {}), false);
-  assert.equal(isUnlocked(phishing, { completedMissionIds: ["tutorial"] }), true);
+  // The tutorial is retired: Phishing is the first mission now.
+  assert.equal(isUnlocked(phishing, {}), true);
+  assert.equal(isUnlocked(banking, {}), false);
   assert.equal(isUnlocked(banking, { completedMissionIds: ["tutorial"] }), false);
-  // A legacy player who passed phishing without the tutorial keeps access.
-  assert.equal(isUnlocked(phishing, { completedMissionIds: ["phishing"] }), true);
   assert.equal(isUnlocked(banking, { completedMissionIds: ["phishing"] }), true);
 });
 

@@ -101,7 +101,7 @@ const playAll = async (missionId, pickCorrect, ms = 1000) => {
 test.beforeEach(() => { store.clear(); seedUser(); });
 
 test("locked missions cannot be started or previewed", async () => {
-  await assert.rejects(svc.startAttempt(UID, "phishing"), { status: 403 });
+  await assert.rejects(svc.startAttempt(UID, "corporate"), { status: 403 });
   await assert.rejects(svc.getMissionForUser(UID, "banking"), { status: 403 });
   assert.ok(await svc.getMissionForUser(UID, "tutorial"));
 });
@@ -110,8 +110,8 @@ test("catalogue reports locked / unlocked / passed", async () => {
   seedUser({ completedMissionIds: ["tutorial"], missionBest: { tutorial: 150 } });
   const list = await svc.listMissionsForUser(UID);
   const by = Object.fromEntries(list.map((m) => [m.id, m]));
-  assert.equal(by.tutorial.status, "passed");
-  assert.equal(by.tutorial.bestScore, 150);
+  assert.equal(by.tutorial, undefined); // retired: not in the catalogue
+  assert.equal(list[0].id, "phishing");
   assert.equal(by.phishing.status, "unlocked");
   assert.equal(by.banking.status, "locked");
   assert.deepEqual(by.banking.lockedBy, ["phishing"]);
@@ -119,24 +119,24 @@ test("catalogue reports locked / unlocked / passed", async () => {
 });
 
 test("a perfect fast run passes, scores, and unlocks the next mission", async () => {
-  const { result } = await playAll("tutorial", () => true);
+  const { result } = await playAll("phishing", () => true, 1000);
   assert.equal(result.passed, true);
   assert.equal(result.percentage, 100);
-  assert.equal(result.score, 150); // tutorial has no speed bonus
-  assert.equal(result.unlockedMissionId, "phishing");
-  assert.deepEqual(user().completedMissionIds, ["tutorial"]);
-  assert.equal(user().totalScore, 150);
+  assert.ok(result.score > 0);
+  assert.equal(result.unlockedMissionId, "banking");
+  assert.deepEqual(user().completedMissionIds, ["phishing"]);
+  assert.equal(user().totalScore, result.score);
   assert.equal(user().missionsCompleted, 1);
-  assert.equal((await svc.startAttempt(UID, "phishing")).mission.id, "phishing");
+  assert.equal((await svc.startAttempt(UID, "banking")).mission.id, "banking");
 });
 
 test("failing keeps the next mission locked but records the best score", async () => {
-  const { result } = await playAll("tutorial", () => false);
+  const { result } = await playAll("phishing", () => false);
   assert.equal(result.passed, false);
   assert.equal(result.unlockedMissionId, null);
   assert.equal(user().completedMissionIds, undefined);
   assert.equal(user().missionsCompleted, 0);
-  await assert.rejects(svc.startAttempt(UID, "phishing"), { status: 403 });
+  await assert.rejects(svc.startAttempt(UID, "banking"), { status: 403 });
 });
 
 test("speed bonus rewards fast answers and fades for slow ones", async () => {
