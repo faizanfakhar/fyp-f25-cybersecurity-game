@@ -37,12 +37,13 @@ server/                              Express API — the only judge of scores/pr
   content/missions.js                legacy missions (tutorial, phishing, banking, corporate, healthcare)
   content/scenarios/<location>.js    CyberCity scenarios (Phase 3+)
   content/scenarioSchema.js          Zod schemas  ·  content/badges.js
-  services/                          scoring, attempts, scenarios, admin users, aiClient
+  services/                          scoring, attempts, scenarios, admin users, aiClient,
+                                     worldService + director + encounterRules (CyberCity)
   routes/  middleware/  test/
 ai-service/app/                      FastAPI: providers, fallbacks, security, models
 firebase/                            firestore.rules, firestore.indexes.json
 mobile/                              Expo app (has its own mobile/CLAUDE.md: read Expo v56 docs)
-docs/                                GAME_PLAN, AUDIT, sprint-N notes, ASSETS, AI
+docs/                                GAME_PLAN, AUDIT, sprint-N notes, ASSETS, SCENARIO_AUTHORING, AI
 .github/workflows/ci.yml             lint + build + tests on push/PR
 ```
 

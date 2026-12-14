@@ -189,16 +189,25 @@ defence type in `scenarioSchema.js`.
 
 ### World state (users/{uid}.worldState, server-written only)
 
-`unlockedLocations, meters, upgrades, flags, stars`.
+`unlockedLocations, meters, upgrades, flags, stars`, plus the Director's
+history (`completed, played, typeStats, lastScenarioId, lastVariant, replay`),
+open encounter ids per location and `xp`. Encounters are in `encounters/{id}`
+(no client access).
 
-### Planned endpoints (Phase 3+)
+### Endpoints (Phase 3+)
+
+Phase 3 change: encounters got their own `/api/encounters` routes instead of
+reusing the legacy mission `/api/attempts` ones (different collection, a
+begin step that starts the server clock, multi-step Talk). Authoring guide:
+`docs/SCENARIO_AUTHORING.md`.
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/world/state` | unlocked locations, meters, upgrades, flags, stars |
-| POST | `/api/director/next` `{location}` | next scenario variant without answers |
-| POST | `/api/attempts/:id/responses` | D, T and I responses (reused) |
-| POST | `/api/attempts/:id/minigame` | `{gameId, score, durationMs, events}`; rejects impossible values |
+| GET | `/api/world/state` | unlocked locations, meters, upgrades, flags, stars, XP, per-location progress |
+| POST | `/api/director/next` `{location}` | the location's open encounter, or a new one (staging only, no answers) |
+| POST | `/api/encounters/:id/begin` | starts the server clock; defence payload without answers |
+| POST | `/api/encounters/:id/respond` | D `{optionIds}`, T `{nodeId, choiceId}` (one step), I `{flagged, decisionId}` |
+| POST | `/api/encounters/:id/minigame` | `{gameId, score, durationMs, events}`; rejects impossible values |
 | POST | `/api/admin/scenarios/generate` | AI variant drafts → `scenarioPool` (Phase 8) |
 | GET/PATCH/POST | `/api/admin/scenarios/pool[/:id[/approve\|/reject]]` | review pool, audit-logged (Phase 8) |
 | POST | `/api/chat` | Cyber Buddy (exists; extended Phase 8) |
