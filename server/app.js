@@ -18,7 +18,7 @@ const chatRoutes = require("./routes/chatRoutes");
 const contentRoutes = require("./routes/contentRoutes");
 const missionRoutes = require("./routes/missionRoutes");
 const badgeRoutes = require("./routes/badgeRoutes");
-const { worldRouter, directorRouter, encounterRouter } = require("./routes/worldRoutes");
+const { worldRouter, directorRouter, encounterRouter, shopRouter } = require("./routes/worldRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
 
 const app = express();
@@ -72,6 +72,7 @@ app.use("/api/chat", chatLimiter, chatRoutes);
 app.use("/api/world", worldRouter);
 app.use("/api/director", directorRouter);
 app.use("/api/encounters", encounterRouter);
+app.use("/api/shop", shopRouter);
 
 app.use(notFound);
 app.use(errorHandler);

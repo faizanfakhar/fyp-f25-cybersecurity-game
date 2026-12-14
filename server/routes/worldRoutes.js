@@ -10,6 +10,7 @@ const { verifyToken } = require("../middleware/authMiddleware");
 const { validateBody } = require("../middleware/validate");
 const { asyncHandler } = require("../lib/asyncHandler");
 const { LOCATION_IDS } = require("../content/scenarioSchema");
+const shop = require("../services/shopService");
 const world = require("../services/worldService");
 
 const id = z.string().trim().min(1).max(60);
@@ -36,6 +37,7 @@ const miniGameSchema = z
       .array(z.object({ t: z.number().min(0), type: z.string().trim().min(1).max(40) }).strict())
       .max(2000)
       .default([]),
+    picks: z.array(id).max(20).optional(), // Red-Flag Hunt: segments marked (scored on the server)
   })
   .strict();
 
@@ -73,4 +75,14 @@ encounterRouter.post(
   asyncHandler(async (req, res) => res.json(await world.submitMiniGame(req.user.uid, req.params.encounterId, req.body)))
 );
 
-module.exports = { worldRouter, directorRouter, encounterRouter };
+// ── Upgrades shop (SecureBank counter) ───────────────────────
+const shopRouter = express.Router();
+shopRouter.get("/", verifyToken, asyncHandler(async (req, res) => res.json(await shop.getShop(req.user.uid))));
+shopRouter.post(
+  "/buy",
+  verifyToken,
+  validateBody(z.object({ upgradeId: id }).strict()),
+  asyncHandler(async (req, res) => res.json(await shop.buy(req.user.uid, req.body.upgradeId)))
+);
+
+module.exports = { worldRouter, directorRouter, encounterRouter, shopRouter };
