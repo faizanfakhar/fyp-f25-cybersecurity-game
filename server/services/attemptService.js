@@ -339,4 +339,36 @@ const submitAttempt = async (uid, attemptId) => {
   });
 };
 
-module.exports = { getMissionForUser, listMissionsForUser, startAttempt, submitResponse, submitAttempt };
+// ── GET /api/attempts/history ────────────────────────────────
+/**
+ * The player's finished mission attempts, newest first, including
+ * retired missions (phishing, banking, tutorial) so their history stays
+ * on the profile after the missions moved into CyberCity.
+ */
+const toMillis = (t) => (t?.toMillis ? t.toMillis() : 0);
+const listAttemptHistory = async (uid, limit = 30) => {
+  const snap = await db.collection("attempts").where("uid", "==", uid).get();
+  return snap.docs
+    .map((doc) => ({ id: doc.id, ...doc.data() }))
+    .filter((a) => a.status === "completed")
+    .sort((a, b) => toMillis(b.completedAt) - toMillis(a.completedAt))
+    .slice(0, limit)
+    .map((a) => {
+      const mission = getMission(a.missionId);
+      return {
+        id: a.id,
+        missionId: a.missionId,
+        title: mission?.title ?? a.missionId,
+        icon: mission?.icon ?? "📄",
+        retired: Boolean(mission?.retired),
+        score: a.score ?? 0,
+        maxScore: a.maxScore ?? null,
+        percentage: a.result?.percentage ?? null,
+        passed: Boolean(a.passed),
+        completedAt: toMillis(a.completedAt) || null,
+      };
+    });
+};
+
+module.exports = {
+  listAttemptHistory, getMissionForUser, listMissionsForUser, startAttempt, submitResponse, submitAttempt };

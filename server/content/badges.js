@@ -10,7 +10,7 @@ const { MISSION_LIST } = require("./missions");
 
 const BADGES = [
   { id: "fresh_recruit", icon: "🎓", title: "Fresh Recruit", description: "Pass your first mission" },
-  { id: "bank_guardian", icon: "🏦", title: "Bank Guardian", description: "Pass both banking missions" },
+  { id: "bank_guardian", icon: "🏦", title: "Bank Guardian", description: "Pass both legacy banking missions (retired in CyberCity Phase 5)" },
   { id: "network_defender", icon: "🛰️", title: "Network Defender", description: "Pass the Corporate Network Breach mission" },
   { id: "patient_protector", icon: "🏥", title: "Patient Protector", description: "Pass the Healthcare Data Breach mission" },
   { id: "perfect_run", icon: "💯", title: "Perfect Run", description: "Finish a mission with 100% accuracy" },

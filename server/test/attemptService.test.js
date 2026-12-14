@@ -101,7 +101,7 @@ const playAll = async (missionId, pickCorrect, ms = 1000) => {
 test.beforeEach(() => { store.clear(); seedUser(); });
 
 test("locked missions cannot be started or previewed", async () => {
-  await assert.rejects(svc.startAttempt(UID, "corporate"), { status: 403 });
+  await assert.rejects(svc.startAttempt(UID, "healthcare"), { status: 403 });
   await assert.rejects(svc.getMissionForUser(UID, "banking"), { status: 403 });
   assert.ok(await svc.getMissionForUser(UID, "tutorial"));
 });
@@ -110,24 +110,25 @@ test("catalogue reports locked / unlocked / passed", async () => {
   seedUser({ completedMissionIds: ["tutorial"], missionBest: { tutorial: 150 } });
   const list = await svc.listMissionsForUser(UID);
   const by = Object.fromEntries(list.map((m) => [m.id, m]));
-  assert.equal(by.tutorial, undefined); // retired: not in the catalogue
-  assert.equal(list[0].id, "phishing");
-  assert.equal(by.phishing.status, "unlocked");
-  assert.equal(by.banking.status, "locked");
-  assert.deepEqual(by.banking.lockedBy, ["phishing"]);
+  // Retired missions are not in the catalogue (their history is kept).
+  for (const id of ["tutorial", "phishing", "banking"]) assert.equal(by[id], undefined);
+  assert.equal(list[0].id, "corporate");
+  assert.equal(by.corporate.status, "unlocked");
+  assert.equal(by.healthcare.status, "locked");
+  assert.deepEqual(by.healthcare.lockedBy, ["corporate"]);
   assert.equal(JSON.stringify(list).includes("correctOptionId"), false);
 });
 
 test("a perfect fast run passes, scores, and unlocks the next mission", async () => {
-  const { result } = await playAll("phishing", () => true, 1000);
+  const { result } = await playAll("corporate", () => true, 1000);
   assert.equal(result.passed, true);
   assert.equal(result.percentage, 100);
   assert.ok(result.score > 0);
-  assert.equal(result.unlockedMissionId, "banking");
-  assert.deepEqual(user().completedMissionIds, ["phishing"]);
+  assert.equal(result.unlockedMissionId, "healthcare");
+  assert.deepEqual(user().completedMissionIds, ["corporate"]);
   assert.equal(user().totalScore, result.score);
   assert.equal(user().missionsCompleted, 1);
-  assert.equal((await svc.startAttempt(UID, "banking")).mission.id, "banking");
+  assert.equal((await svc.startAttempt(UID, "healthcare")).mission.id, "healthcare");
 });
 
 test("failing keeps the next mission locked but records the best score", async () => {
@@ -242,4 +243,17 @@ test("existing players are backfilled with badges they already qualify for", asy
   seedUser({ completedMissionIds: ["tutorial"] }); // passed before badges existed
   const { result } = await playAll("phishing", () => true, 45000);
   assert.ok(result.newBadges.some((b) => b.id === "fresh_recruit"));
+});
+
+test("history keeps retired missions' finished attempts, newest first", async () => {
+  const first = await playAll("phishing", () => true, 1000); // retired, still in history
+  await playAll("corporate", () => false);
+  const history = await svc.listAttemptHistory(UID);
+  assert.equal(history.length, 2);
+  const phishing = history.find((a) => a.missionId === "phishing");
+  assert.equal(phishing.retired, true);
+  assert.equal(phishing.title, "Phishing Email Detection");
+  assert.equal(phishing.passed, true);
+  assert.equal(phishing.id, first.attemptId);
+  assert.equal(JSON.stringify(history).includes("responses"), false);
 });

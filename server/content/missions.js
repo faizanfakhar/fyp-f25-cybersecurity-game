@@ -15,8 +15,9 @@
 // is passed when accuracy >= passPercent (see services/scoring.js).
 //
 // `retired` missions are left out of the catalogue (MISSION_LIST) but
-// kept so old attempts, scores and badges still resolve. The tutorial
-// was retired in Phase 4: CyberCity's in-world tutorial replaces it.
+// kept so old attempts, scores and badges still resolve. Retired so far:
+// tutorial (Phase 4: the in-world tutorial replaces it); phishing and
+// banking (Phase 5: their items are now CyberCity scenarios #10 and #13).
 // ============================================================
 
 const PHISHING_OPTIONS = [
@@ -144,6 +145,7 @@ Lucky Draw Team`,
     estMinutes: 8,
     skills: ["Email Analysis", "Link Inspection", "Sender Verification"],
     unlockAfter: [],
+    retired: true,
     passPercent: 70,
     pointsPerItem: 100,
     speedBonusMax: 25,
@@ -291,6 +293,7 @@ The Nimbus Mail accounts team`,
     estMinutes: 10,
     skills: ["URL Analysis", "SSL Verification", "UI Spoofing Detection"],
     unlockAfter: ["phishing"],
+    retired: true,
     passPercent: 70,
     pointsPerItem: 100,
     speedBonusMax: 25,
@@ -436,7 +439,7 @@ The Nimbus Mail accounts team`,
     icon: "🏢",
     estMinutes: 12,
     skills: ["Log Analysis", "Intrusion Detection", "Incident Response"],
-    unlockAfter: ["banking"],
+    unlockAfter: [],
     passPercent: 70,
     pointsPerItem: 100,
     speedBonusMax: 25,
