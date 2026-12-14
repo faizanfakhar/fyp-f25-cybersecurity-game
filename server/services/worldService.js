@@ -134,6 +134,11 @@ const beginEncounter = async (uid, encounterId) =>
     if (defence.type === "T" && encounter.talk?.nodeId) {
       defence.node = rules.publicTalkNode(rendered.defence, encounter.talk.nodeId);
     }
+    // …and a Decision that went wrong resumes in its recovery mini-game.
+    if (encounter.recovery && rendered.defence.recovery) {
+      const { gameId, prompt, params } = rendered.defence.recovery;
+      defence.recovery = { gameId, prompt, params };
+    }
     return {
       id: encounterId,
       status: "active",
@@ -155,9 +160,10 @@ const finish = (tx, { ref: userRef, user, world }, { ref, encounter, scenario, r
   const previousStars = world.stars[scenario.id] || 0;
   const xp = blocked ? rules.xpAward(scenario.consequences.success.xp, previousStars, stars) : 0;
 
-  const { delta, upgradeNotes } = rules.meterDelta(scenario.consequences, blocked, world.upgrades);
+  const { delta, upgradeNotes } = rules.meterDelta(scenario.consequences, blocked, world.upgrades, evaluation.damageScale ?? 1);
+  if (evaluation.recovered) upgradeNotes.unshift("You contained the attack, so the damage was reduced.");
   const { meters, knockedOut } = rules.applyMeters(world.meters, delta);
-  const flagsAdded = blocked ? [] : scenario.consequences.failure.flags.filter((f) => !world.flags.includes(f));
+  const flagsAdded = blocked || evaluation.recovered ? [] : scenario.consequences.failure.flags.filter((f) => !world.flags.includes(f));
 
   const completed = blocked && !world.completed.includes(scenario.id) ? [...world.completed, scenario.id] : world.completed;
   const unlocked = rules.unlockedLocations(SCENARIOS, completed);
@@ -195,7 +201,7 @@ const finish = (tx, { ref: userRef, user, world }, { ref, encounter, scenario, r
     encounterId: ref.id,
     scenarioId: scenario.id,
     title: rendered.title,
-    outcome: blocked ? "blocked" : "breach",
+    outcome: blocked ? "blocked" : evaluation.recovered ? "contained" : "breach",
     stars,
     previousStars,
     accuracy: Math.round(accuracy * 100) / 100,
@@ -236,8 +242,8 @@ const judge = (uid, encounterId, evaluate) =>
     const evaluation = evaluate(enc, now);
     if (evaluation.error) throw httpError(400, evaluation.error);
     if (evaluation.done === false) {
-      tx.update(enc.ref, { talk: evaluation.talk });
-      return { done: false, node: evaluation.node };
+      tx.update(enc.ref, evaluation.patch);
+      return { done: false, ...evaluation.reply };
     }
     if (evaluation.talk) enc.encounter.talk = evaluation.talk;
     return { done: true, result: finish(tx, owner, enc, evaluation, now) };
@@ -245,17 +251,37 @@ const judge = (uid, encounterId, evaluate) =>
 
 // ── POST /api/encounters/:id/respond (D, T, I) ───────────────
 const respond = (uid, encounterId, body) =>
-  judge(uid, encounterId, ({ rendered, encounter }) => {
+  judge(uid, encounterId, ({ rendered, encounter }, now) => {
     const d = rendered.defence;
-    if (d.type === "D") return rules.evaluateDecision(d, body);
+    if (encounter.recovery) return { error: "Finish the recovery mini-game first." };
+    if (d.type === "D") {
+      const evaluation = rules.evaluateDecision(d, body);
+      // An unsafe answer with a recovery stage: continue with the mini-game.
+      if (!evaluation.error && !evaluation.blocked && d.recovery) {
+        const { gameId, prompt, params } = d.recovery;
+        return {
+          done: false,
+          patch: { recovery: { reveal: evaluation.reveal, startedAt: now } },
+          reply: { recovery: { gameId, prompt, params }, picked: evaluation.reveal.picked },
+        };
+      }
+      return evaluation;
+    }
     if (d.type === "I") return rules.evaluateInvestigation(d, body);
-    if (d.type === "T") return rules.stepTalk(d, encounter.talk, body);
+    if (d.type === "T") {
+      const step = rules.stepTalk(d, encounter.talk, body);
+      return step.done === false ? { done: false, patch: { talk: step.talk }, reply: { node: step.node } } : step;
+    }
     return { error: "This encounter is a mini-game: send its result instead." };
   }).then(wrapDone);
 
 // ── POST /api/encounters/:id/minigame (M) ────────────────────
 const submitMiniGame = (uid, encounterId, body) =>
   judge(uid, encounterId, ({ rendered, encounter }, now) => {
+    if (encounter.recovery && rendered.defence.recovery) {
+      const since = now.toMillis() - (encounter.recovery.startedAt?.toMillis?.() ?? now.toMillis());
+      return rules.evaluateRecovery(rendered.defence.recovery, body, since, encounter.recovery.reveal);
+    }
     if (rendered.defence.type !== "M") return { error: "This encounter is not a mini-game." };
     const elapsed = now.toMillis() - (encounter.startedAt?.toMillis?.() ?? now.toMillis());
     return rules.evaluateMiniGame(rendered.defence, body, elapsed);

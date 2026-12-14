@@ -1,0 +1,227 @@
+// ============================================================
+// Mail Centre scenarios (GAME_PLAN §8, #10–12). The phishing
+// mission's emails live on as Red-Flag Hunt variants (#10).
+// ============================================================
+
+module.exports = [
+  {
+    id: "mail-phishing-inbox",
+    number: 10,
+    location: "mail",
+    title: "Spot the hook",
+    attackType: "phishing",
+    difficulty: 2,
+    story: "You check your inbox on a Mail Centre terminal. One message stands out.",
+    hint: "Look at who really sent it, what it wants and how fast it wants it.",
+    parTimeSec: 90,
+    staging: { trigger: "interact", target: "mail:terminal", show: ["terminal-mail"] },
+    // Variants 1 and 2 are the phishing mission's items 1 and 3.
+    variants: [
+      {
+        id: "sutlej-suspension",
+        vars: {
+          fromName: "Sutlej Bank Security",
+          from: "security@sutlejbank-verify.com",
+          subject: "⚠️ URGENT: Your account will be suspended in 24 hours",
+          greeting: "Dear Valued Customer,",
+          context: "We have detected suspicious activity on your Sutlej Bank account.",
+          urgency: "Your account will be SUSPENDED within 24 hours unless you verify your identity immediately.",
+          link: "Verify here: http://sutlejbank-secure-verify.xyz/login",
+          request: "You will need your full name, account number, PIN and date of birth.",
+          help: "You can also visit any branch during working hours.",
+          signoff: "Regards, Sutlej Bank Security Team",
+        },
+      },
+      {
+        id: "job-offer-fee",
+        vars: {
+          fromName: "HR Department",
+          from: "hr@company-jobs-pk.net",
+          subject: "You have been selected for a job offer - Confirm NOW",
+          greeting: "Dear candidate,",
+          context: "Your profile matches a remote role at PKR 150,000 a month.",
+          urgency: "Reply within 6 hours or your position will be given to someone else!",
+          link: "Confirm your slot: http://jobs-confirm-now.online/apply",
+          request: "Send a copy of your CNIC, your bank details and a PKR 5,000 confirmation fee.",
+          help: "Our office hours are 9 am to 5 pm, Monday to Friday.",
+          signoff: "HR Department",
+        },
+      },
+      {
+        id: "parcel-returned",
+        vars: {
+          fromName: "CyberCity Mail Centre",
+          from: "notices@cybercity-mailcentre.help",
+          subject: "Final notice: your parcel goes back to the sender today",
+          greeting: "Dear customer,",
+          context: "A parcel addressed to you is waiting at our sorting hub.",
+          urgency: "It will be returned to the sender at 6 pm today unless you act now.",
+          link: "Reschedule: http://cc-mail-redelivery.top/track",
+          request: "Confirm your card number and CVV to pay the Rs 180 handling fee.",
+          help: "Our counter is open from 9 am to 7 pm.",
+          signoff: "Customer Service Team",
+        },
+      },
+    ],
+    defence: {
+      type: "M",
+      gameId: "red-flag-hunt",
+      prompt: "Mark every warning sign in this email before the timer runs out. False alarms cost points.",
+      params: { timeSec: 60 },
+      passScore: 700,
+      hunt: {
+        kind: "email",
+        header: { app: "CyberCity Mail terminal", time: "10:23 AM" },
+        segments: [
+          { id: "from", text: "From: {{fromName}} <{{from}}>", flag: true, why: "The sender's domain is not the organisation's real one." },
+          { id: "subject", text: "Subject: {{subject}}", flag: true, why: "Alarm and a deadline in the subject line." },
+          { id: "greeting", text: "{{greeting}}", flag: true, why: "A generic greeting: a real sender knows your name." },
+          { id: "context", text: "{{context}}", flag: false },
+          { id: "urgency", text: "{{urgency}}", flag: true, why: "A threat with a short deadline, to stop you thinking." },
+          { id: "link", text: "{{link}}", flag: true, why: "The link goes to a look-alike or unrelated domain." },
+          { id: "request", text: "{{request}}", flag: true, why: "It asks for things a real organisation never asks for by email." },
+          { id: "help", text: "{{help}}", flag: false },
+          { id: "signoff", text: "{{signoff}}", flag: false },
+        ],
+      },
+    },
+    consequences: {
+      success: { xp: 110 },
+      failure: { meters: { security: -15, privacy: -15 }, flags: ["leaked-email"] },
+    },
+    debrief: {
+      lesson: "Phishing emails copy real organisations but give themselves away: a wrong domain, pressure, a strange link and a request for secrets.",
+      redFlags: [
+        "The sender's domain is a look-alike",
+        "A short deadline with a threat",
+        "A link to a different domain",
+        "Requests for a PIN, CVV, CNIC or a fee",
+      ],
+      action: "Don't click. Open the organisation's site or app yourself, or call the number on your card or their official site, and report the email.",
+    },
+  },
+  {
+    id: "mail-invoice-exe",
+    number: 11,
+    location: "mail",
+    title: "Invoice attached",
+    attackType: "ransomware",
+    difficulty: 2,
+    story: "{{supplier}}, a supplier you really work with, has emailed an overdue invoice.",
+    hint: "Known senders can be hacked too. What kind of file is that attachment really?",
+    parTimeSec: 60,
+    staging: { trigger: "interact", target: "mail:kiosk", show: ["kiosk-mail"] },
+    variants: [
+      { id: "hamid", vars: { supplier: "Hamid Traders", contact: "Hamid", address: "accounts@hamidtraders.pk", file: "Invoice_0425.pdf.exe", amount: "48,500" } },
+      { id: "zainab", vars: { supplier: "Zainab Printing Co.", contact: "Zainab", address: "billing@zainabprinting.pk", file: "Statement_March.pdf.scr", amount: "12,900" } },
+      { id: "indus", vars: { supplier: "Indus Office Supplies", contact: "Imran", address: "finance@indusoffice.pk", file: "PO_7781_signed.pdf.exe", amount: "31,200" } },
+    ],
+    defence: {
+      type: "D",
+      prompt: "The email looks normal. What do you do? Pick every action you would take.",
+      screen: {
+        kind: "email",
+        view: {
+          fromName: "{{supplier}}",
+          from: "{{address}}",
+          subject: "OVERDUE: invoice for Rs {{amount}} — please process today",
+          time: "9:41 AM",
+          body: "Dear customer,\n\nPlease find attached the overdue invoice for Rs {{amount}}. Kindly open it and process payment today to avoid a late fee.\n\nRegards,\n{{contact}}\n{{supplier}}",
+          attachments: ["{{file}}"],
+        },
+      },
+      select: "many",
+      minSafe: 1,
+      options: [
+        { id: "call", text: "Call {{contact}} on the number you already have to check", safe: true, feedback: "Right: a quick call on a known number exposes a hacked mailbox." },
+        { id: "report", text: "Report it to IT / forward it as suspicious", safe: true, feedback: "Good: IT can block it for everyone and warn the supplier." },
+        { id: "open", text: "Open the attachment: it's from a real supplier", safe: false, feedback: "\"{{file}}\" is a program pretending to be a PDF. Opening it runs it." },
+        { id: "reply", text: "Reply and ask {{contact}} if it's genuine", safe: false, feedback: "If the mailbox is hacked, the attacker answers the reply." },
+      ],
+      recovery: {
+        gameId: "ransomware-recovery",
+        prompt: "You opened it. Files are being encrypted across the office. Contain it: disconnect, find the infected machine, restore the right backup.",
+        params: { file: "{{file}}" },
+        passScore: 600,
+        failureScale: 0.4,
+      },
+    },
+    consequences: {
+      success: { xp: 90 },
+      failure: { meters: { security: -30, money: -6000 }, flags: ["malware-infected"] },
+      upgrades: { antivirus: { failureScale: 0.5, note: "Your antivirus stopped part of the payload, so less was encrypted." } },
+    },
+    debrief: {
+      lesson: "Attackers hijack real mailboxes and send malware disguised as documents. A double extension like .pdf.exe means it is a program.",
+      redFlags: [
+        "A double extension: .pdf.exe, .pdf.scr",
+        "Pressure to open and pay today",
+        "An unexpected attachment, even from someone you know",
+      ],
+      action: "Show file extensions on your computer, check unexpected attachments with the sender by phone, report them, and keep offline backups.",
+    },
+  },
+  {
+    id: "mail-voice-clone",
+    number: 12,
+    location: "mail",
+    title: "It sounds just like them",
+    attackType: "deepfake",
+    difficulty: 3,
+    story: "While you queue, a voice note arrives from {{relative}}.",
+    hint: "Voices can be faked with AI. What would only the real person know?",
+    parTimeSec: 60,
+    staging: {
+      trigger: "phone",
+      app: "messages",
+      delaySec: 20,
+      from: "{{relative}}",
+      preview: "🎤 Voice note (0:14)",
+    },
+    variants: [
+      { id: "cousin", vars: { relative: "Saad (cousin)", amount: "35,000", place: "a police station in Multan" } },
+      { id: "ammi", vars: { relative: "Ammi", amount: "60,000", place: "a hospital in Islamabad" } },
+      { id: "uncle", vars: { relative: "Uncle Tariq", amount: "45,000", place: "the airport in Karachi" } },
+    ],
+    defence: {
+      type: "T",
+      caller: { name: "{{relative}}", role: "Voice note", voiceNote: true },
+      start: "open",
+      nodes: {
+        open: {
+          speaker: "caller",
+          text: "It's me… I'm at {{place}}, there's been a problem and I need Rs {{amount}} right now. Please send it to this mobile wallet number. Don't tell anyone, I'm so embarrassed.",
+          choices: [
+            { id: "send", text: "Send the money straight away", rating: "unsafe", end: "breach", feedback: "The voice was cloned from clips online. The money is gone." },
+            { id: "secret", text: "Reply: \"What's the name of our first pet?\"", rating: "safe", next: "dodge", feedback: "A shared secret is a strong check." },
+            { id: "call-back", text: "Call {{relative}} on the number saved in your phone", rating: "safe", end: "blocked", feedback: "Right: the real {{relative}} answers and is fine." },
+          ],
+        },
+        dodge: {
+          speaker: "caller",
+          text: "There's no time for games! They're waiting, just send it, please!",
+          timerSec: 15,
+          timeoutChoice: "send-now",
+          choices: [
+            { id: "send-now", text: "Send it, they sound desperate", rating: "unsafe", end: "breach", feedback: "Dodging the question was the giveaway: the real person would know." },
+            { id: "call-back-2", text: "Hang up and call {{relative}} on the saved number", rating: "safe", end: "blocked", feedback: "Right: never pay on a voice note alone." },
+            { id: "family", text: "Call another family member to check", rating: "safe", end: "blocked", feedback: "Good: someone else confirms {{relative}} is fine." },
+          ],
+        },
+      },
+    },
+    consequences: {
+      success: { xp: 100 },
+      failure: { meters: { money: -15000, security: -10 }, flags: [] },
+    },
+    debrief: {
+      lesson: "A few seconds of someone's voice online is enough to clone it. Scammers use cloned voices of family to ask for urgent money.",
+      redFlags: [
+        "Urgent money to an unfamiliar account or wallet",
+        "\"Don't tell anyone\"",
+        "Dodging a question only the real person could answer",
+      ],
+      action: "Agree a family code word, call back on a number you already have, and never send money on a voice note alone.",
+    },
+  },
+];

@@ -158,7 +158,7 @@ const CITY_ATTACK_TYPES = [
   "ransomware", "mfa-fatigue", "social-engineering", "bec", "deepfake", "insider",
   "iot", "ics", "brute-force", "password", "privacy",
 ];
-const PHONE_APPS = ["messages", "calls", "authenticator"];
+const PHONE_APPS = ["messages", "calls", "authenticator", "mail"];
 const UPGRADES = ["password-manager", "vpn", "security-key", "antivirus"];
 
 const slug = z.string().trim().min(1).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
@@ -172,17 +172,38 @@ const safeOptionSchema = z.object({
 });
 
 const artefactSchema = z.object({
-  kind: z.enum(["sms", "email", "popup", "note", "web", "call", "wifi"]),
+  kind: z.enum(["sms", "email", "popup", "note", "web", "call", "wifi", "push"]),
   from: text(120).optional(),
   subject: text(160).optional(),
   url: text(200).optional(),
   body: text(1200),
 });
 
+// An in-world screen: one of the legacy mission viewers (EmailViewer /
+// WebPageViewer) fed with a view object, e.g. a converted mission item.
+const screenValue = z.union([z.string().max(1500), z.boolean(), z.array(z.string().max(200)).max(8), z.null()]);
+const screenSchema = z.object({
+  kind: z.enum(["email", "webpage"]),
+  view: z.record(z.string(), screenValue),
+});
+
 const decisionDefence = z.object({
   type: z.literal("D"),
   prompt: text(300),
   artefact: artefactSchema.optional(),
+  screen: screenSchema.optional(),
+  // An unsafe answer leads into a recovery mini-game instead of ending
+  // the encounter (#11: opened the attachment → Ransomware Recovery).
+  // Recovering still counts as a breach, with failure meters scaled down.
+  recovery: z
+    .object({
+      gameId: slug,
+      prompt: text(300),
+      params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
+      passScore: z.number().int().min(1),
+      failureScale: z.number().min(0).max(1),
+    })
+    .optional(),
   select: z.enum(["one", "many"]).default("one"),
   options: z.array(safeOptionSchema).min(2).max(6),
   minSafe: z.number().int().min(1).max(6).default(1),
@@ -207,7 +228,7 @@ const talkNodeSchema = z.object({
 
 const talkDefence = z.object({
   type: z.literal("T"),
-  caller: z.object({ name: text(80), role: text(80) }),
+  caller: z.object({ name: text(80), role: text(80), voiceNote: z.boolean().default(false) }),
   start: slug,
   nodes: z.record(slug, talkNodeSchema),
 });
@@ -242,6 +263,18 @@ const miniGameDefence = z.object({
   prompt: text(300),
   params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   passScore: z.number().int().min(1),
+  // Red-Flag Hunt content: a screen cut into segments; the player marks the
+  // warning signs. `flag` / `why` stay on the server (scored there).
+  hunt: z
+    .object({
+      kind: z.enum(["email", "webpage"]),
+      header: z.record(z.string(), z.string().max(300)),
+      segments: z
+        .array(z.object({ id: slug, text: text(400), flag: z.boolean(), why: text(200).optional() }))
+        .min(4)
+        .max(16),
+    })
+    .optional(),
 });
 
 // show: staging props the scene reveals while this encounter is armed
@@ -323,6 +356,16 @@ const cityScenarioSchema = z
     if (d.type === "D") {
       checkOptions(d.options, ["defence", "options"], d.minSafe);
       if (d.select === "one" && d.minSafe > 1) issue(["defence", "minSafe"], "Single choice allows minSafe 1 only.");
+    }
+    if (d.type === "M" && d.gameId === "red-flag-hunt") {
+      if (!d.hunt) issue(["defence", "hunt"], "Red-Flag Hunt needs hunt content.");
+      else {
+        unique(d.hunt.segments.map((g) => g.id), ["defence", "hunt", "segments"]);
+        const flags = d.hunt.segments.filter((g) => g.flag);
+        if (flags.length < 2) issue(["defence", "hunt", "segments"], "Needs at least two warning signs.");
+        if (flags.length === d.hunt.segments.length) issue(["defence", "hunt", "segments"], "Needs some harmless segments too.");
+        flags.forEach((g) => !g.why && issue(["defence", "hunt", "segments", g.id], "A warning sign needs a why."));
+      }
     }
     if (d.type === "I") {
       unique(d.hotspots.map((h) => h.id), ["defence", "hotspots"]);

@@ -96,7 +96,14 @@ const publicDefence = (rendered) => {
   const d = rendered.defence;
   switch (d.type) {
     case "D":
-      return { type: "D", prompt: d.prompt, artefact: d.artefact ?? null, select: d.select, options: publicOptions(d.options) };
+      return {
+        type: "D",
+        prompt: d.prompt,
+        artefact: d.artefact ?? null,
+        screen: d.screen ?? null,
+        select: d.select,
+        options: publicOptions(d.options),
+      };
     case "T":
       return { type: "T", caller: d.caller, node: publicTalkNode(d, d.start) };
     case "I":
@@ -108,7 +115,14 @@ const publicDefence = (rendered) => {
         decision: { prompt: d.decision.prompt, options: publicOptions(d.decision.options) },
       };
     case "M":
-      return { type: "M", gameId: d.gameId, prompt: d.prompt, params: d.params };
+      return {
+        type: "M",
+        gameId: d.gameId,
+        prompt: d.prompt,
+        params: d.params,
+        // Segments only: which ones are warning signs is judged here.
+        hunt: d.hunt ? { kind: d.hunt.kind, header: d.hunt.header, segments: d.hunt.segments.map(({ id, text }) => ({ id, text })) } : null,
+      };
     default:
       throw new Error(`Unknown defence type ${d.type}`);
   }
@@ -206,11 +220,37 @@ const stepTalk = (defence, talk, { nodeId, choiceId }) => {
  */
 const GREAT_RUN = 0.9;
 
+/**
+ * Red-Flag Hunt is scored on the server from the segments the player
+ * marked: hits minus half a point per false alarm, over all warning signs.
+ */
+const scoreHunt = (hunt, picks = []) => {
+  const picked = new Set(picks);
+  const flags = hunt.segments.filter((g) => g.flag);
+  const hits = flags.filter((g) => picked.has(g.id)).length;
+  const falseAlarms = hunt.segments.filter((g) => !g.flag && picked.has(g.id)).length;
+  const raw = (hits - 0.5 * falseAlarms) / flags.length;
+  return {
+    score: Math.round(1000 * Math.min(1, Math.max(0, raw))),
+    hits,
+    falseAlarms,
+    segments: hunt.segments.map(({ id, text, flag, why }) => ({ id, text, flag, why: why ?? null, picked: picked.has(id) })),
+  };
+};
+
 const evaluateMiniGame = (defence, result, serverElapsedMs) => {
   const limits = MINIGAMES[defence.gameId];
   if (!limits) return { error: "Unknown mini-game." };
   if (result.gameId !== defence.gameId) return { error: "Result is for a different mini-game." };
-  const { score, durationMs, events = [] } = result;
+  const { durationMs, events = [] } = result;
+  let { score } = result;
+  let huntReveal = null;
+  if (defence.hunt) {
+    if (!Array.isArray(result.picks)) return { error: "Send the segments you marked." };
+    if (result.picks.some((id) => !defence.hunt.segments.some((g) => g.id === id))) return { error: "Unknown segment." };
+    huntReveal = scoreHunt(defence.hunt, result.picks);
+    score = huntReveal.score; // the client's own score is ignored
+  }
   if (!Number.isInteger(score) || score < 0 || score > limits.maxScore) return { error: "Impossible score." };
   if (!Number.isFinite(durationMs) || durationMs < limits.minDurationMs || durationMs > limits.maxDurationMs) {
     return { error: "Impossible duration." };
@@ -230,7 +270,29 @@ const evaluateMiniGame = (defence, result, serverElapsedMs) => {
   return {
     blocked,
     accuracy: great ? 1 : Math.min(1, score / limits.maxScore),
-    reveal: { score, passScore: defence.passScore, maxScore: limits.maxScore },
+    reveal: {
+      score,
+      passScore: defence.passScore,
+      maxScore: limits.maxScore,
+      ...(huntReveal ? { hunt: { hits: huntReveal.hits, falseAlarms: huntReveal.falseAlarms, segments: huntReveal.segments } } : {}),
+    },
+  };
+};
+
+/**
+ * The recovery mini-game after an unsafe Decision (#11). Always a breach;
+ * recovering scales the failure meters by recovery.failureScale.
+ * @param {object} decisionReveal the Decision's reveal, kept for the debrief
+ */
+const evaluateRecovery = (recovery, result, serverElapsedMs, decisionReveal) => {
+  const game = evaluateMiniGame({ type: "M", gameId: recovery.gameId, passScore: recovery.passScore }, result, serverElapsedMs);
+  if (game.error) return game;
+  return {
+    blocked: false,
+    accuracy: 0,
+    recovered: game.blocked,
+    damageScale: game.blocked ? recovery.failureScale : 1,
+    reveal: { ...decisionReveal, recovery: { ...game.reveal, recovered: game.blocked } },
   };
 };
 
@@ -257,19 +319,19 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  * Meter changes for a result, with any owned upgrade softening a breach.
  * @returns {{ delta, upgradeNotes: string[] }}
  */
-const meterDelta = (consequences, blocked, upgrades = []) => {
+const meterDelta = (consequences, blocked, upgrades = [], extraScale = 1) => {
   const base = blocked ? consequences.success.meters || {} : consequences.failure.meters;
   const delta = { security: base.security || 0, money: base.money || 0, privacy: base.privacy || 0 };
   const upgradeNotes = [];
   if (!blocked) {
-    let scale = 1;
+    let scale = extraScale;
     for (const [upgrade, mod] of Object.entries(consequences.upgrades || {})) {
       if (upgrades.includes(upgrade)) {
         scale = Math.min(scale, mod.failureScale);
         upgradeNotes.push(mod.note);
       }
     }
-    for (const k of Object.keys(delta)) if (delta[k] < 0) delta[k] = Math.round(delta[k] * scale);
+    for (const k of Object.keys(delta)) if (delta[k] < 0) delta[k] = Math.round(delta[k] * scale) || 0;
   }
   return { delta, upgradeNotes };
 };
@@ -325,6 +387,8 @@ module.exports = {
   evaluateDecision,
   evaluateInvestigation,
   evaluateMiniGame,
+  evaluateRecovery,
+  scoreHunt,
   isLocationComplete,
   locationProgress,
   meterDelta,

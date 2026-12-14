@@ -1,0 +1,303 @@
+// ============================================================
+// SecureBank scenarios (GAME_PLAN §8, #13–16). The banking
+// mission's cloned portals live on as #13's variants. Upgrades
+// change several of these (a security key makes MFA fatigue
+// harmless); flags from earlier play make some more likely.
+// ============================================================
+
+module.exports = [
+  {
+    id: "bank-fake-portal",
+    number: 13,
+    location: "bank",
+    title: "Looks like your bank",
+    attackType: "phishing",
+    difficulty: 2,
+    story: "On the bank's guest PC you click a search result for {{bank}} internet banking.",
+    hint: "Brands are easy to copy. Read the whole address before you type anything.",
+    parTimeSec: 60,
+    staging: { trigger: "interact", target: "bank:pc", show: ["pc-portal"] },
+    // The banking mission's items 1, 3 and 5. `fields` is split on "|".
+    variants: [
+      {
+        id: "ravi",
+        vars: {
+          bank: "Ravi Bank",
+          realDomain: "ravibank.pk",
+          url: "https://ravi-secure-login.xyz/account/signin",
+          ssl: "false",
+          sslText: "Not Secure",
+          pageTitle: "Ravi Bank Internet Banking - Secure Login",
+          logoColor: "#006400",
+          welcomeText: "Welcome to Ravi Bank Internet Banking",
+          subText: "Please enter your credentials to access your account",
+          fields: "Customer ID|Password|PIN",
+          notice: "⚠️ Your account has been temporarily suspended. Login immediately to restore access.",
+          footer: "© 2024 Ravi Bank Pakistan. All Rights Reserved.",
+        },
+      },
+      {
+        id: "margalla",
+        vars: {
+          bank: "Margalla Bank",
+          realDomain: "margallabank.pk",
+          url: "http://margalla-banking-secure.pk.net/login/verify",
+          ssl: "false",
+          sslText: "Not Secure",
+          pageTitle: "Margalla Bank - Urgent Account Verification Required",
+          logoColor: "#8B0000",
+          welcomeText: "Margalla Bank Internet Banking - Account Verification",
+          subText: "Verify your account to avoid suspension",
+          fields: "Account Number|Password|CNIC Number|OTP",
+          notice: "🔴 URGENT: Your account will be blocked in 24 hours. Verify now!",
+          footer: "© Margalla Bank Verification Portal 2024",
+        },
+      },
+      {
+        id: "kohsar",
+        vars: {
+          bank: "Kohsar Bank",
+          realDomain: "kohsarbank.pk",
+          url: "https://kohsar-account-verify.com/secure/login.php",
+          ssl: "true",
+          sslText: "Secure",
+          pageTitle: "Kohsar Bank - Account Security Update Required",
+          logoColor: "#006400",
+          welcomeText: "Kohsar Bank Internet Banking - Security Update",
+          subText: "Update your security details to continue",
+          fields: "Username|Password|ATM Card Number|Card PIN",
+          notice: "Your account security needs to be updated. Enter your card details below.",
+          footer: "© Kohsar Bank Security Department 2024",
+        },
+      },
+    ],
+    defence: {
+      type: "D",
+      prompt: "The page loads. What do you do? Pick every action you would take.",
+      screen: {
+        kind: "webpage",
+        view: {
+          bankName: "{{bank}}",
+          url: "{{url}}",
+          ssl: "{{ssl}}",
+          sslText: "{{sslText}}",
+          pageTitle: "{{pageTitle}}",
+          logoColor: "{{logoColor}}",
+          welcomeText: "{{welcomeText}}",
+          subText: "{{subText}}",
+          fields: "{{fields}}",
+          notice: "{{notice}}",
+          footer: "{{footer}}",
+        },
+      },
+      select: "many",
+      minSafe: 1,
+      options: [
+        { id: "check-domain", text: "Read the address bar: it should be {{realDomain}}", safe: true, feedback: "Right: the domain is a look-alike, whatever the logo says." },
+        { id: "type-it", text: "Close it and type {{realDomain}} yourself, or use the official app", safe: true, feedback: "Good: never reach your bank through a search result or a link." },
+        { id: "padlock", text: "Log in: the page looks right and the browser shows a padlock", safe: false, feedback: "A padlock only means the connection is encrypted, not that the site is the real bank." },
+        { id: "fix-warning", text: "Enter the details to lift the suspension warning", safe: false, feedback: "The warning is there to rush you into typing your PIN and card details." },
+      ],
+    },
+    consequences: {
+      success: { xp: 90 },
+      failure: { meters: { money: -15000, privacy: -15 }, flags: ["leaked-credentials"] },
+      upgrades: {
+        "password-manager": { failureScale: 0.4, note: "Your password manager refused to fill in your password on a look-alike domain, so less was leaked." },
+        "security-key": { failureScale: 0.1, note: "Your security key only signs in on the real bank's domain, so the stolen password alone was almost useless." },
+      },
+    },
+    flagWeights: { "leaked-email": 2 },
+    debrief: {
+      lesson: "Cloned bank portals copy logos and layouts. The address bar is the one thing they cannot copy.",
+      redFlags: [
+        "A domain that isn't the bank's own",
+        "A suspension warning that pushes you to act now",
+        "Fields for a PIN, CNIC, OTP or full card number",
+      ],
+      action: "Type your bank's address yourself or use its app, check the domain before you log in, and remember a padlock does not prove who runs a site.",
+    },
+  },
+  {
+    id: "bank-mfa-fatigue",
+    number: 14,
+    location: "bank",
+    title: "Approve? Approve? Approve?",
+    attackType: "mfa-fatigue",
+    difficulty: 2,
+    story: "Your phone won't stop buzzing: sign-in approvals for your {{service}} account that you didn't ask for.",
+    hint: "Each push means someone already has your password. Which button helps them?",
+    parTimeSec: 45,
+    staging: {
+      trigger: "phone",
+      app: "authenticator",
+      delaySec: 15,
+      from: "{{service}}",
+      preview: "Sign-in request from {{city}}. Approve?",
+    },
+    variants: [
+      { id: "bank", vars: { service: "SecureBank app", city: "Dubai", device: "desktop PC", count: "14" } },
+      { id: "mail", vars: { service: "PakMail", city: "Frankfurt", device: "laptop", count: "22" } },
+      { id: "social", vars: { service: "ChatterBox", city: "Lagos", device: "phone", count: "9" } },
+    ],
+    defence: {
+      type: "D",
+      prompt: "The requests keep coming. What do you do? Pick every action you would take.",
+      artefact: {
+        kind: "push",
+        from: "Authenticator · {{service}}",
+        subject: "{{count}} sign-in requests in 3 minutes",
+        body: "Sign-in attempt from {{city}} on a {{device}}.\nApprove this sign-in?",
+      },
+      select: "many",
+      minSafe: 1,
+      options: [
+        { id: "deny", text: "Deny every request", safe: true, feedback: "Right: denying keeps them out." },
+        { id: "change-password", text: "Change the {{service}} password straight away", safe: true, feedback: "Yes: the pushes prove your password is known." },
+        { id: "report", text: "Report it to {{service}}", safe: true, feedback: "Good: they can lock the account and check for other damage." },
+        { id: "approve", text: "Approve one so the buzzing stops", safe: false, feedback: "That one tap signs the attacker in. Push spam is designed to wear you down." },
+      ],
+    },
+    consequences: {
+      success: { xp: 90 },
+      failure: { meters: { money: -20000, privacy: -20, security: -15 }, flags: ["account-takeover"] },
+      upgrades: { "security-key": { failureScale: 0, note: "Your hardware security key is required for every sign-in, so approving a push let nobody in. MFA fatigue is harmless against it." } },
+    },
+    // A weak password chosen in #4 makes this attack more likely (GAME_PLAN §8).
+    flagWeights: { "weak-password": 3, "leaked-credentials": 2 },
+    debrief: {
+      lesson: "MFA fatigue (push bombing) floods you with sign-in approvals until you tap Approve. Every push means the attacker already has your password.",
+      redFlags: [
+        "Approval requests you didn't trigger",
+        "Many requests in a short time",
+        "Locations and devices you don't use",
+      ],
+      action: "Deny, change the password at once, report it, and switch to number matching or a hardware security key.",
+    },
+  },
+  {
+    id: "bank-fake-teller",
+    number: 15,
+    location: "bank",
+    title: "The new teller",
+    attackType: "social-engineering",
+    difficulty: 2,
+    story: "At the counter, a friendly teller you haven't seen before calls you over.",
+    hint: "What does a bank already know about your card, and what would it never ask for?",
+    parTimeSec: 60,
+    staging: { trigger: "interact", target: "bank:teller" },
+    variants: [
+      { id: "faraz", vars: { teller: "Faraz", badge: "a handwritten name badge" } },
+      { id: "hina", vars: { teller: "Hina", badge: "no name badge" } },
+      { id: "usman", vars: { teller: "Usman", badge: "a visitor lanyard" } },
+    ],
+    defence: {
+      type: "T",
+      caller: { name: "{{teller}}", role: "\"New staff\" at the counter, wearing {{badge}}" },
+      start: "open",
+      nodes: {
+        open: {
+          speaker: "caller",
+          text: "Assalam-o-alaikum! I'm new here and the system is slow today. To update your account I just need your full card number, the expiry date and the 3-digit code on the back.",
+          choices: [
+            { id: "give", text: "Read out the card details", rating: "unsafe", end: "breach", feedback: "With all three, anyone can pay online with your card." },
+            { id: "manager", text: "Refuse and ask for the branch manager", rating: "safe", next: "manager", feedback: "Right: a real bank never needs the code on the back." },
+            { id: "why", text: "\"Why do you need the code on the back?\"", rating: "risky", next: "pressure", feedback: "Questioning is good, but don't stay in the conversation." },
+          ],
+        },
+        pressure: {
+          speaker: "caller",
+          text: "It's standard procedure, everyone does it. The queue is long, please be quick.",
+          timerSec: 15,
+          timeoutChoice: "give-now",
+          choices: [
+            { id: "give-now", text: "Give the details to keep the queue moving", rating: "unsafe", end: "breach", feedback: "Pressure from a queue is still pressure. The details are gone." },
+            { id: "manager-now", text: "Refuse and ask for the branch manager", rating: "safe", next: "manager", feedback: "Right: check with someone you can trust." },
+            { id: "app", text: "\"I'll update it myself in the official app\"", rating: "safe", end: "blocked", feedback: "Good: nothing a bank needs requires the code on the back of your card." },
+          ],
+        },
+        manager: {
+          speaker: "narrator",
+          text: "The branch manager comes over. \"{{teller}}? We have no new staff today. Thank you for not handing over your card details.\"",
+          choices: [
+            { id: "report", text: "Report what happened and ask them to check your account", rating: "safe", end: "blocked", feedback: "Good: the bank can watch your card and warn others." },
+            { id: "leave", text: "Leave: no harm done", rating: "risky", end: "blocked", feedback: "You're safe, but reporting helps protect the next customer." },
+          ],
+        },
+      },
+    },
+    consequences: {
+      success: { xp: 80 },
+      failure: { meters: { money: -12000, privacy: -10 }, flags: ["leaked-card"] },
+    },
+    debrief: {
+      lesson: "Impostors pose as staff, even inside a branch. No bank employee needs your full card number with its expiry date and security code.",
+      redFlags: [
+        "Someone new who can't be checked",
+        "A request for the code on the back of your card",
+        "Hurry: \"the queue is long\"",
+      ],
+      action: "Never read out your full card details, PIN or OTP; ask for the manager or use the official app, and report the attempt.",
+    },
+  },
+  {
+    id: "bank-landlord-bec",
+    number: 16,
+    location: "bank",
+    title: "New account for the rent",
+    attackType: "bec",
+    difficulty: 3,
+    story: "You're about to pay the rent when an email from your landlord arrives.",
+    hint: "Payment details that change by email are the oldest trick in the book. How would you check?",
+    parTimeSec: 45,
+    staging: {
+      trigger: "phone",
+      app: "mail",
+      delaySec: 20,
+      from: "{{landlord}}",
+      preview: "Change of bank account for the rent",
+    },
+    variants: [
+      { id: "malik", vars: { landlord: "Mr. Malik", address: "malik.rentals@quickmail-secure.net", rent: "45,000", newBank: "Kohsar Bank" } },
+      { id: "shah", vars: { landlord: "Mrs. Shah", address: "shah.property@pakmail-support.co", rent: "38,000", newBank: "Margalla Bank" } },
+      { id: "qureshi", vars: { landlord: "Qureshi Estates", address: "accounts@qureshi-estates.info", rent: "52,000", newBank: "Ravi Bank" } },
+    ],
+    defence: {
+      type: "D",
+      prompt: "The rent is due today. What do you do? Pick every action you would take.",
+      screen: {
+        kind: "email",
+        view: {
+          fromName: "{{landlord}}",
+          from: "{{address}}",
+          subject: "Change of bank account for the rent",
+          time: "8:05 AM",
+          body: "Salam,\n\nI have changed my bank. From this month please transfer the rent of Rs {{rent}} to my new account at {{newBank}}:\n\nAccount title: M. Rentals\nAccount no. 0000-1234-5678\n\nThe old account is closed, so please pay today to avoid a late fee. I am travelling and cannot take calls this week.\n\nThanks",
+          attachments: [],
+        },
+      },
+      select: "many",
+      minSafe: 1,
+      options: [
+        { id: "call-known", text: "Call {{landlord}} on the number you already have", safe: true, feedback: "Right: the real landlord has not changed banks." },
+        { id: "old-account", text: "Hold the payment until it's confirmed in person or by phone", safe: true, feedback: "Good: a day's delay costs far less than a lost month's rent." },
+        { id: "pay-new", text: "Pay the new account: the old one is closed", safe: false, feedback: "The account belongs to a scammer. Bank transfers are very hard to reverse." },
+        { id: "reply", text: "Reply to the email to confirm", safe: false, feedback: "The reply goes to the scammer, who will happily \"confirm\"." },
+      ],
+    },
+    consequences: {
+      success: { xp: 100 },
+      failure: { meters: { money: -25000 }, flags: [] },
+    },
+    flagWeights: { "leaked-email": 2 },
+    debrief: {
+      lesson: "Business email compromise: a scammer poses as someone you pay (a landlord, supplier or school) and sends \"new\" bank details.",
+      redFlags: [
+        "Bank details changed by email",
+        "An address that is close to, but not, the usual one",
+        "Urgency and \"I can't take calls\"",
+      ],
+      action: "Always confirm new payment details on a phone number you already have, never one in the email.",
+    },
+  },
+];

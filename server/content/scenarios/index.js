@@ -10,6 +10,8 @@ const { MINIGAMES } = require("../minigames");
 const SOURCES = {
   home: require("./home"),
   street: require("./street"),
+  mail: require("./mail"),
+  bank: require("./bank"),
 };
 
 function loadScenarios(sources = SOURCES) {

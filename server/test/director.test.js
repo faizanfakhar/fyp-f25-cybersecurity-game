@@ -64,3 +64,16 @@ test("a tutorial scenario comes first for a player new to the location", () => {
   const w = world({ played: { t1: 1 }, lastScenarioId: "t1" });
   for (let i = 0; i < 20; i += 1) assert.notEqual(pickScenario(pool, w, "street", Math.random).id, "t1");
 });
+
+test("a weak password from #4 makes MFA fatigue (#14) more likely", () => {
+  const { SCENARIOS } = require("../content/scenarios");
+  const bank = SCENARIOS.filter((x) => x.location === "bank");
+  const count = (flags) => {
+    let n = 0;
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 2000; i += 1) if (pickScenario(bank, world({ flags }), "bank", rng).id === "bank-mfa-fatigue") n += 1;
+    return n;
+  };
+  assert.ok(count(["weak-password"]) > count([]) * 1.6); // 1 in 4 → about 1 in 2
+});

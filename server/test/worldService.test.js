@@ -41,6 +41,8 @@ async function play(location, win = true, ms = 5000) {
       score: win ? d.passScore : d.passScore - 1,
       durationMs: 25000,
       events: [{ t: 1000, type: "step" }],
+      // Red-Flag Hunt is scored on the server from the marked segments.
+      ...(d.hunt ? { picks: win ? d.hunt.segments.filter((g) => g.flag).map((g) => g.id) : [] } : {}),
     });
   }
   if (defence.type === "I") {
@@ -146,7 +148,78 @@ test("blocking every Home and Street scenario unlocks the Mail Centre, not befor
   assert.deepEqual(last.result.newlyUnlocked, ["mail"]);
   const w = await svc.getWorldState(UID);
   assert.ok(w.unlockedLocations.includes("mail"));
-  assert.deepEqual(await svc.nextEncounter(UID, "mail"), { encounter: null });
+  assert.equal((await svc.nextEncounter(UID, "mail")).encounter.location, "mail");
+});
+
+test("blocking the Mail Centre's three scenarios opens SecureBank", async () => {
+  // Everything at Home and on the Street is done already.
+  const done = SCENARIOS.filter((s) => ["home", "street"].includes(s.location)).map((s) => s.id);
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { completed: done } });
+  let last;
+  for (let i = 0; i < 3; i += 1) last = await play("mail", true);
+  assert.deepEqual(last.result.newlyUnlocked, ["bank"]);
+});
+
+test("an opened attachment leads into Ransomware Recovery; recovering softens the breach", async () => {
+  const done = SCENARIOS.filter((s) => ["home", "street"].includes(s.location)).map((s) => s.id);
+  const reach = async () => {
+    let { encounter } = await svc.nextEncounter(UID, "mail");
+    while (encounter.scenarioId !== "mail-invoice-exe") {
+      await play("mail", true);
+      ({ encounter } = await svc.nextEncounter(UID, "mail"));
+    }
+    await svc.beginEncounter(UID, encounter.id);
+    return encounter;
+  };
+  const recover = (id, score) => svc.submitMiniGame(UID, id, { gameId: "ransomware-recovery", score, durationMs: 20000, events: [] });
+  const ageRecovery = (id) => { enc(id).recovery.startedAt = Timestamp.fromMillis(Date.now() - 30000); };
+
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { completed: done } });
+  let encounter = await reach();
+  const step = await svc.respond(UID, encounter.id, { optionIds: ["open"] });
+  assert.equal(step.done, false);
+  assert.equal(step.recovery.gameId, "ransomware-recovery");
+  assert.equal("passScore" in step.recovery, false); // never sent early
+  // A reload resumes in the recovery game; answering again is refused.
+  assert.equal((await svc.beginEncounter(UID, encounter.id)).defence.recovery.gameId, "ransomware-recovery");
+  await assert.rejects(svc.respond(UID, encounter.id, { optionIds: ["call"] }), { status: 400 });
+  ageRecovery(encounter.id);
+  const contained = await recover(encounter.id, 800);
+  assert.equal(contained.result.outcome, "contained");
+  assert.equal(contained.result.stars, 0);
+  assert.equal(contained.result.meterDelta.security, -12); // −30 × 0.4
+  assert.deepEqual(contained.result.flagsAdded, []);
+  assert.equal(contained.result.debrief.reveal.recovery.recovered, true);
+
+  store.clear();
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { completed: done } });
+  encounter = await reach();
+  await svc.respond(UID, encounter.id, { optionIds: ["open"] });
+  ageRecovery(encounter.id);
+  const lost = await recover(encounter.id, 100);
+  assert.equal(lost.result.outcome, "breach");
+  assert.equal(lost.result.meterDelta.security, -30);
+  assert.deepEqual(lost.result.flagsAdded, ["malware-infected"]);
+});
+
+test("Red-Flag Hunt is scored on the server from the marked segments", async () => {
+  const done = SCENARIOS.filter((s) => ["home", "street"].includes(s.location)).map((s) => s.id);
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { completed: done } });
+  let { encounter } = await svc.nextEncounter(UID, "mail");
+  while (encounter.scenarioId !== "mail-phishing-inbox") {
+    await play("mail", true);
+    ({ encounter } = await svc.nextEncounter(UID, "mail"));
+  }
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  assert.ok(begun.defence.hunt.segments.every((g) => !("flag" in g) && !("why" in g)));
+  age(encounter.id, 30000);
+  const body = { gameId: "red-flag-hunt", score: 1000, durationMs: 20000, events: [] };
+  await assert.rejects(svc.submitMiniGame(UID, encounter.id, body), { status: 400 }); // no picks
+  // Two hits out of six and two false alarms: (2 − 1) / 6 → 167, a breach despite the claimed 1000.
+  const out = await svc.submitMiniGame(UID, encounter.id, { ...body, picks: ["from", "link", "context", "help"] });
+  assert.equal(out.result.debrief.reveal.score, 167);
+  assert.equal(out.result.outcome, "breach");
+  assert.equal(out.result.debrief.reveal.hunt.segments.find((g) => g.id === "link").flag, true);
 });
 
 test("a talk can resume after a refresh at the node it reached", async () => {

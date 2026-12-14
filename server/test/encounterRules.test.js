@@ -116,9 +116,11 @@ test("unlocks follow the location chain", () => {
   assert.deepEqual(r.unlockedLocations(SCENARIOS, []), ["home", "street"]);
   const homeOnly = SCENARIOS.filter((s) => s.location === "home").map((s) => s.id);
   assert.deepEqual(r.unlockedLocations(SCENARIOS, homeOnly), ["home", "street"]);
-  assert.deepEqual(r.unlockedLocations(SCENARIOS, all), ["home", "street", "mail"]);
+  const upToMail = SCENARIOS.filter((s) => ["home", "street", "mail"].includes(s.location)).map((s) => s.id);
+  assert.deepEqual(r.unlockedLocations(SCENARIOS, upToMail), ["home", "street", "mail", "bank"]);
+  assert.deepEqual(r.unlockedLocations(SCENARIOS, all), ["home", "street", "mail", "bank", "office"]);
   // A location with no scenarios yet is never complete, so nothing past it opens.
-  assert.equal(r.isLocationComplete("mail", SCENARIOS, all), false);
+  assert.equal(r.isLocationComplete("office", SCENARIOS, all), false);
 });
 
 test("a mini-game run of 90%+ counts as full accuracy", () => {
@@ -127,4 +129,26 @@ test("a mini-game run of 90%+ counts as full accuracy", () => {
   assert.equal(run(900).accuracy, 1);
   assert.equal(run(899).accuracy, 0.899);
   assert.equal(run(599).blocked, false);
+});
+
+test("upgrades soften the scenarios they name; a security key makes MFA fatigue harmless", () => {
+  const mfa = SCENARIOS.find((s) => s.id === "bank-mfa-fatigue").consequences;
+  const without = r.meterDelta(mfa, false, []);
+  assert.equal(without.delta.money, -20000);
+  const withKey = r.meterDelta(mfa, false, ["security-key"]);
+  assert.deepEqual(withKey.delta, { security: 0, money: 0, privacy: 0 });
+  assert.match(withKey.upgradeNotes[0], /security key/i);
+  // An upgrade the scenario doesn't name changes nothing.
+  assert.equal(r.meterDelta(mfa, false, ["vpn"]).delta.money, -20000);
+  // The smallest scale wins when several apply.
+  const portal = SCENARIOS.find((s) => s.id === "bank-fake-portal").consequences;
+  assert.equal(r.meterDelta(portal, false, ["password-manager", "security-key"]).delta.money, -1500);
+});
+
+test("Red-Flag Hunt scoring: hits minus half per false alarm", () => {
+  const hunt = { segments: [{ id: "a", flag: true }, { id: "b", flag: true }, { id: "c", flag: false }, { id: "d", flag: false }] };
+  assert.equal(r.scoreHunt(hunt, ["a", "b"]).score, 1000);
+  assert.equal(r.scoreHunt(hunt, ["a"]).score, 500);
+  assert.equal(r.scoreHunt(hunt, ["a", "b", "c"]).score, 750);
+  assert.equal(r.scoreHunt(hunt, ["c", "d"]).score, 0);
 });
