@@ -1,6 +1,7 @@
 // ============================================================
-// BootScene.js — loads ammo.js physics with a progress bar,
-// then starts the city. The bar is drawn in Phaser so it shows
+// BootScene.js — loads ammo.js physics and the street's models
+// with a progress bar, then starts the city. Models that fail to
+// load fall back to placeholders, so they never block the game. The bar is drawn in Phaser so it shows
 // even before React overlays know the game exists.
 // ============================================================
 
@@ -9,6 +10,8 @@ import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
 import { loadAmmo } from "../engine/ammo";
 import { setLoadProgress, failSession } from "../store/bridge";
+import { preloadModels } from "../assets/ModelLibrary";
+import { modelsForScene } from "../assets/sceneModels";
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -47,6 +50,10 @@ export default class BootScene extends Phaser.Scene {
     });
 
     loadAmmo()
+      .then(() => {
+        label.setText("Loading the city…");
+        return preloadModels(modelsForScene("CityScene"));
+      })
       .then(() => {
         timer.remove();
         report(1);

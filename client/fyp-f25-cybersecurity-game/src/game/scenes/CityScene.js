@@ -2,9 +2,9 @@
 // CityScene.js — "The Street": the 7 building exteriors along
 // one road, street furniture, ambient NPCs and the doors into
 // every interior. All shared player / door / interaction logic
-// is in WorldScene. Props are low-poly placeholders built with
-// the prop kit (instanced when repeated, merged when not) until
-// the CC0 models from docs/ASSETS.md are dropped in.
+// is in WorldScene. Repeated props are instanced CC0 models
+// (docs/ASSETS.md); any model that is missing falls back to the
+// prop-kit placeholder. Buildings stay blockouts for now.
 // ============================================================
 
 import * as THREE from "three";
@@ -34,6 +34,9 @@ import {
 import { getUnlocked, subscribeUnlocked, setObjective } from "../store/bridge";
 import { resolveDoor } from "../systems/transitions";
 import { createNpc, stepNpc, isCulled, pavementLoop } from "../systems/npc";
+import { cloneModel, getManifest, instancedModel } from "../assets/ModelLibrary";
+import { MODEL, splitByVariant } from "../assets/manifest";
+import CharacterAnimator from "../assets/CharacterAnimator";
 
 const NORTH_LANES = [-6.8, -8.8];
 const SOUTH_LANES = [6.8, 8.8];
@@ -176,7 +179,23 @@ export default class CityScene extends WorldScene {
       { shape: "cyl", size: [0.09, 0.12, 5], at: [0, 2.5, 0], color: PALETTE.darkMetal },
       { shape: "box", size: [0.5, 0.25, 0.9], at: [0, 5, 0.4], color: 0xfef3c7, emissive: 0x7c6a2a },
     ];
-    this.third.scene.add(addInstanced(LAMP, places));
+    this.addProps(MODEL.lamp, places, LAMP);
+  }
+
+  /**
+   * Instanced CC0 model at every place, or the placeholder prefab.
+   * keys: one model key or a list of variants (spread over places).
+   */
+  addProps(keys, places, prefab) {
+    const list = Array.isArray(keys) ? keys : [keys];
+    const groups = splitByVariant(getManifest(), list, places);
+    const built = [...groups].map(([key, ps]) => instancedModel(key, ps));
+    if (groups.size && built.every(Boolean)) {
+      built.forEach((g) => this.third.scene.add(g));
+      return true;
+    }
+    this.third.scene.add(addInstanced(prefab, places));
+    return false;
   }
 
   // ── Street furniture ───────────────────────────────────────
@@ -196,7 +215,7 @@ export default class CityScene extends WorldScene {
       trees.push({ x: x + 4, z: -46, rotY: x, scale: 1.2 });
       trees.push({ x, z: 48, rotY: -x, scale: 1.1 });
     }
-    this.third.scene.add(addInstanced(TREE, trees));
+    this.addProps(MODEL.tree, trees, TREE);
     for (const t of trees) if (Math.abs(t.z) < 20) this.addCollider(t.x, 1, t.z, 0.4, 2, 0.4);
 
     // Benches facing the road.
@@ -204,8 +223,8 @@ export default class CityScene extends WorldScene {
       const side = i % 2 === 0 ? 1 : -1;
       return { x, z: side * 9.2, rotY: side > 0 ? Math.PI : 0 };
     });
-    this.third.scene.add(addInstanced(BENCH, benches));
-    for (const b of benches) this.addCollider(b.x, 0.5, b.z, 1.8, 1, 0.5);
+    this.addProps(MODEL.bench, benches, BENCH);
+    for (const b of benches) this.addCollider(b.x, 0.5, b.z, 1.0, 1, 0.5);
 
     // Parked cars along both kerbs.
     const colors = [0xdc2626, 0x2563eb, 0xf59e0b, 0x10b981, 0xf8fafc, 0x7c3aed, 0x334155];
@@ -215,17 +234,17 @@ export default class CityScene extends WorldScene {
       rotY: Math.PI / 2,
       color: colors[i % colors.length],
     }));
-    this.third.scene.add(addInstanced(CAR, cars));
-    for (const c of cars) this.addCollider(c.x, 0.7, c.z, 4, 1.4, 1.8);
+    this.addProps(MODEL.cars, cars, CAR);
+    for (const c of cars) this.addCollider(c.x, 0.8, c.z, 4.4, 1.6, 2.2);
 
     // Bins.
     const bins = [-66, -36, 0, 30, 70].map((x, i) => ({ x: x + 3, z: (i % 2 ? -1 : 1) * 9.6 }));
-    this.third.scene.add(addInstanced(BIN, bins));
+    this.addProps(MODEL.bin, bins, BIN);
 
     // Cafe terrace in front of the Daily Grind (north side, x = -45).
     const tables = [-51.5, -48.5, -41.5, -38.5].map((x) => ({ x, z: -9.4 }));
-    this.third.scene.add(addInstanced(CAFE_TABLE, tables));
-    this.third.scene.add(addInstanced(UMBRELLA, tables.map((t, i) => ({ ...t, color: i % 2 ? 0xf97316 : 0x0ea5e9 }))));
+    this.addProps(MODEL.cafeTable, tables, CAFE_TABLE);
+    this.addProps(MODEL.parasol, tables.map((t, i) => ({ ...t, color: i % 2 ? 0xf97316 : 0x0ea5e9 })), UMBRELLA);
     for (const t of tables) this.addCollider(t.x, 0.4, t.z, 1.6, 0.8, 0.8);
 
     // One-off props: ATM by SecureBank, parking meter, a USB stick.
@@ -251,7 +270,9 @@ export default class CityScene extends WorldScene {
     });
   }
 
-  // ── Ambient NPCs: two instanced meshes for all of them ─────
+  // ── Ambient NPCs ───────────────────────────────────────────
+  // Rigged CC0 characters (one skinned clone each, animation skipped
+  // while culled), or two instanced placeholder meshes for all of them.
   buildNpcs() {
     const loops = [
       pavementLoop(-95, -40, SOUTH_LANES[0], SOUTH_LANES[1], 2),
@@ -263,34 +284,73 @@ export default class CityScene extends WorldScene {
       pavementLoop(-90, -50, NORTH_LANES[1], NORTH_LANES[0], 3),
       pavementLoop(-40, 10, SOUTH_LANES[1], SOUTH_LANES[0], 0),
     ];
-    this.npcs = loops.map((pts, i) => createNpc(pts, { start: i % 4, speed: 1.1 + (i % 3) * 0.2 }));
+    const count = Math.min(loops.length, this.quality.npcCount ?? loops.length);
+    this.npcs = loops.slice(0, count).map((pts, i) => createNpc(pts, { start: i % 4, speed: 1.1 + (i % 3) * 0.2 }));
+    this.npcTime = 0;
+
+    this.npcBodies = this.buildNpcModels();
+    if (this.npcBodies) return;
     const colors = [0xef4444, 0x8b5cf6, 0x10b981, 0xf59e0b, 0x0ea5e9, 0xec4899, 0x64748b, 0x84cc16];
     this.npcGroup = addInstanced(PERSON, this.npcs.map((n, i) => ({ x: n.x, z: n.z, color: colors[i] })));
     this.npcGroup.children.forEach((m) => (m.frustumCulled = false));
     this.third.scene.add(this.npcGroup);
-    this.npcTime = 0;
+  }
+
+  /** @returns {{ object, animator }[] | null} null when any model is missing */
+  buildNpcModels() {
+    const keys = splitByVariant(getManifest(), MODEL.npcs, this.npcs);
+    if (!keys.size) return null;
+    const order = this.npcs.map((_, i) => MODEL.npcs.filter((k) => keys.has(k))[i % keys.size]);
+    const bodies = [];
+    for (const key of order) {
+      const object = cloneModel(key, { castShadow: this.quality.shadows });
+      if (!object) break;
+      bodies.push({ object, animator: new CharacterAnimator(object, { walk: 1.3, run: 6 }) });
+    }
+    if (bodies.length !== this.npcs.length || !bodies.every((b) => b.animator.ok)) {
+      bodies.forEach((b) => b.animator.destroy());
+      return null;
+    }
+    for (const b of bodies) this.third.scene.add(b.object);
+    this.events.once("shutdown", () => bodies.forEach((b) => b.animator.destroy()));
+    return bodies;
   }
 
   updateWorld(dt, player) {
     if (!this.npcs) return;
     this.npcTime += dt;
+    this.npcs = this.npcs.map((npc) => stepNpc(npc, dt));
+    if (this.npcBodies) this.placeNpcModels(dt, player);
+    else this.placeNpcPlaceholders(player);
+  }
+
+  placeNpcModels(dt, player) {
+    this.npcs.forEach((npc, i) => {
+      const { object, animator } = this.npcBodies[i];
+      object.visible = !isCulled(npc, player);
+      if (!object.visible) return;
+      object.position.set(npc.x, 0, npc.z);
+      object.rotation.y = npc.heading;
+      animator.update(dt, npc.moving ? npc.speed : 0);
+    });
+  }
+
+  placeNpcPlaceholders(player) {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const [bodies, heads] = this.npcGroup.children;
-    this.npcs = this.npcs.map((npc, i) => {
-      const next = stepNpc(npc, dt);
-      const hidden = isCulled(next, player);
-      const bob = next.moving ? Math.abs(Math.sin(this.npcTime * 8 + i)) * 0.06 : 0;
-      q.setFromAxisAngle(up, next.heading);
+    this.npcs.forEach((npc, i) => {
+      const hidden = isCulled(npc, player);
+      const bob = npc.moving ? Math.abs(Math.sin(this.npcTime * 8 + i)) * 0.06 : 0;
+      q.setFromAxisAngle(up, npc.heading);
       s.setScalar(hidden ? 0 : 1);
-      p.set(next.x, 0.75 + bob, next.z);
+      p.set(npc.x, 0.75 + bob, npc.z);
       bodies.setMatrixAt(i, m.compose(p, q, s));
-      p.set(next.x, 1.5 + bob, next.z);
+      p.set(npc.x, 1.5 + bob, npc.z);
       heads.setMatrixAt(i, m.compose(p, q, s));
-      return next;
     });
     bodies.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;

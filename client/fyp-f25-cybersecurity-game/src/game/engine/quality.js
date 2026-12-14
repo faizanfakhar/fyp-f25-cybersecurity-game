@@ -7,9 +7,9 @@
 export const QUALITY_LEVELS = ["low", "medium", "high"];
 
 export const QUALITY_PRESETS = Object.freeze({
-  low: { id: "low", shadows: false, maxPixelRatio: 1, drawDistance: 90, antialias: false },
-  medium: { id: "medium", shadows: false, maxPixelRatio: 1.5, drawDistance: 150, antialias: true },
-  high: { id: "high", shadows: true, maxPixelRatio: 2, drawDistance: 240, antialias: true },
+  low: { id: "low", shadows: false, maxPixelRatio: 1, drawDistance: 90, antialias: false, npcCount: 5 },
+  medium: { id: "medium", shadows: false, maxPixelRatio: 1.5, drawDistance: 150, antialias: true, npcCount: 8 },
+  high: { id: "high", shadows: true, maxPixelRatio: 2, drawDistance: 240, antialias: true, npcCount: 8 },
 });
 
 /**

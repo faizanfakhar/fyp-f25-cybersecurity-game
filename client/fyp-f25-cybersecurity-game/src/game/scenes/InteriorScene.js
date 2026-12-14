@@ -2,7 +2,10 @@
 // InteriorScene.js — base for the 6 enterable buildings. Builds
 // a room shell (floor, walls with colliders, a doorway in the
 // front wall at +Z), the exit pad back to the street, and then
-// lets the layout place furniture and interactables.
+// lets the layout place furniture and interactables. Furniture
+// that has a CC0 model (PREFAB_MODELS) is drawn instanced from
+// it; everything else, and any model that failed, is merged
+// placeholder geometry. Standing staff are rigged characters.
 //
 // Room space: centred on the origin, floor at y = 0, the front
 // wall (with the street door) at z = +depth/2.
@@ -10,11 +13,27 @@
 
 import WorldScene from "./WorldScene";
 import { StaticBatch } from "./kit/props";
+import { DESK, CHAIR, MONITOR, LAPTOP, SOFA, BED, SHELF, PLANT, PERSON } from "./kit/prefabs";
+import { cloneModel, hasModel, getModel, instancedModel } from "../assets/ModelLibrary";
+import { MODEL } from "../assets/manifest";
+import CharacterAnimator from "../assets/CharacterAnimator";
 import { locationById, doorPosition } from "./cityLayout";
 import { exitSpawn } from "../systems/transitions";
 import { setObjective } from "../store/bridge";
 
 const WALL_T = 0.3;
+
+/** Placeholder prefab → the CC0 model that replaces it. */
+const PREFAB_MODELS = new Map([
+  [DESK, MODEL.desk],
+  [CHAIR, MODEL.chair],
+  [MONITOR, MODEL.monitor],
+  [LAPTOP, MODEL.laptop],
+  [SOFA, MODEL.sofa],
+  [BED, MODEL.bed],
+  [SHELF, MODEL.shelf],
+  [PLANT, MODEL.plant],
+]);
 const DOOR_W = 2.4;
 
 /**
@@ -73,18 +92,31 @@ export default class InteriorScene extends WorldScene {
       onEnter: () => this.leaveBuilding(),
     });
 
-    L.build(this.api(batch));
+    const modelPlaces = new Map(); // model key → places
+    L.build(this.api(batch, modelPlaces));
+    for (const [key, places] of modelPlaces) {
+      const group = instancedModel(key, places);
+      if (group) this.third.scene.add(group);
+      else for (const p of places) batch.add(p.prefab, p);
+    }
     this.third.scene.add(batch.build());
     setObjective(L.objective);
   }
 
   /** Small helper surface the layouts use. */
-  api(batch) {
+  api(batch, modelPlaces) {
     return {
       size: this.layout.size,
       /** Static prop, optional collider footprint [w, h, d] (unrotated). */
       place: (prefab, x, z, rotY = 0, { y = 0, collide = null, scale = 1 } = {}) => {
-        batch.add(prefab, { x, y, z, rotY, scale });
+        const key = PREFAB_MODELS.get(prefab);
+        const isStaff = prefab === PERSON && this.addStaff(x, y, z, rotY);
+        if (!isStaff && key && getModel(key)) {
+          if (!modelPlaces.has(key)) modelPlaces.set(key, []);
+          modelPlaces.get(key).push({ x, y, z, rotY, scale, prefab });
+        } else if (!isStaff) {
+          batch.add(prefab, { x, y, z, rotY, scale });
+        }
         if (collide) {
           const [cw, ch, cd] = collide;
           const turned = Math.abs(Math.sin(rotY)) > 0.7;
@@ -95,6 +127,23 @@ export default class InteriorScene extends WorldScene {
       collider: (x, y, z, w, h, d) => this.addCollider(x, y, z, w, h, d),
       solid: (x, y, z, w, h, d, color) => this.addSolid(x, y, z, w, h, d, color),
     };
+  }
+
+  /** A member of staff idling on the spot. @returns {boolean} placed */
+  addStaff(x, y, z, rotY) {
+    if (!hasModel(MODEL.staff)) return false;
+    const object = cloneModel(MODEL.staff);
+    if (!object) return false;
+    const animator = new CharacterAnimator(object, { walk: 1.3, run: 6 });
+    if (!animator.ok) {
+      animator.destroy();
+      return false;
+    }
+    object.position.set(x, y, z);
+    object.rotation.y = rotY;
+    this.third.scene.add(object);
+    this.animated.push({ update: (dt) => animator.update(dt, 0), destroy: () => animator.destroy() });
+    return true;
   }
 
   leaveBuilding() {

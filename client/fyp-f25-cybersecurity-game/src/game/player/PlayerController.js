@@ -1,7 +1,8 @@
 // ============================================================
-// PlayerController.js — capsule physics body + placeholder mesh.
-// WASD moves relative to the camera, Shift runs, Space jumps when
-// grounded. The rigged character replaces the mesh in Phase 2.
+// PlayerController.js — capsule physics body + the rigged CC0
+// character (idle / walk / run blended by speed), or a capsule
+// placeholder when the model is missing. WASD moves relative to
+// the camera, Shift runs, Space jumps when grounded.
 // ============================================================
 
 import * as THREE from "three";
@@ -12,7 +13,12 @@ import {
   lerpAngle,
   damp,
   JUMP_VELOCITY,
+  WALK_SPEED,
+  RUN_SPEED,
 } from "./movement";
+import { cloneModel } from "../assets/ModelLibrary";
+import { MODEL } from "../assets/manifest";
+import CharacterAnimator from "../assets/CharacterAnimator";
 
 export const PLAYER_RADIUS = 0.35;
 export const PLAYER_HEIGHT = 1.0; // cylinder part; total = height + 2r = 1.7 m
@@ -33,7 +39,7 @@ export default class PlayerController {
     this.object = new ExtendedObject3D();
     this.object.name = "player";
     this.object.position.set(spawn.x, spawn.y, spawn.z);
-    this.object.add(this.buildMesh());
+    this.object.add(this.buildCharacter() ?? this.buildMesh());
     // Face away from the camera at spawn (camera yaw 0 looks along -Z).
     this.visual.rotation.y = (spawn.yaw ?? 0) + Math.PI;
     this.third.add.existing(this.object);
@@ -52,6 +58,21 @@ export default class PlayerController {
     body.setCcdSweptSphereRadius(PLAYER_RADIUS * 0.8);
 
     this.groundRay = this.third.physics.add.raycaster("closest");
+  }
+
+  /** The rigged model, feet on the floor, or null to use the placeholder. */
+  buildCharacter() {
+    const model = cloneModel(MODEL.player);
+    if (!model) return null;
+    const animator = new CharacterAnimator(model, { walk: WALK_SPEED, run: RUN_SPEED });
+    if (!animator.ok) {
+      animator.destroy();
+      return null;
+    }
+    model.position.y = -HALF_TOTAL; // the physics object's origin is the capsule centre
+    this.animator = animator;
+    this.visual = model;
+    return model;
   }
 
   buildMesh() {
@@ -112,6 +133,7 @@ export default class PlayerController {
 
     if (!input.active) {
       body.setVelocity(0, vy, 0);
+      this.animator?.update(dt, 0);
       return;
     }
 
@@ -124,6 +146,8 @@ export default class PlayerController {
       const target = facingAngle(v);
       this.visual.rotation.y = lerpAngle(this.visual.rotation.y, target, damp(TURN_SPEED, dt));
     }
+    // The requested speed: steadier than the body's, which jitters on contact.
+    this.animator?.update(dt, Math.hypot(v.x, v.z));
   }
 
   /** Teleport (respawn). */
@@ -139,6 +163,7 @@ export default class PlayerController {
   }
 
   destroy() {
+    this.animator?.destroy();
     this.groundRay?.destroy();
   }
 }

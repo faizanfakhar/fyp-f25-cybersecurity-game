@@ -46,6 +46,8 @@ import {
   onPad,
 } from "../systems/transitions";
 import { captureEnable3dSetup, releaseEnable3d } from "../engine/enable3dCleanup";
+import { preloadModels } from "../assets/ModelLibrary";
+import { modelsForScene } from "../assets/sceneModels";
 
 export const STATIC = { mass: 0, collisionFlags: 1 };
 const FALL_LIMIT = -20;
@@ -89,6 +91,7 @@ export default class WorldScene extends Scene3D {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.doors = [];
+    this.animated = []; // { update(dt) } objects stepped every frame (staff idles)
     this.padInside = null; // id of the pad the player is standing on
     this.interactions = new InteractionRegistry((item) =>
       setPrompt(item ? { id: item.id, text: promptText(item) } : null),
@@ -239,7 +242,10 @@ export default class WorldScene extends Scene3D {
     this.padInside = id;
   }
 
-  /** Fade out, then start another scene with spawn data. */
+  /**
+   * Fade out, then start another scene with spawn data. The next
+   * scene's models load during the fade (they are usually cached).
+   */
   goTo(sceneKey, data = {}) {
     if (this.leaving) return false;
     const res = startTransition(getTransition(), { from: this.scene.key, to: sceneKey });
@@ -247,7 +253,10 @@ export default class WorldScene extends Scene3D {
     this.leaving = true;
     setTransition(res.state);
     setPrompt(null);
-    this.time.delayedCall(FADE_MS, () => this.scene.start(sceneKey, data));
+    const faded = new Promise((resolve) => this.time.delayedCall(FADE_MS, resolve));
+    Promise.all([faded, preloadModels(modelsForScene(sceneKey))]).then(() => {
+      if (!this.tornDown) this.scene.start(sceneKey, data);
+    });
     return true;
   }
 
@@ -327,6 +336,7 @@ export default class WorldScene extends Scene3D {
     this.writePosition(p);
 
     this.updateWorld(dt, p);
+    for (const a of this.animated) a.update(dt);
 
     if (!this.leaving) {
       this.checkDoors();
@@ -364,7 +374,9 @@ export default class WorldScene extends Scene3D {
 
     releaseEnable3d(this, this.enable3d);
     // Drop references so the old world can be garbage collected.
+    this.animated?.forEach((a) => a.destroy?.());
     this.player = this.followCam = this.input3d = this.interactions = null;
     this.doors = [];
+    this.animated = [];
   }
 }
