@@ -143,3 +143,218 @@ module.exports = {
   toPublicScenario,
   toScenarioDocument,
 };
+
+// ============================================================
+// CyberCity scenarios (Phase 3+): server/content/scenarios/<location>.js
+// One schema per defence type (GAME_PLAN §7), joined on defence.type.
+// Text may use {{var}} placeholders; every variant must define every
+// placeholder the scenario uses. See docs/SCENARIO_AUTHORING.md.
+// ============================================================
+
+const LOCATION_IDS = ["home", "street", "mail", "bank", "office", "hospital", "plant"];
+const DEFENCE_TYPES = ["D", "T", "I", "M"];
+const CITY_ATTACK_TYPES = [
+  "phishing", "smishing", "vishing", "malware", "wifi", "physical", "skimming", "qr",
+  "ransomware", "mfa-fatigue", "social-engineering", "bec", "deepfake", "insider",
+  "iot", "ics", "brute-force", "password", "privacy",
+];
+const PHONE_APPS = ["messages", "calls", "authenticator"];
+const UPGRADES = ["password-manager", "vpn", "security-key", "antivirus"];
+
+const slug = z.string().trim().min(1).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+const text = (max) => z.string().trim().min(1).max(max);
+
+const safeOptionSchema = z.object({
+  id: slug,
+  text: text(200),
+  safe: z.boolean(),
+  feedback: text(300),
+});
+
+const artefactSchema = z.object({
+  kind: z.enum(["sms", "email", "popup", "note", "web", "call"]),
+  from: text(120).optional(),
+  subject: text(160).optional(),
+  url: text(200).optional(),
+  body: text(1200),
+});
+
+const decisionDefence = z.object({
+  type: z.literal("D"),
+  prompt: text(300),
+  artefact: artefactSchema.optional(),
+  select: z.enum(["one", "many"]).default("one"),
+  options: z.array(safeOptionSchema).min(2).max(6),
+  minSafe: z.number().int().min(1).max(6).default(1),
+});
+
+const talkChoiceSchema = z.object({
+  id: slug,
+  text: text(200),
+  rating: z.enum(["safe", "risky", "unsafe"]),
+  next: slug.optional(),
+  end: z.enum(["blocked", "breach"]).optional(),
+  feedback: text(300),
+});
+
+const talkNodeSchema = z.object({
+  speaker: z.enum(["caller", "narrator"]),
+  text: text(600),
+  timerSec: z.number().int().min(5).max(60).optional(),
+  timeoutChoice: slug.optional(), // chosen for the player when the timer runs out
+  choices: z.array(talkChoiceSchema).min(2).max(4),
+});
+
+const talkDefence = z.object({
+  type: z.literal("T"),
+  caller: z.object({ name: text(80), role: text(80) }),
+  start: slug,
+  nodes: z.record(slug, talkNodeSchema),
+});
+
+const investigationDefence = z.object({
+  type: z.literal("I"),
+  target: z.string().trim().min(3).max(60), // interactable id the camera frames, e.g. "street:atm"
+  prompt: text(300),
+  hotspots: z
+    .array(
+      z.object({
+        id: slug,
+        label: text(80),
+        offset: z.tuple([z.number(), z.number(), z.number()]), // metres from the target
+        evidence: z.boolean(),
+        note: text(300),
+      })
+    )
+    .min(2)
+    .max(8),
+  minEvidence: z.number().int().min(1).max(8).optional(),
+  decision: z.object({
+    prompt: text(300),
+    options: z.array(safeOptionSchema).min(2).max(4),
+  }),
+});
+
+const miniGameDefence = z.object({
+  type: z.literal("M"),
+  gameId: slug,
+  prompt: text(300),
+  params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
+  passScore: z.number().int().min(1),
+});
+
+const stagingSchema = z.discriminatedUnion("trigger", [
+  z.object({ trigger: z.literal("interact"), target: z.string().trim().min(3).max(60) }),
+  z.object({
+    trigger: z.literal("phone"),
+    app: z.enum(PHONE_APPS),
+    delaySec: z.number().min(0).max(300).default(5),
+    from: text(80),
+    preview: text(200),
+  }),
+  z.object({ trigger: z.literal("enter"), delaySec: z.number().min(0).max(300).default(5) }),
+]);
+
+const meterDeltaSchema = z.object({
+  security: z.number().int().min(-100).max(100).default(0),
+  money: z.number().int().min(-1000000).max(1000000).default(0),
+  privacy: z.number().int().min(-100).max(100).default(0),
+});
+
+const cityScenarioSchema = z
+  .object({
+    id: slug,
+    number: z.number().int().min(1).max(99),
+    location: z.enum(LOCATION_IDS),
+    title: text(120),
+    attackType: z.enum(CITY_ATTACK_TYPES),
+    difficulty: z.number().int().min(1).max(3),
+    required: z.boolean().default(true),
+    story: text(800),
+    hint: text(160), // Cyber Sense line
+    parTimeSec: z.number().int().min(10).max(600),
+    staging: stagingSchema,
+    variants: z.array(z.object({ id: slug, vars: z.record(z.string(), z.string().max(200)) })).min(3),
+    defence: z.discriminatedUnion("type", [decisionDefence, talkDefence, investigationDefence, miniGameDefence]),
+    consequences: z.object({
+      success: z.object({ xp: z.number().int().min(0).max(1000), meters: meterDeltaSchema.default({}) }),
+      failure: z.object({ meters: meterDeltaSchema, flags: z.array(slug).max(4).default([]) }),
+      upgrades: z
+        .partialRecord(z.enum(UPGRADES), z.object({ failureScale: z.number().min(0).max(1), note: text(200) }))
+        .default({}),
+    }),
+    flagWeights: z.record(slug, z.number().min(0).max(10)).default({}),
+    debrief: z.object({
+      lesson: text(400),
+      redFlags: z.array(text(200)).min(2).max(4),
+      action: text(300),
+    }),
+  })
+  .superRefine((s, ctx) => {
+    const issue = (path, message) => ctx.addIssue({ code: "custom", path, message });
+    const unique = (ids, path) => {
+      if (new Set(ids).size !== ids.length) issue(path, "Ids must be unique.");
+    };
+    unique(s.variants.map((v) => v.id), ["variants"]);
+
+    // Every {{placeholder}} must be filled by every variant.
+    const { variants, ...rest } = s;
+    const used = new Set([...JSON.stringify(rest).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]));
+    variants.forEach((v, i) => {
+      for (const name of used) if (!(name in v.vars)) issue(["variants", i, "vars"], `Missing "${name}".`);
+    });
+
+    const d = s.defence;
+    const checkOptions = (options, path, minSafe = 1) => {
+      unique(options.map((o) => o.id), path);
+      const safe = options.filter((o) => o.safe).length;
+      if (safe < minSafe) issue(path, `Needs at least ${minSafe} safe option(s).`);
+      if (safe === options.length) issue(path, "Needs at least one unsafe option.");
+    };
+    if (d.type === "D") {
+      checkOptions(d.options, ["defence", "options"], d.minSafe);
+      if (d.select === "one" && d.minSafe > 1) issue(["defence", "minSafe"], "Single choice allows minSafe 1 only.");
+    }
+    if (d.type === "I") {
+      unique(d.hotspots.map((h) => h.id), ["defence", "hotspots"]);
+      const evidence = d.hotspots.filter((h) => h.evidence).length;
+      if (evidence === 0) issue(["defence", "hotspots"], "Needs at least one evidence hotspot.");
+      if (d.minEvidence && d.minEvidence > evidence) issue(["defence", "minEvidence"], "More than the evidence available.");
+      checkOptions(d.decision.options, ["defence", "decision", "options"]);
+    }
+    if (d.type === "T") {
+      if (!d.nodes[d.start]) issue(["defence", "start"], "Start node does not exist.");
+      let ends = 0;
+      for (const [nodeId, node] of Object.entries(d.nodes)) {
+        unique(node.choices.map((c) => c.id), ["defence", "nodes", nodeId, "choices"]);
+        if (node.timeoutChoice && !node.choices.some((c) => c.id === node.timeoutChoice)) {
+          issue(["defence", "nodes", nodeId, "timeoutChoice"], "Not one of the node's choices.");
+        }
+        node.choices.forEach((c, i) => {
+          const path = ["defence", "nodes", nodeId, "choices", i];
+          if (Boolean(c.next) === Boolean(c.end)) issue(path, "A choice needs exactly one of next or end.");
+          if (c.next && !d.nodes[c.next]) issue(path, `Unknown node "${c.next}".`);
+          if (c.next === nodeId) issue(path, "A choice cannot loop to its own node.");
+          if (c.end === "blocked") ends += 1;
+        });
+      }
+      if (ends === 0) issue(["defence", "nodes"], "No choice ends the talk as blocked.");
+      // The talk must always move towards an end: no cycles between nodes.
+      const state = {}; // nodeId → "visiting" | "done"
+      const visit = (id) => {
+        if (state[id] === "done" || !d.nodes[id]) return false;
+        if (state[id] === "visiting") return true;
+        state[id] = "visiting";
+        const cyclic = d.nodes[id].choices.some((c) => c.next && visit(c.next));
+        state[id] = "done";
+        return cyclic;
+      };
+      if (visit(d.start)) issue(["defence", "nodes"], "The talk loops back on itself.");
+    }
+  });
+
+module.exports.CITY_ATTACK_TYPES = CITY_ATTACK_TYPES;
+module.exports.DEFENCE_TYPES = DEFENCE_TYPES;
+module.exports.LOCATION_IDS = LOCATION_IDS;
+module.exports.UPGRADES = UPGRADES;
+module.exports.cityScenarioSchema = cityScenarioSchema;

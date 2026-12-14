@@ -45,7 +45,8 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp;
 
       // Players may only change their display name. Score, level, role,
-      // and progress fields are written by the Admin SDK only.
+      // progress and CyberCity worldState (meters, stars, unlocks, flags,
+      // upgrades) are written by the Admin SDK only.
       allow update: if isOwner(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName'])
         && request.resource.data.displayName is string
@@ -78,6 +79,13 @@ service cloud.firestore {
     match /attempts/{attemptId} {
       allow get, list: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
       allow write: if false;
+    }
+
+    // CyberCity encounters: which scenario variant is armed for a player,
+    // the Talk path so far and the judged result. The API is the only
+    // reader and writer, so nothing about an open encounter leaks early.
+    match /encounters/{encounterId} {
+      allow read, write: if false;
     }
 
     match /progress/{uid} {

@@ -1,0 +1,157 @@
+// Runs the real worldService against the in-memory Firestore fake.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { Timestamp } = require("firebase-admin/firestore");
+const { db, store } = require("./helpers/fakeFirestore");
+
+require.cache[path.resolve(__dirname, "../services/firebaseAdmin.js")] = {
+  id: "fake", filename: "fake", loaded: true, exports: { db, auth: {} },
+};
+const svc = require("../services/worldService");
+const { SCENARIOS } = require("../content/scenarios");
+
+const UID = "u1";
+const user = () => store.get(`users/${UID}`);
+const enc = (id) => store.get(`encounters/${id}`);
+// Pretend the encounter began `ms` ago.
+const age = (id, ms) => { enc(id).startedAt = Timestamp.fromMillis(Date.now() - ms); };
+
+test.beforeEach(() => {
+  store.clear();
+  store.set(`users/${UID}`, { totalScore: 0, level: 1 });
+});
+
+/** Arm, begin and win (or lose) whatever the Director serves at a location. */
+async function play(location, win = true, ms = 5000) {
+  const { encounter } = await svc.nextEncounter(UID, location);
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  age(encounter.id, ms);
+  const { defence } = begun;
+  const scenario = SCENARIOS.find((s) => s.id === encounter.scenarioId);
+  const d = scenario.defence;
+  if (defence.type === "D") {
+    const ids = d.options.filter((o) => o.safe === win).map((o) => o.id);
+    return svc.respond(UID, encounter.id, { optionIds: d.select === "one" ? ids.slice(0, 1) : ids });
+  }
+  if (defence.type === "I") {
+    return svc.respond(UID, encounter.id, {
+      flagged: d.hotspots.filter((h) => h.evidence).map((h) => h.id),
+      decisionId: d.decision.options.find((o) => o.safe === win).id,
+    });
+  }
+  // Talk: take the first choice that ends the way we want, or move on.
+  let node = defence.node;
+  for (;;) {
+    const choices = d.nodes[node.id].choices;
+    const end = choices.find((c) => c.end === (win ? "blocked" : "breach"));
+    const pick = end || choices.find((c) => c.next);
+    const out = await svc.respond(UID, encounter.id, { nodeId: node.id, choiceId: pick.id });
+    if (out.done) return out;
+    node = out.node;
+  }
+}
+
+test("world state starts with Home and the Street open and full meters", async () => {
+  const w = await svc.getWorldState(UID);
+  assert.deepEqual(w.unlockedLocations, ["home", "street"]);
+  assert.deepEqual(w.meters, { security: 100, money: 50000, privacy: 100 });
+  assert.equal(w.locations.find((l) => l.id === "street").total, 3);
+});
+
+test("locked locations get no encounter", async () => {
+  await assert.rejects(svc.nextEncounter(UID, "bank"), { status: 403 });
+});
+
+test("the open encounter is returned again until it is finished", async () => {
+  const a = await svc.nextEncounter(UID, "street");
+  const b = await svc.nextEncounter(UID, "street");
+  assert.equal(a.encounter.id, b.encounter.id);
+  assert.equal(a.encounter.status, "armed");
+  assert.ok(!JSON.stringify(a).includes('"safe"'));
+});
+
+test("answers are rejected before begin and the clock starts at begin", async () => {
+  const { encounter } = await svc.nextEncounter(UID, "home");
+  await assert.rejects(svc.respond(UID, encounter.id, { optionIds: ["report"] }), { status: 409 });
+  assert.equal(enc(encounter.id).startedAt, null);
+  await svc.beginEncounter(UID, encounter.id);
+  assert.ok(enc(encounter.id).startedAt);
+});
+
+test("other players cannot touch an encounter", async () => {
+  store.set("users/u2", { totalScore: 0 });
+  const { encounter } = await svc.nextEncounter(UID, "home");
+  await assert.rejects(svc.beginEncounter("u2", encounter.id), { status: 403 });
+});
+
+test("a block awards stars and XP once, and finishing is idempotent", async () => {
+  const out = await play("home", true, 5000);
+  assert.equal(out.done, true);
+  assert.equal(out.result.outcome, "blocked");
+  assert.equal(out.result.stars, 3);
+  assert.equal(out.result.xp, 60);
+  assert.equal(user().totalScore, 60);
+  assert.deepEqual(user().worldState.stars, { "home-parcel-smish": 3 });
+  assert.ok(out.result.debrief.reveal.options.some((o) => o.safe));
+
+  const again = await svc.respond(UID, out.result.encounterId, { optionIds: ["report"] });
+  assert.equal(again.alreadyDone, true);
+  assert.equal(user().totalScore, 60);
+
+  // Replaying for the same stars earns nothing more.
+  const replay = await play("home", true, 5000);
+  assert.equal(replay.result.xp, 0);
+});
+
+test("a breach lowers the meters and sets the scenario's flags", async () => {
+  const out = await play("home", false);
+  assert.equal(out.result.outcome, "breach");
+  assert.equal(out.result.stars, 0);
+  assert.deepEqual(user().worldState.meters, { security: 85, money: 38000, privacy: 85 });
+  assert.deepEqual(user().worldState.flags, ["leaked-card"]);
+  assert.equal(user().worldState.typeStats.smishing.attempts, 1);
+});
+
+test("Security Health at 0 is a knockout that replays the same scenario", async () => {
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { meters: { security: 10, money: 50000, privacy: 100 } } });
+  const out = await play("street", false);
+  assert.equal(out.result.knockedOut, true);
+  assert.equal(user().worldState.meters.security, 50);
+  const { encounter } = await svc.nextEncounter(UID, "street");
+  assert.equal(encounter.scenarioId, out.result.scenarioId);
+});
+
+test("blocking every Home and Street scenario unlocks the Mail Centre", async () => {
+  await play("home", true);
+  let last;
+  for (let i = 0; i < 3; i += 1) last = await play("street", true);
+  assert.deepEqual(last.result.newlyUnlocked, ["mail"]);
+  const w = await svc.getWorldState(UID);
+  assert.ok(w.unlockedLocations.includes("mail"));
+  assert.deepEqual(await svc.nextEncounter(UID, "mail"), { encounter: null });
+});
+
+test("a talk can resume after a refresh at the node it reached", async () => {
+  // Play Street scenarios until the Director serves the call (order is random).
+  let { encounter } = await svc.nextEncounter(UID, "street");
+  while (encounter.defenceType !== "T") {
+    await play("street", true); // finishes the open encounter
+    ({ encounter } = await svc.nextEncounter(UID, "street"));
+  }
+  assert.equal(encounter.defenceType, "T");
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  const step = await svc.respond(UID, encounter.id, { nodeId: begun.defence.node.id, choiceId: "go-on" });
+  assert.equal(step.done, false);
+  const resumed = await svc.beginEncounter(UID, encounter.id);
+  assert.equal(resumed.defence.node.id, "pressure");
+});
+
+test("mini-game results are refused for non mini-game encounters", async () => {
+  const { encounter } = await svc.nextEncounter(UID, "home");
+  await svc.beginEncounter(UID, encounter.id);
+  await assert.rejects(
+    svc.submitMiniGame(UID, encounter.id, { gameId: "router-setup", score: 1, durationMs: 20000, events: [] }),
+    { status: 400 }
+  );
+});

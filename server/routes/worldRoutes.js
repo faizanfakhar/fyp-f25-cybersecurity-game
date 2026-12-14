@@ -1,0 +1,76 @@
+// ============================================================
+// routes/worldRoutes.js — CyberCity world state, Attack Director
+// and encounters (GAME_PLAN §9). The client sends choices and
+// mini-game summaries; services/worldService.js judges them.
+// ============================================================
+
+const express = require("express");
+const { z } = require("zod");
+const { verifyToken } = require("../middleware/authMiddleware");
+const { validateBody } = require("../middleware/validate");
+const { asyncHandler } = require("../lib/asyncHandler");
+const { LOCATION_IDS } = require("../content/scenarioSchema");
+const world = require("../services/worldService");
+
+const id = z.string().trim().min(1).max(60);
+
+const nextSchema = z.object({ location: z.enum(LOCATION_IDS) });
+
+// One body for D, T and I; the service checks it against the defence type.
+const respondSchema = z
+  .object({
+    optionIds: z.array(id).min(1).max(6).optional(), // D
+    nodeId: id.optional(), // T
+    choiceId: id.optional(), // T
+    flagged: z.array(id).max(8).optional(), // I
+    decisionId: id.optional(), // I
+  })
+  .strict();
+
+const miniGameSchema = z
+  .object({
+    gameId: id,
+    score: z.number().int().min(0),
+    durationMs: z.number().int().min(0),
+    events: z
+      .array(z.object({ t: z.number().min(0), type: z.string().trim().min(1).max(40) }).strict())
+      .max(2000)
+      .default([]),
+  })
+  .strict();
+
+const worldRouter = express.Router();
+worldRouter.get(
+  "/state",
+  verifyToken,
+  asyncHandler(async (req, res) => res.json(await world.getWorldState(req.user.uid)))
+);
+
+const directorRouter = express.Router();
+directorRouter.post(
+  "/next",
+  verifyToken,
+  validateBody(nextSchema),
+  asyncHandler(async (req, res) => res.json(await world.nextEncounter(req.user.uid, req.body.location)))
+);
+
+const encounterRouter = express.Router();
+encounterRouter.post(
+  "/:encounterId/begin",
+  verifyToken,
+  asyncHandler(async (req, res) => res.json(await world.beginEncounter(req.user.uid, req.params.encounterId)))
+);
+encounterRouter.post(
+  "/:encounterId/respond",
+  verifyToken,
+  validateBody(respondSchema),
+  asyncHandler(async (req, res) => res.json(await world.respond(req.user.uid, req.params.encounterId, req.body)))
+);
+encounterRouter.post(
+  "/:encounterId/minigame",
+  verifyToken,
+  validateBody(miniGameSchema),
+  asyncHandler(async (req, res) => res.json(await world.submitMiniGame(req.user.uid, req.params.encounterId, req.body)))
+);
+
+module.exports = { worldRouter, directorRouter, encounterRouter };
