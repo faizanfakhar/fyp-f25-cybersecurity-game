@@ -3,10 +3,22 @@
 // App.jsx so the engine chunk is only downloaded here.
 // ============================================================
 
+import { useEffect } from "react";
 import PhaserGame from "../../game/engine/PhaserGame";
 import GameOverlay from "../../game/ui/GameOverlay";
+import ScenarioRunner from "../../game/systems/ScenarioRunner";
+import { useEncounterStore } from "../../game/store/encounterStore";
 
 export default function PlayPage() {
+  // One ScenarioRunner per visit: it listens to the game's events and
+  // talks to the API (world state, Director, encounters).
+  useEffect(() => {
+    useEncounterStore.getState().reset();
+    const runner = new ScenarioRunner();
+    runner.start();
+    return () => runner.stop();
+  }, []);
+
   return (
     <div className="fixed inset-0 overflow-hidden bg-slate-950">
       <PhaserGame />

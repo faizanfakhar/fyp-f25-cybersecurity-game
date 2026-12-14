@@ -78,8 +78,9 @@ export default class InputController {
     EventBus.emit(EVENTS.POINTER_LOCK_CHANGE, locked);
     if (!locked) {
       this.releaseAll();
-      // The phone releases the pointer on purpose: that is not a pause.
-      if (getSessionStatus() !== SESSION_STATUS.PHONE) EventBus.emit(EVENTS.PAUSE);
+      // The phone and encounters release the pointer on purpose: not a pause.
+      const status = getSessionStatus();
+      if (status !== SESSION_STATUS.PHONE && status !== SESSION_STATUS.ENCOUNTER) EventBus.emit(EVENTS.PAUSE);
     }
   }
 

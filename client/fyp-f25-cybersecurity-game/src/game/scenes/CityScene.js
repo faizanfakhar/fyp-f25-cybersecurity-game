@@ -258,7 +258,10 @@ export default class CityScene extends WorldScene {
 
     this.addInteractable({
       id: "street:atm", label: "ATM", x: ATM_SPOT.x, z: ATM_SPOT.z + 0.9, radius: 1.6,
-      data: { description: "A SecureBank ATM. Check the card slot and keypad before you use any machine." },
+      data: {
+        description: "A SecureBank ATM. Check the card slot and keypad before you use any machine.",
+        anchor: { x: ATM_SPOT.x, y: 0, z: ATM_SPOT.z, rotY: 0 }, // investigation hotspots are relative to this
+      },
     });
     this.addInteractable({
       id: "street:parking-meter", label: "parking meter", x: METER_SPOT.x, z: METER_SPOT.z - 0.7, radius: 1.5,

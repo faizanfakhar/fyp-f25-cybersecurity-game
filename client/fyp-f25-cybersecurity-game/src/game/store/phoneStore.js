@@ -1,7 +1,8 @@
 // ============================================================
 // phoneStore.js — the in-game phone: which app is open and the
-// notification feed. Attacks will push messages here from
-// Phase 3; for now the welcome message shows the badge working.
+// notification feed. Phone attacks (SMS, calls) arrive here as
+// notifications with an encounterId; opening one starts the
+// encounter, which marks it handled.
 // ============================================================
 
 import { create } from "zustand";
@@ -43,6 +44,10 @@ export const usePhoneStore = create((set) => ({
   notify: (n) =>
     set((s) => ({
       notifications: [{ id: `n${Date.now()}${s.notifications.length}`, at: Date.now(), read: false, ...n }, ...s.notifications],
+    })),
+  resolveEncounter: (encounterId) =>
+    set((s) => ({
+      notifications: s.notifications.map((n) => (n.encounterId === encounterId ? { ...n, read: true, handled: true } : n)),
     })),
   reset: () => set(initialState()),
 }));

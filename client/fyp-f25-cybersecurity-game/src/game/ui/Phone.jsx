@@ -12,19 +12,35 @@ import { EVENTS } from "../engine/events";
 import { usePhoneStore, PHONE_APPS, unreadCount } from "../store/phoneStore";
 import { useWorldStore } from "../store/worldStore";
 import { usePlayerStore } from "../store/playerStore";
+import { useEncounterStore } from "../store/encounterStore";
 
 const close = () => EventBus.emit(EVENTS.PHONE_TOGGLE);
 
-function Messages() {
+/** Open / Answer on an attack that is still armed; starts the encounter. */
+function EncounterAction({ n, label }) {
+  const armedId = useEncounterStore((s) => s.armed?.id);
+  if (!n.encounterId || n.handled || n.encounterId !== armedId) return null;
+  return (
+    <button
+      onClick={() => EventBus.emit(EVENTS.ENCOUNTER_BEGIN_REQUEST, { id: n.encounterId })}
+      className="mt-2 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+    >
+      {label}
+    </button>
+  );
+}
+
+function Feed({ app, empty, action }) {
   const all = usePhoneStore((s) => s.notifications);
-  const notifications = all.filter((n) => n.app === "messages");
-  if (!notifications.length) return <Empty text="No messages yet." />;
+  const notifications = all.filter((n) => n.app === app);
+  if (!notifications.length) return <Empty text={empty} />;
   return (
     <ul className="space-y-2">
       {notifications.map((n) => (
         <li key={n.id} className="rounded-xl bg-slate-800 p-3">
           <div className="text-xs font-semibold text-sky-300">{n.from}</div>
           <p className="mt-1 text-sm leading-snug text-slate-100">{n.text}</p>
+          <EncounterAction n={n} label={action} />
         </li>
       ))}
     </ul>
@@ -66,8 +82,8 @@ function Empty({ text }) {
 }
 
 const APP_BODY = {
-  messages: <Messages />,
-  calls: <Empty text="No recent calls." />,
+  messages: <Feed app="messages" empty="No messages yet." action="Open message" />,
+  calls: <Feed app="calls" empty="No recent calls." action="📞 Answer" />,
   authenticator: <Empty text="No accounts added yet. Codes will appear here once you set up 2-step verification." />,
   map: <MapApp />,
   buddy: <Empty text="Cyber Buddy is coming soon: ask it anything about staying safe online." />,

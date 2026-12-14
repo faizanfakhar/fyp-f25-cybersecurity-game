@@ -137,4 +137,12 @@ export const submitMissionResponse = (attemptId, itemId, optionId, timeMs = 0) =
 export const completeMissionAttempt = (attemptId) =>
   apiRequest(`/api/attempts/${attemptId}/submit`, { method: "POST" });
 
+// ─── CyberCity (Phase 3) ─────────────────────────────────────
+const post = (path, body) => apiRequest(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+export const fetchWorldState = () => apiRequest("/api/world/state");
+export const fetchNextEncounter = (location) => post("/api/director/next", { location });
+export const beginEncounter = (id) => post(`/api/encounters/${encodeURIComponent(id)}/begin`);
+export const respondEncounter = (id, body) => post(`/api/encounters/${encodeURIComponent(id)}/respond`, body);
+export const submitMiniGameResult = (id, result) => post(`/api/encounters/${encodeURIComponent(id)}/minigame`, result);
+
 export { API_BASE_URL };

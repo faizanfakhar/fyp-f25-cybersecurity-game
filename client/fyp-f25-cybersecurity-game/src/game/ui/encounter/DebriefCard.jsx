@@ -1,0 +1,157 @@
+// ============================================================
+// DebriefCard.jsx — after every encounter (GAME_PLAN §6): blocked
+// or breached, stars, XP, meter changes, then the lesson, the red
+// flags, the real-life action and what the right answers were.
+// The AI tip line arrives with Phase 8.
+// ============================================================
+
+import EventBus from "../../engine/EventBus";
+import { EVENTS } from "../../engine/events";
+import { Card, PrimaryButton } from "./common";
+
+const rupees = (n) => `Rs ${Math.abs(Math.round(n)).toLocaleString("en-PK")}`;
+
+function Stars({ n }) {
+  return (
+    <div className="flex justify-center gap-1 text-3xl" aria-label={`${n} of 3 stars`}>
+      {[1, 2, 3].map((i) => (
+        <span key={i} className={i <= n ? "text-amber-400" : "text-slate-700"}>
+          ★
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function Delta({ label, value, money }) {
+  if (!value) return null;
+  const good = value > 0;
+  return (
+    <li className={good ? "text-emerald-300" : "text-red-300"}>
+      {label} {good ? "+" : "−"}
+      {money ? rupees(value) : Math.abs(value)}
+    </li>
+  );
+}
+
+/** What the right answers were, per defence type. */
+function Reveal({ reveal }) {
+  if (!reveal) return null;
+  const mark = (safe) => (safe ? "✅" : "❌");
+  if (reveal.options) {
+    return (
+      <ul className="space-y-1.5">
+        {reveal.options.map((o) => (
+          <li key={o.id} className={`rounded-lg p-2 text-xs ${o.picked ? "bg-slate-800 ring-1 ring-slate-600" : ""}`}>
+            <span className="mr-1">{mark(o.safe)}</span>
+            <span className="font-medium">{o.text}</span>
+            {o.picked && <span className="ml-1 text-sky-300">(your choice)</span>}
+            <p className="mt-0.5 text-slate-400">{o.feedback}</p>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  if (reveal.hotspots) {
+    return (
+      <>
+        <p className="mb-1.5 text-xs text-slate-400">
+          You found {reveal.found} of {reveal.evidenceTotal} warning signs.
+        </p>
+        <ul className="space-y-1.5">
+          {reveal.hotspots.map((h) => (
+            <li key={h.id} className="text-xs">
+              <span className="mr-1">{h.evidence ? "🚩" : "◯"}</span>
+              <span className="font-medium">{h.label}</span>
+              {h.flagged && <span className="ml-1 text-sky-300">(flagged)</span>}
+              <p className="text-slate-400">{h.note}</p>
+            </li>
+          ))}
+        </ul>
+        <Reveal reveal={{ options: reveal.decision }} />
+      </>
+    );
+  }
+  if (reveal.path) {
+    return (
+      <ol className="space-y-1.5">
+        {reveal.path.map((p, i) => (
+          <li key={i} className="text-xs">
+            <p className="text-slate-400">“{p.said}”</p>
+            <p>
+              <span className="mr-1">{p.rating === "safe" ? "✅" : p.rating === "risky" ? "⚠️" : "❌"}</span>
+              {p.answered}
+            </p>
+            <p className="text-slate-400">{p.feedback}</p>
+          </li>
+        ))}
+      </ol>
+    );
+  }
+  if (reveal.passScore !== undefined) {
+    return (
+      <p className="text-xs text-slate-300">
+        Score {reveal.score} / {reveal.maxScore} (needed {reveal.passScore}).
+      </p>
+    );
+  }
+  return null;
+}
+
+export default function DebriefCard({ result }) {
+  const blocked = result.outcome === "blocked";
+  const d = result.debrief;
+  const close = () => EventBus.emit(EVENTS.ENCOUNTER_CLOSE);
+
+  return (
+    <Card label="Debrief" wide>
+      <div className={`-mx-5 -mt-5 rounded-t-2xl px-5 py-4 text-center ${blocked ? "bg-emerald-500/15" : "bg-red-500/15"}`}>
+        <p className={`text-xs font-semibold uppercase tracking-wider ${blocked ? "text-emerald-300" : "text-red-300"}`}>
+          {blocked ? "Attack blocked" : "Breach"}
+        </p>
+        <h2 className="mt-0.5 text-xl font-bold">{result.title}</h2>
+        <div className="mt-2">
+          <Stars n={result.stars} />
+        </div>
+        <ul className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm">
+          {result.xp > 0 && <li className="text-sky-300">+{result.xp} XP</li>}
+          {result.leveledUp && <li className="text-amber-300">Level {result.level}!</li>}
+          <Delta label="Security" value={result.meterDelta.security} />
+          <Delta label="Balance" value={result.meterDelta.money} money />
+          <Delta label="Privacy" value={result.meterDelta.privacy} />
+        </ul>
+        {result.knockedOut && (
+          <p className="mt-2 text-sm text-red-300">Your Security Health hit zero. You will face this attack again.</p>
+        )}
+        {result.upgradeNotes?.map((note) => (
+          <p key={note} className="mt-1 text-xs text-emerald-300">🛡️ {note}</p>
+        ))}
+      </div>
+
+      <section className="mt-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Lesson</h3>
+        <p className="mt-1 text-sm leading-relaxed">{d.lesson}</p>
+      </section>
+      <section className="mt-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Red flags</h3>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
+          {d.redFlags.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      </section>
+      <section className="mt-4 rounded-xl bg-sky-500/10 p-3 ring-1 ring-sky-500/30">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-300">In real life</h3>
+        <p className="mt-1 text-sm">{d.action}</p>
+      </section>
+      <details className="mt-4 rounded-xl bg-slate-800/60 p-3">
+        <summary className="cursor-pointer text-sm font-medium">What was right?</summary>
+        <div className="mt-2">
+          <Reveal reveal={d.reveal} />
+        </div>
+      </details>
+
+      <PrimaryButton onClick={close}>Continue</PrimaryButton>
+    </Card>
+  );
+}

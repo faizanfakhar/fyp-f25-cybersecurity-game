@@ -222,6 +222,7 @@ const investigationDefence = z.object({
         id: slug,
         label: text(80),
         offset: z.tuple([z.number(), z.number(), z.number()]), // metres from the target
+        prop: z.enum(["person"]).optional(), // the scene stands a character under the hotspot
         evidence: z.boolean(),
         note: text(300),
       })

@@ -9,6 +9,7 @@ import { useSettingsStore } from "./settingsStore";
 import { useSessionStore, SESSION_STATUS } from "./sessionStore";
 import { useWorldStore } from "./worldStore";
 import { usePhoneStore } from "./phoneStore";
+import { useEncounterStore } from "./encounterStore";
 
 /** True when the player may move and look around. */
 export function isInputActive() {
@@ -106,4 +107,19 @@ export function subscribeUnlocked(listener) {
 
 export function setObjective(text) {
   useWorldStore.getState().setObjective(text);
+}
+
+// ── Encounters (Phase 3) ─────────────────────────────────────
+
+/** True when using this interactable starts the armed encounter. */
+export function isArmedTarget(interactId) {
+  const armed = useEncounterStore.getState().armed;
+  return armed?.staging?.trigger === "interact" && armed.staging.target === interactId;
+}
+
+/** listener(flaggedIds) whenever the investigation flags change. */
+export function subscribeFlags(listener) {
+  return useEncounterStore.subscribe((s, prev) => {
+    if (s.flagged !== prev.flagged) listener(s.flagged);
+  });
 }

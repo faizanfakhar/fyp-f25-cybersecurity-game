@@ -1,0 +1,220 @@
+// ============================================================
+// ScenarioRunner.js — runs CyberCity encounters on the client.
+// Plain JS (no React, no Phaser): talks to the API, the EventBus
+// and the stores. The server judges everything; this only moves
+// the encounter through its steps and shows the server's answers.
+//
+//   location entered ─▶ arm (POST /director/next)
+//   trigger fires    ─▶ phone SMS / call, a timer, or using the
+//                       staged object (E)
+//   begin            ─▶ POST /encounters/:id/begin, defence UI opens
+//   respond          ─▶ POST .../respond or .../minigame
+//                       (a Talk may take several)
+//   debrief closed   ─▶ arm the next one for this location
+// ============================================================
+
+import EventBus from "../engine/EventBus";
+import { EVENTS } from "../engine/events";
+import * as defaultApi from "../../services/apiService";
+import { useEncounterStore, ENCOUNTER_PHASE as P } from "../store/encounterStore";
+import { usePlayerStore } from "../store/playerStore";
+import { useWorldStore } from "../store/worldStore";
+import { usePhoneStore } from "../store/phoneStore";
+import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
+import { meterView, triggerMatches, triggerDelayMs, phoneNotification, advanceTalk } from "./scenarioRuntime";
+
+const NAMES = { home: "Home", street: "The Street", mail: "Mail Centre", bank: "SecureBank", office: "Nexus Corp", hospital: "City Hospital", plant: "Power Plant" };
+
+export default class ScenarioRunner {
+  /**
+   * @param {{ api?: object, bus?: object, timers?: { set: Function, clear: Function } }} [deps]
+   */
+  constructor({ api = defaultApi, bus = EventBus, timers } = {}) {
+    this.api = api;
+    this.bus = bus;
+    this.timers = timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) };
+    this.location = null;
+    this.timer = null;
+    this.seq = 0; // drops answers to stale requests after a location change
+    this.unsubs = [];
+  }
+
+  get state() {
+    return useEncounterStore.getState();
+  }
+
+  patch(partial) {
+    useEncounterStore.getState().patch(partial);
+  }
+
+  start() {
+    const on = (event, fn) => this.unsubs.push(this.bus.on(event, fn));
+    on(EVENTS.LOCATION_CHANGED, ({ id }) => this.onLocation(id));
+    on(EVENTS.INTERACT, (item) => this.onInteract(item));
+    on(EVENTS.ENCOUNTER_BEGIN_REQUEST, ({ id }) => this.begin(id));
+    on(EVENTS.ENCOUNTER_RESPOND, (body) => this.respond(body));
+    on(EVENTS.MINIGAME_RESULT, (result) => this.respond(result, { miniGame: true }));
+    on(EVENTS.ENCOUNTER_DEFER, () => this.defer());
+    on(EVENTS.ENCOUNTER_CLOSE, () => this.close());
+    on(EVENTS.HOTSPOT_TOGGLE, ({ id }) => useEncounterStore.getState().toggleFlag(id));
+    return this.refreshWorld();
+  }
+
+  stop() {
+    this.unsubs.forEach((u) => u());
+    this.unsubs = [];
+    this.clearTimer();
+    this.seq += 1;
+  }
+
+  // ── World state ────────────────────────────────────────────
+  async refreshWorld() {
+    try {
+      this.applyWorld(await this.api.fetchWorldState());
+      this.patch({ online: true });
+    } catch (err) {
+      this.goOffline(err);
+    }
+  }
+
+  applyWorld(world) {
+    if (world.meters) usePlayerStore.getState().setMeters(meterView(world.meters));
+    if (world.unlockedLocations) useWorldStore.getState().setUnlocked(world.unlockedLocations);
+  }
+
+  goOffline(err) {
+    if (this.state.online) {
+      useWorldStore.getState().showToast("Attacks are offline: the game server could not be reached.");
+    }
+    this.patch({ online: false, error: err?.message ?? String(err) });
+  }
+
+  // ── Arming ─────────────────────────────────────────────────
+  onLocation(id) {
+    this.location = id;
+    this.clearTimer();
+    if (this.state.phase !== P.IDLE) return; // finish the open one first
+    this.patch({ armed: null, live: false });
+    this.arm(id);
+  }
+
+  async arm(location) {
+    const seq = ++this.seq;
+    try {
+      const { encounter } = await this.api.fetchNextEncounter(location);
+      if (seq !== this.seq || location !== this.location) return;
+      this.patch({ armed: encounter, live: false, online: true });
+      if (encounter) this.schedule(encounter);
+    } catch (err) {
+      if (seq === this.seq) this.goOffline(err);
+    }
+  }
+
+  schedule(armed) {
+    const delay = triggerDelayMs(armed);
+    if (delay === null) return;
+    this.timer = this.timers.set(() => {
+      this.timer = null;
+      if (this.state.armed?.id !== armed.id || this.state.phase !== P.IDLE) return;
+      if (armed.staging.trigger === "enter") this.begin(armed.id);
+      else this.ring(armed);
+    }, delay);
+  }
+
+  clearTimer() {
+    if (this.timer !== null) this.timers.clear(this.timer);
+    this.timer = null;
+  }
+
+  /** A phone attack arrives: notification + toast; the phone app starts it. */
+  ring(armed) {
+    const n = phoneNotification(armed);
+    const phone = usePhoneStore.getState();
+    if (!phone.notifications.some((x) => x.encounterId === armed.id)) phone.notify(n);
+    const what = n.app === "calls" ? `📞 Incoming call: ${n.from}` : `💬 New message from ${n.from}`;
+    useWorldStore.getState().showToast(`${what} — press P`);
+    this.patch({ live: true });
+  }
+
+  onInteract(item) {
+    if (this.state.phase === P.IDLE && triggerMatches(this.state.armed, item.id)) this.begin(this.state.armed.id);
+  }
+
+  // ── Running ────────────────────────────────────────────────
+  async begin(id) {
+    const { armed, phase } = this.state;
+    if (phase !== P.IDLE || !armed || armed.id !== id) return;
+    this.clearTimer();
+    this.patch({ phase: P.SENDING, error: null, live: true });
+    this.openUi();
+    try {
+      const active = await this.api.beginEncounter(id);
+      const talk = active.defence.type === "T" ? { node: active.defence.node, transcript: [] } : null;
+      this.patch({ phase: P.DEFENCE, active, talk, flagged: [], result: null });
+      usePhoneStore.getState().resolveEncounter(id);
+      if (active.defence.type === "I") {
+        this.bus.emit(EVENTS.INVESTIGATE_START, { target: active.defence.target, hotspots: active.defence.hotspots });
+      }
+    } catch (err) {
+      this.patch({ phase: P.IDLE, error: err.message });
+      useWorldStore.getState().showToast(`Could not start: ${err.message}`);
+      this.closeUi();
+    }
+  }
+
+  async respond(body, { miniGame = false } = {}) {
+    const { active, phase, talk } = this.state;
+    if (phase !== P.DEFENCE || !active) return;
+    this.patch({ phase: P.SENDING, error: null });
+    try {
+      const out = miniGame
+        ? await this.api.submitMiniGameResult(active.id, body)
+        : await this.api.respondEncounter(active.id, body);
+      if (!out.done) {
+        this.patch({ phase: P.DEFENCE, talk: advanceTalk(talk, body.choiceId, out.node) });
+        return;
+      }
+      this.finish(out.result);
+    } catch (err) {
+      this.patch({ phase: P.DEFENCE, error: err.message });
+    }
+  }
+
+  finish(result) {
+    if (this.state.active?.defence.type === "I") this.bus.emit(EVENTS.INVESTIGATE_END);
+    this.patch({ phase: P.DEBRIEF, result, armed: null, live: false });
+    this.applyWorld({ meters: result.meters });
+    if (result.newlyUnlocked?.length) {
+      const names = result.newlyUnlocked.map((id) => NAMES[id] ?? id).join(", ");
+      useWorldStore.getState().showToast(`🔓 Unlocked: ${names}`);
+    }
+    this.refreshWorld();
+  }
+
+  /** Leave an encounter for later (e.g. a mini-game not built yet). It stays open on the server. */
+  defer() {
+    if (this.state.phase !== P.DEFENCE) return;
+    if (this.state.active?.defence.type === "I") this.bus.emit(EVENTS.INVESTIGATE_END);
+    this.patch({ phase: P.IDLE, active: null, talk: null, flagged: [], live: false });
+    this.closeUi();
+  }
+
+  close() {
+    if (this.state.phase !== P.DEBRIEF) return;
+    this.patch({ phase: P.IDLE, active: null, talk: null, flagged: [], result: null });
+    this.closeUi();
+    if (this.location) this.arm(this.location);
+  }
+
+  // Freeze the player while a defence UI is up (like the phone).
+  openUi() {
+    usePhoneStore.getState().setOpen(false);
+    useSessionStore.getState().setStatus(SESSION_STATUS.ENCOUNTER);
+    this.bus.emit(EVENTS.ENCOUNTER_UI_OPENED);
+  }
+
+  closeUi() {
+    useSessionStore.getState().setStatus(SESSION_STATUS.PAUSED);
+    this.bus.emit(EVENTS.ENCOUNTER_UI_CLOSED); // runs inside the click: the scene may re-lock
+  }
+}

@@ -3,7 +3,8 @@
 // Mouse moves yaw/pitch. Each frame a ray is cast from the
 // player's head to the wanted camera spot; if a wall is in the
 // way the camera snaps in front of it, then eases back out once
-// the view is clear again.
+// the view is clear again. focus() takes the camera away from
+// the player (an investigation framing an object) until release().
 // ============================================================
 
 import * as THREE from "three";
@@ -38,6 +39,19 @@ export default class ThirdPersonCamera {
     this.pitch = next.pitch;
   }
 
+  /**
+   * Ease to a fixed viewpoint looking at a point (both THREE.Vector3).
+   * The follow camera resumes, eased, after release().
+   */
+  focus(position, lookAt) {
+    this.focused = { position: position.clone(), lookAt: lookAt.clone() };
+    this.currentLook = this.currentLook ?? this.head.clone();
+  }
+
+  release() {
+    this.focused = null;
+  }
+
   /** Distance the camera can sit from the head without entering a wall. */
   clearDistance() {
     const off = cameraOffset(this.yaw, this.pitch, this.distance);
@@ -65,6 +79,13 @@ export default class ThirdPersonCamera {
   }
 
   update(dt) {
+    if (this.focused) {
+      const t = damp(4, dt);
+      this.camera.position.lerp(this.focused.position, t);
+      this.currentLook.lerp(this.focused.lookAt, t);
+      this.camera.lookAt(this.currentLook);
+      return;
+    }
     // Head position first (clearDistance casts from it).
     this.computeWanted(this.currentDistance);
     const allowed = this.clearDistance();
@@ -79,7 +100,12 @@ export default class ThirdPersonCamera {
     // Follow smoothly, but never lag behind into a wall.
     if (allowed < this.distance) this.camera.position.copy(this.wanted);
     else this.camera.position.lerp(this.wanted, damp(FOLLOW_SPEED, dt));
-    this.camera.lookAt(this.head);
+    if (this.currentLook) {
+      // Coming back from a focus: ease the look point back to the head.
+      this.currentLook.lerp(this.head, damp(6, dt));
+      if (this.currentLook.distanceToSquared(this.head) < 1e-4) this.currentLook = null;
+    }
+    this.camera.lookAt(this.currentLook ?? this.head);
   }
 
   destroy() {

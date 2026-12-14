@@ -17,6 +17,7 @@ import FpsCounter from "./FpsCounter";
 import Hud from "./Hud";
 import Phone from "./Phone";
 import { InteractPrompt, Toast, SceneFade } from "./WorldFeedback";
+import EncounterOverlay from "./encounter/EncounterOverlay";
 
 function Panel({ children }) {
   return (
@@ -88,7 +89,10 @@ function SettingsQuick() {
   );
 }
 
-/** Dev builds only: open every door to test interiors before Phase 3. */
+/**
+ * Dev builds only: open every door to test interiors. Client-side only:
+ * the server still refuses encounters in locations it has not unlocked.
+ */
 function DevUnlock() {
   const all = LOCATIONS.map((l) => l.id);
   const unlocked = useWorldStore((s) => s.unlocked);
@@ -106,7 +110,7 @@ function DevUnlock() {
 export default function GameOverlay() {
   const status = useSessionStore((s) => s.status);
   const error = useSessionStore((s) => s.error);
-  const inWorld = [SESSION_STATUS.PLAYING, SESSION_STATUS.PAUSED, SESSION_STATUS.PHONE].includes(status);
+  const inWorld = [SESSION_STATUS.PLAYING, SESSION_STATUS.PAUSED, SESSION_STATUS.PHONE, SESSION_STATUS.ENCOUNTER].includes(status);
   const navigate = useNavigate();
 
   // Must run inside the click so the browser accepts requestPointerLock().
@@ -127,6 +131,7 @@ export default function GameOverlay() {
       <InteractPrompt onTap={() => EventBus.emit(EVENTS.INTERACT_REQUEST)} />
       <Toast />
       <Phone />
+      {inWorld && <EncounterOverlay />}
 
       {status === SESSION_STATUS.READY && (
         <div className="pointer-events-auto">

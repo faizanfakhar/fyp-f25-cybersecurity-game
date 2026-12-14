@@ -34,7 +34,10 @@ import {
   setPrompt,
   showToast,
   setPhoneOpen,
+  isArmedTarget,
 } from "../store/bridge";
+import InvestigationMode from "./InvestigationMode";
+import { launchMiniGame } from "../minigames/registry";
 import { SESSION_STATUS } from "../store/sessionStore";
 import { InteractionRegistry, promptText } from "../systems/interaction";
 import {
@@ -132,6 +135,18 @@ export default class WorldScene extends Scene3D {
       }),
       EventBus.on(EVENTS.PHONE_TOGGLE, () => this.togglePhone()),
       EventBus.on(EVENTS.INTERACT_REQUEST, () => this.input3d.queueInteract()),
+      // An encounter's defence UI freezes the player like the phone does.
+      EventBus.on(EVENTS.ENCOUNTER_UI_OPENED, () => this.input3d.releaseLock()),
+      EventBus.on(EVENTS.ENCOUNTER_UI_CLOSED, () => this.input3d.requestLock()),
+      EventBus.on(EVENTS.INVESTIGATE_START, (spec) => {
+        this.investigation?.destroy();
+        this.investigation = new InvestigationMode(this, spec);
+      }),
+      EventBus.on(EVENTS.INVESTIGATE_END, () => {
+        this.investigation?.destroy();
+        this.investigation = null;
+      }),
+      EventBus.on(EVENTS.MINIGAME_LAUNCH, ({ gameId, params }) => launchMiniGame(this, gameId, params)),
       subscribeSettings((s, prev) => {
         if (s.quality !== prev.quality) this.applyQuality(resolveQuality(s.quality, readDeviceCaps()));
       }),
@@ -290,8 +305,9 @@ export default class WorldScene extends Scene3D {
       data: item.data ?? null,
       sceneKey: this.scene.key,
     });
-    // Until scenarios exist (Phase 3), show the object's description.
-    if (item.data?.description) showToast(item.data.description);
+    // An armed encounter on this object starts instead (ScenarioRunner
+    // listens to INTERACT); otherwise show the object's description.
+    if (item.data?.description && !isArmedTarget(item.id)) showToast(item.data.description);
   }
 
   // ── Phone ──────────────────────────────────────────────────
@@ -337,6 +353,7 @@ export default class WorldScene extends Scene3D {
 
     this.updateWorld(dt, p);
     for (const a of this.animated) a.update(dt);
+    this.investigation?.update(dt);
 
     if (!this.leaving) {
       this.checkDoors();
@@ -364,6 +381,8 @@ export default class WorldScene extends Scene3D {
     if (this.tornDown) return;
     this.tornDown = true;
     this.cleanups?.forEach((u) => u());
+    this.investigation?.destroy();
+    this.investigation = null;
     this.game.canvas?.removeEventListener("click", this.onCanvasClick);
     this.interactions?.clear();
     // Switching scene through a door keeps the pointer locked.

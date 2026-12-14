@@ -104,7 +104,7 @@ const publicDefence = (rendered) => {
         type: "I",
         target: d.target,
         prompt: d.prompt,
-        hotspots: d.hotspots.map(({ id, label, offset }) => ({ id, label, offset })),
+        hotspots: d.hotspots.map(({ id, label, offset, prop }) => ({ id, label, offset, prop: prop ?? null })),
         decision: { prompt: d.decision.prompt, options: publicOptions(d.decision.options) },
       };
     case "M":

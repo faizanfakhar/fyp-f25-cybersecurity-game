@@ -1,0 +1,46 @@
+// ============================================================
+// encounterStore.js — the encounter the overlays show. Written by
+// systems/ScenarioRunner.js only; React reads it.
+//
+//   phase   idle      nothing on screen (an encounter may be armed)
+//           defence   story, Cyber Sense hint and the defence UI for
+//                     active.defence.type
+//           sending   waiting for the server to judge
+//           debrief   result card
+//   armed   the location's armed encounter (staging only), or null
+//   live    true once an attack has fired (SMS arrived, call ringing,
+//           object used): drives the Cyber Sense pulse
+//   active  begin payload: { id, title, story, hint, cyberSense, defence }
+//   talk    T only: { node, transcript: [{ speaker, text } | { you }] }
+//   flagged I only: hotspot ids the player flagged
+//   result  final result from the server (debrief, stars, meters)
+// ============================================================
+
+import { create } from "zustand";
+
+export const ENCOUNTER_PHASE = Object.freeze({
+  IDLE: "idle",
+  DEFENCE: "defence",
+  SENDING: "sending",
+  DEBRIEF: "debrief",
+});
+
+const initialState = () => ({
+  phase: ENCOUNTER_PHASE.IDLE,
+  armed: null,
+  live: false,
+  active: null,
+  talk: null,
+  flagged: [],
+  result: null,
+  error: null,
+  online: true,
+});
+
+export const useEncounterStore = create((set) => ({
+  ...initialState(),
+  patch: (partial) => set(partial),
+  toggleFlag: (id) =>
+    set((s) => ({ flagged: s.flagged.includes(id) ? s.flagged.filter((f) => f !== id) : [...s.flagged, id] })),
+  reset: () => set(initialState()),
+}));

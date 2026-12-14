@@ -26,6 +26,19 @@ export const EVENTS = Object.freeze({
   LOCATION_CHANGED: "world:location", // payload: { id, name, sceneKey }
   DOOR_LOCKED: "world:door-locked", // payload: { locationId, message }
 
+  // Encounters (Phase 3): systems/ScenarioRunner.js owns the flow
+  ENCOUNTER_BEGIN_REQUEST: "encounter:begin-request", // UI asks to start the armed one; payload: { id }
+  ENCOUNTER_RESPOND: "encounter:respond", // defence UI answer; payload: request body
+  ENCOUNTER_DEFER: "encounter:defer", // "not now" on an unavailable mini-game
+  ENCOUNTER_CLOSE: "encounter:close", // debrief dismissed (a click: may re-lock the pointer)
+  ENCOUNTER_UI_OPENED: "encounter:ui-opened", // scene releases the pointer and freezes input
+  ENCOUNTER_UI_CLOSED: "encounter:ui-closed", // scene re-locks the pointer
+  INVESTIGATE_START: "investigate:start", // payload: { target, hotspots }
+  INVESTIGATE_END: "investigate:end",
+  HOTSPOT_TOGGLE: "investigate:hotspot", // payload: { id } (3D click or panel)
+  MINIGAME_LAUNCH: "minigame:launch", // payload: { gameId, params }
+  MINIGAME_RESULT: "minigame:result", // payload: { gameId, score, durationMs, events }
+
   // Settings
   QUALITY_CHANGED: "settings:quality", // payload: resolved preset object
 

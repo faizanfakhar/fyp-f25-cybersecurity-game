@@ -9,3 +9,17 @@
   width: 100% !important;
   height: 100% !important;
 }
+
+/* Cyber Sense (game/ui/encounter/CyberSense.jsx): pulsing amber screen edge.
+   box-shadow on a static layer: cheap, no blur of the live canvas. */
+.cyber-sense-edge {
+  box-shadow: inset 0 0 0 3px rgba(251, 191, 36, 0.55), inset 0 0 60px rgba(251, 191, 36, 0.25);
+  animation: cyber-sense-pulse 1.6s ease-in-out infinite;
+}
+@keyframes cyber-sense-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cyber-sense-edge { animation: none; opacity: 0.7; }
+}

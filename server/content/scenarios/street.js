@@ -73,7 +73,7 @@ module.exports = [
         { id: "keypad", label: "Keypad", offset: [0, 1.05, 0.45], evidence: true, note: "The keypad sits higher than usual: an overlay records every PIN." },
         { id: "camera", label: "Panel above the screen", offset: [0, 1.75, 0.38], evidence: true, note: "A tiny pinhole in a stuck-on strip: a hidden camera aimed at the keypad." },
         { id: "screen", label: "Screen", offset: [0, 1.45, 0.4], evidence: false, note: "The screen is normal: skimmers rarely change it." },
-        { id: "stranger", label: "{{stranger}} nearby", offset: [1.2, 1.6, 0.9], evidence: true, note: "Standing close enough to watch your PIN: shoulder surfing." },
+        { id: "stranger", label: "{{stranger}} nearby", offset: [1.2, 1.6, 0.9], prop: "person", evidence: true, note: "Standing close enough to watch your PIN: shoulder surfing." },
       ],
       minEvidence: 2,
       decision: {
