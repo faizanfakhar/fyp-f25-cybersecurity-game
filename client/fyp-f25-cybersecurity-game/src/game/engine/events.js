@@ -39,6 +39,10 @@ export const EVENTS = Object.freeze({
   MINIGAME_LAUNCH: "minigame:launch", // payload: { gameId, params }
   MINIGAME_RESULT: "minigame:result", // payload: { gameId, score, durationMs, events }
 
+  // Intro (Phase 4): the overlay times captions, the city scene moves the camera
+  INTRO_SHOT: "intro:shot", // payload: { index }
+  INTRO_END: "intro:end",
+
   // Settings
   QUALITY_CHANGED: "settings:quality", // payload: resolved preset object
 

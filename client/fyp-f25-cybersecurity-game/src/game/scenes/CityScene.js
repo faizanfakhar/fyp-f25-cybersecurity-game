@@ -17,6 +17,7 @@ import {
   LAMP_XS,
   buildingCenter,
   doorPosition,
+  locationById,
 } from "./cityLayout";
 import { StaticBatch, addInstanced, makeLabel } from "./kit/props";
 import {
@@ -33,6 +34,7 @@ import {
 } from "./kit/prefabs";
 import { getUnlocked, subscribeUnlocked, setObjective } from "../store/bridge";
 import { resolveDoor } from "../systems/transitions";
+import { introShots } from "../systems/tutorial";
 import { createNpc, stepNpc, isCulled, pavementLoop } from "../systems/npc";
 import { cloneModel, getManifest, instancedModel } from "../assets/ModelLibrary";
 import { MODEL, splitByVariant } from "../assets/manifest";
@@ -42,7 +44,8 @@ const NORTH_LANES = [-6.8, -8.8];
 const SOUTH_LANES = [6.8, 8.8];
 const ATM_SPOT = { x: 21, z: -11.4 };
 const METER_SPOT = { x: -31, z: 5.6 };
-const USB_SPOT = { x: -38.5, z: -9.4 };
+const USB_SPOT = { x: -36.2, z: -7.4 }; // on the pavement outside the café
+const WIFI_SIGN = { x: -49.5, z: -11.7 }; // on the café's front wall
 
 export default class CityScene extends WorldScene {
   constructor() {
@@ -251,10 +254,11 @@ export default class CityScene extends WorldScene {
     const once = new StaticBatch();
     once.add(ATM, { x: ATM_SPOT.x, z: ATM_SPOT.z, rotY: 0 });
     once.add(PARKING_METER, { x: METER_SPOT.x, z: METER_SPOT.z, rotY: Math.PI });
-    once.add([{ shape: "box", size: [0.12, 0.03, 0.05], at: [0, 0.8, 0], color: 0x2563eb }], { x: USB_SPOT.x + 0.2, z: USB_SPOT.z });
     this.third.scene.add(once.build());
     this.addCollider(ATM_SPOT.x, 1, ATM_SPOT.z, 1, 2, 0.7);
     this.addCollider(METER_SPOT.x, 0.7, METER_SPOT.z, 0.3, 1.4, 0.3);
+
+    this.buildStagingProps();
 
     this.addInteractable({
       id: "street:atm", label: "ATM", x: ATM_SPOT.x, z: ATM_SPOT.z + 0.9, radius: 1.6,
@@ -265,12 +269,97 @@ export default class CityScene extends WorldScene {
     });
     this.addInteractable({
       id: "street:parking-meter", label: "parking meter", x: METER_SPOT.x, z: METER_SPOT.z - 0.7, radius: 1.5,
-      data: { description: "A parking meter with a QR code sticker. Who put that sticker there?" },
+      data: {
+        description: "A parking meter. Pay with coins, a card or the council's parking app.",
+        anchor: { x: METER_SPOT.x, y: 0, z: METER_SPOT.z, rotY: Math.PI },
+      },
     });
     this.addInteractable({
-      id: "street:usb", label: "USB stick", verb: "Look at", x: USB_SPOT.x, y: 0.8, z: USB_SPOT.z, radius: 1.4,
-      data: { description: "Someone left a USB stick on the table. Never plug in a drive you found." },
+      id: "street:usb", label: "USB stick", verb: "Pick up", x: USB_SPOT.x, y: 0.4, z: USB_SPOT.z, radius: 1.4,
+      data: { description: "A USB stick on the pavement." },
     });
+    this.addInteractable({
+      id: "street:cafe-wifi", label: "café Wi-Fi sign", verb: "Read", x: WIFI_SIGN.x, z: WIFI_SIGN.z + 1.3, radius: 1.7,
+      data: { description: "\"Free Wi-Fi for customers: ask at the counter for the network and password.\"" },
+    });
+  }
+
+  /** Camera shots for the new-player intro (systems/tutorial.js). */
+  introShots() {
+    return introShots(doorPosition(locationById("home")));
+  }
+
+  /**
+   * Props that appear only while a Street scenario is armed (staging.show):
+   * the dropped USB stick, the QR sticker on the meter, the ATM skimmer and
+   * the man who lingers behind you at the ATM. The Wi-Fi sign is always up.
+   */
+  buildStagingProps() {
+    const batch = (parts, place) => new StaticBatch().add(parts, place).build();
+
+    // USB stick lying on the pavement, with a paper label.
+    this.addStaging(
+      "usb-stick",
+      batch(
+        [
+          { shape: "box", size: [0.16, 0.04, 0.06], at: [0, 0.02, 0], color: 0x1d4ed8 },
+          { shape: "box", size: [0.05, 0.03, 0.045], at: [0.1, 0.02, 0], color: 0xcbd5e1 },
+          { shape: "box", size: [0.09, 0.005, 0.05], at: [-0.01, 0.043, 0], color: 0xfef3c7 },
+          // A faint glint on the paving so the player notices it.
+          { shape: "cyl", size: [0.16, 0.16, 0.004], at: [0, 0.002, 0], color: 0xfde68a, emissive: 0x854d0e },
+        ],
+        { x: USB_SPOT.x, z: USB_SPOT.z, rotY: 0.6, scale: 2.4 },
+      ),
+      { interactIds: ["street:usb"] },
+    );
+
+    // QR sticker slapped over the meter's front (the meter faces the road, -Z).
+    this.addStaging(
+      "qr-sticker",
+      batch(
+        [
+          { shape: "box", size: [0.15, 0.15, 0.008], at: [0.03, 1.27, 0.115], color: 0xffffff },
+          { shape: "box", size: [0.04, 0.04, 0.004], at: [-0.01, 1.31, 0.121], color: 0x111827 },
+          { shape: "box", size: [0.04, 0.04, 0.004], at: [0.07, 1.31, 0.121], color: 0x111827 },
+          { shape: "box", size: [0.04, 0.04, 0.004], at: [-0.01, 1.23, 0.121], color: 0x111827 },
+          { shape: "box", size: [0.03, 0.03, 0.004], at: [0.06, 1.24, 0.121], color: 0x111827 },
+          // The player's phone held up to scan it: the preview shows the link.
+          { shape: "box", size: [0.09, 0.17, 0.012], at: [-0.28, 1.5, 0.34], color: 0x111827 },
+          { shape: "box", size: [0.078, 0.15, 0.004], at: [-0.28, 1.5, 0.348], color: 0x38bdf8, emissive: 0x0c4a6e },
+        ],
+        { x: METER_SPOT.x, z: METER_SPOT.z, rotY: Math.PI },
+      ),
+    );
+
+    // Skimmer over the card slot, a thick keypad overlay, a pinhole camera strip.
+    this.addStaging(
+      "atm-skimmer",
+      batch(
+        [
+          { shape: "box", size: [0.38, 0.12, 0.2], at: [0, 1.2, 0.44], color: 0x3f6212 },
+          { shape: "box", size: [0.64, 0.07, 0.29], at: [0, 1.09, 0.44], color: 0x475569 },
+          { shape: "box", size: [0.5, 0.04, 0.04], at: [0, 1.75, 0.37], color: 0x0f172a },
+        ],
+        { x: ATM_SPOT.x, z: ATM_SPOT.z },
+      ),
+    );
+
+    // A man who waits a little too close behind whoever uses the ATM.
+    const loiterer = cloneModel(MODEL.npcs[3]);
+    if (loiterer) {
+      loiterer.position.set(ATM_SPOT.x + 1.1, 0, ATM_SPOT.z + 1.4);
+      loiterer.rotation.y = Math.atan2(-1.1, -1.4); // looking at the keypad
+      const animator = new CharacterAnimator(loiterer, { walk: 1.3, run: 6 });
+      this.animated.push({ update: (dt) => loiterer.visible && animator.update(dt, 0), destroy: () => animator.destroy() });
+      this.addStaging("atm-loiterer", loiterer);
+    } else {
+      this.addStaging("atm-loiterer", addInstanced(PERSON, [{ x: ATM_SPOT.x + 1.1, z: ATM_SPOT.z + 1.4, color: 0x64748b }]));
+    }
+
+    // Café Wi-Fi sign by the door.
+    const sign = makeLabel("📶 FREE WI-FI", { bg: "rgba(15, 118, 110, 0.95)", height: 0.5 });
+    sign.position.set(WIFI_SIGN.x, 2.9, WIFI_SIGN.z + 0.15);
+    this.third.scene.add(sign);
   }
 
   // ── Ambient NPCs ───────────────────────────────────────────

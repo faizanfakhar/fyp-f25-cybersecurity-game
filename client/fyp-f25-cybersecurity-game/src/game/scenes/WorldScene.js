@@ -35,6 +35,8 @@ import {
   showToast,
   setPhoneOpen,
   isArmedTarget,
+  subscribeArmed,
+  getArmed,
 } from "../store/bridge";
 import InvestigationMode from "./InvestigationMode";
 import { launchMiniGame } from "../minigames/registry";
@@ -95,6 +97,7 @@ export default class WorldScene extends Scene3D {
 
     this.doors = [];
     this.animated = []; // { update(dt) } objects stepped every frame (staff idles)
+    this.staging = new Map(); // name → { object, interactIds } (see addStaging)
     this.padInside = null; // id of the pad the player is standing on
     this.interactions = new InteractionRegistry((item) =>
       setPrompt(item ? { id: item.id, text: promptText(item) } : null),
@@ -102,6 +105,7 @@ export default class WorldScene extends Scene3D {
 
     this.buildLights();
     this.buildWorld();
+    this.refreshStaging(getArmed());
 
     const cam = this.third.camera;
     cam.fov = 60;
@@ -146,7 +150,14 @@ export default class WorldScene extends Scene3D {
         this.investigation?.destroy();
         this.investigation = null;
       }),
+      // Intro camera shots (only CityScene defines introShots()).
+      EventBus.on(EVENTS.INTRO_SHOT, ({ index }) => {
+        const shot = this.introShots?.()[index];
+        if (shot) this.followCam.focus(new THREE.Vector3(...shot.position), new THREE.Vector3(...shot.lookAt), { rate: index === 0 ? 8 : 0.9 });
+      }),
+      EventBus.on(EVENTS.INTRO_END, () => this.followCam.release()),
       EventBus.on(EVENTS.MINIGAME_LAUNCH, ({ gameId, params }) => launchMiniGame(this, gameId, params)),
+      subscribeArmed((armed) => this.refreshStaging(armed)),
       subscribeSettings((s, prev) => {
         if (s.quality !== prev.quality) this.applyQuality(resolveQuality(s.quality, readDeviceCaps()));
       }),
@@ -289,6 +300,30 @@ export default class WorldScene extends Scene3D {
     showToast(message);
   }
 
+  // ── Staging props ──────────────────────────────────────────
+  /**
+   * A prop that only exists while an armed encounter lists it in
+   * staging.show (a USB stick on the pavement, a QR sticker, a pop-up
+   * over the laptop). Interactables tied to it are disabled when hidden.
+   */
+  addStaging(name, object, { interactIds = [] } = {}) {
+    object.visible = false;
+    this.third.scene.add(object);
+    this.staging.set(name, { object, interactIds });
+    for (const id of interactIds) this.interactions.setEnabled(id, false);
+    return object;
+  }
+
+  refreshStaging(armed) {
+    if (!this.staging) return;
+    const shown = new Set(armed?.staging?.show ?? []);
+    for (const [name, { object, interactIds }] of this.staging) {
+      const on = shown.has(name);
+      object.visible = on;
+      for (const id of interactIds) this.interactions?.setEnabled(id, on);
+    }
+  }
+
   // ── Interactions ───────────────────────────────────────────
   /**
    * @param {{ id, label, verb?, kind?, x, y?, z, radius?, data? }} item
@@ -397,5 +432,6 @@ export default class WorldScene extends Scene3D {
     this.player = this.followCam = this.input3d = this.interactions = null;
     this.doors = [];
     this.animated = [];
+    this.staging?.clear();
   }
 }

@@ -61,7 +61,7 @@ export function PrimaryButton({ children, disabled, onClick }) {
 export function Artefact({ artefact }) {
   if (!artefact) return null;
   const { kind, from, subject, url, body } = artefact;
-  const icon = { sms: "💬", email: "✉️", popup: "🪟", note: "📝", web: "🌐", call: "📞" }[kind] ?? "📄";
+  const icon = { sms: "💬", email: "✉️", popup: "🪟", note: "📝", web: "🌐", call: "📞", wifi: "📶" }[kind] ?? "📄";
   return (
     <div className="mb-4 rounded-xl bg-slate-800 p-3.5 ring-1 ring-slate-700">
       <div className="flex items-center gap-2 text-xs text-slate-400">

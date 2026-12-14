@@ -77,6 +77,43 @@ function MapApp() {
   );
 }
 
+/**
+ * Wi-Fi settings: the networks nearby. While an attack that stages a
+ * network list (#7 evil twin) is armed, it shows those networks and
+ * tapping one starts the encounter.
+ */
+function WifiApp() {
+  const armed = useEncounterStore((s) => s.armed);
+  const networks = armed?.staging?.networks;
+  if (!networks?.length) {
+    return (
+      <ul className="space-y-2">
+        <li className="flex items-center justify-between rounded-lg bg-slate-800 px-3 py-2 text-sm">
+          <span>📱 Mobile data</span>
+          <span className="text-xs text-emerald-300">Connected</span>
+        </li>
+        <Empty text="No Wi-Fi networks in range." />
+      </ul>
+    );
+  }
+  const join = () => EventBus.emit(EVENTS.ENCOUNTER_BEGIN_REQUEST, { id: armed.id });
+  return (
+    <ul className="space-y-2">
+      <li className="text-xs text-slate-400">Networks nearby: tap one to connect</li>
+      {networks.map((n) => (
+        <li key={n.ssid}>
+          <button onClick={join} className="flex w-full items-center justify-between rounded-lg bg-slate-800 px-3 py-2 text-left text-sm hover:bg-slate-700">
+            <span>
+              {n.secure ? "🔒" : "📶"} {n.ssid}
+            </span>
+            <span className="text-xs text-slate-400">{n.secure ? "Password" : "Open"}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Empty({ text }) {
   return <p className="mt-8 text-center text-sm text-slate-400">{text}</p>;
 }
@@ -86,6 +123,7 @@ const APP_BODY = {
   calls: <Feed app="calls" empty="No recent calls." action="📞 Answer" />,
   authenticator: <Empty text="No accounts added yet. Codes will appear here once you set up 2-step verification." />,
   map: <MapApp />,
+  wifi: <WifiApp />,
   buddy: <Empty text="Cyber Buddy is coming soon: ask it anything about staying safe online." />,
 };
 

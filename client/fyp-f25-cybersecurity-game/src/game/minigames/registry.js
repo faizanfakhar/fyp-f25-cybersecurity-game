@@ -8,8 +8,14 @@
 // and stops itself. ScenarioRunner sends that to the server.
 // ============================================================
 
+import RouterSetupGame from "./RouterSetupGame";
+import PasswordForgeGame from "./PasswordForgeGame";
+
 /** gameId → { sceneKey, Scene } */
-export const MINIGAMES = Object.freeze({});
+export const MINIGAMES = Object.freeze({
+  "router-setup": { sceneKey: "RouterSetupGame", Scene: RouterSetupGame },
+  "password-forge": { sceneKey: "PasswordForgeGame", Scene: PasswordForgeGame },
+});
 
 export const hasMiniGame = (gameId) => Boolean(MINIGAMES[gameId]);
 
@@ -19,6 +25,7 @@ export function launchMiniGame(worldScene, gameId, params = {}) {
   if (!entry) return false;
   const plugin = worldScene.scene;
   if (!plugin.get(entry.sceneKey)) plugin.add(entry.sceneKey, entry.Scene, false);
+  if (plugin.isActive(entry.sceneKey)) plugin.stop(entry.sceneKey);
   plugin.launch(entry.sceneKey, { gameId, params });
   plugin.bringToTop(entry.sceneKey);
   return true;

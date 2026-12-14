@@ -43,8 +43,8 @@ export default class ThirdPersonCamera {
    * Ease to a fixed viewpoint looking at a point (both THREE.Vector3).
    * The follow camera resumes, eased, after release().
    */
-  focus(position, lookAt) {
-    this.focused = { position: position.clone(), lookAt: lookAt.clone() };
+  focus(position, lookAt, { rate = 4 } = {}) {
+    this.focused = { position: position.clone(), lookAt: lookAt.clone(), rate };
     this.currentLook = this.currentLook ?? this.head.clone();
   }
 
@@ -80,7 +80,7 @@ export default class ThirdPersonCamera {
 
   update(dt) {
     if (this.focused) {
-      const t = damp(4, dt);
+      const t = damp(this.focused.rate, dt);
       this.camera.position.lerp(this.focused.position, t);
       this.currentLook.lerp(this.focused.lookAt, t);
       this.camera.lookAt(this.currentLook);

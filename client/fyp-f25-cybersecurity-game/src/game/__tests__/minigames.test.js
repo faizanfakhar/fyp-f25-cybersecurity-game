@@ -1,0 +1,95 @@
+import { describe, it, expect } from "vitest";
+import * as router from "../minigames/routerSetup";
+import * as forge from "../minigames/passwordForge";
+
+describe("Router Setup rules", () => {
+  const secureAll = (round) =>
+    round.settings.reduce((r, s) => (r.values[s.id] === s.secure ? r : router.choose(r, s.id, s.secure)), round);
+
+  it("levels add settings and cut time", () => {
+    const [a, b, c] = [1, 2, 3].map((l) => router.createRound(l));
+    expect([a.settings.length, b.settings.length, c.settings.length]).toEqual([4, 6, 8]);
+    expect(a.timeSec).toBeGreaterThan(c.timeSec);
+    expect(c.settings.some((s) => s.decoy)).toBe(true);
+  });
+
+  it("fills the device name", () => {
+    expect(router.createRound(1, { device: "Phone-Bilal" }).settings.map((s) => s.label)).toContain("Device: Phone-Bilal");
+  });
+
+  it("a perfect fast run scores near 1000, a slow clean one still passes", () => {
+    const r = secureAll(router.createRound(2));
+    expect(router.isSecured(r)).toBe(true);
+    expect(r.mistakes).toBe(0);
+    expect(router.scoreRound(r, 90)).toBe(1000);
+    expect(router.scoreRound(r, 1)).toBeGreaterThanOrEqual(600);
+  });
+
+  it("insecure picks are mistakes; touching a decoy is one too", () => {
+    let r = router.createRound(3);
+    r = router.choose(r, "encryption", "open");
+    r = router.choose(r, "firewall", "off");
+    expect(r.mistakes).toBe(2);
+    r = secureAll(r);
+    expect(router.scoreRound(r, 0.0001)).toBeLessThan(router.scoreRound(secureAll(router.createRound(3)), 0.0001));
+  });
+
+  it("running out of time never passes", () => {
+    const r = secureAll(router.createRound(1));
+    expect(router.scoreRound(r, 0)).toBeLessThan(600);
+    expect(router.scoreRound(router.createRound(1), 0)).toBe(0);
+  });
+
+  it("ignores unknown settings and options", () => {
+    const r = router.createRound(1);
+    expect(router.choose(r, "nope", "x")).toBe(r);
+    expect(router.choose(r, "wps", "maybe")).toBe(r);
+  });
+});
+
+describe("Password Forge estimate", () => {
+  it("common, leet and profile passwords are cracked instantly", () => {
+    for (const pw of ["password123", "P@ssw0rd", "Pakistan123", "Ayesha1999", "mano!", "qwerty"]) {
+      expect(forge.crackSeconds(pw), pw).toBe(0);
+      expect(forge.formatDuration(forge.crackSeconds(pw))).toBe("instantly");
+    }
+  });
+
+  it("length beats symbols", () => {
+    const short = forge.crackSeconds("Tq7#kz");
+    const passphrase = forge.crackSeconds("violet tractor monsoon pillow");
+    expect(passphrase).toBeGreaterThan(short * 1e6);
+  });
+
+  it("sequences, repeats and years count for little", () => {
+    expect(forge.estimateBits("abcdefgh")).toBeLessThan(forge.estimateBits("hqzmtrwa") / 3);
+    expect(forge.estimateBits("aaaaaaaaaaaa")).toBeLessThan(10);
+    expect(forge.estimateBits("kite2024")).toBeLessThan(forge.estimateBits("kitehgfr"));
+  });
+
+  it("formats durations", () => {
+    expect(forge.formatDuration(0.5)).toBe("instantly");
+    expect(forge.formatDuration(90)).toBe("1 minute");
+    expect(forge.formatDuration(3 * 3600)).toBe("3 hours");
+    expect(forge.formatDuration(5 * 365.25 * 86400)).toBe("5 years");
+    expect(forge.formatDuration(1e30)).toBe("millions of years");
+  });
+
+  it("tryForge rejects weak and reused passwords by level", () => {
+    const strong = "violet tractor monsoon pillow";
+    expect(forge.tryForge("Ayesha2024!", [], 1).reason).toBe("profile");
+    expect(forge.tryForge("Tq7#kz", [], 2).reason).toBe("weak");
+    expect(forge.tryForge(strong, [strong], 2).reason).toBe("reused");
+    expect(forge.tryForge(strong, [], 3).ok).toBe(true);
+    expect(forge.tryForge("Tq7#kzW9", [], 1).reason).toBe("weak"); // ~4 days
+    expect(forge.tryForge("Tq7#kzW9pL", [], 1).ok).toBe(true); // ~100 years
+  });
+
+  it("scores: win ≥ 600, fewer rejects and more time score higher, lose < 600", () => {
+    const base = { forged: 2, accounts: 2, timeSec: 90 };
+    expect(forge.scoreRound({ ...base, rejects: 0, timeLeftSec: 90 })).toBe(1000);
+    expect(forge.scoreRound({ ...base, rejects: 10, timeLeftSec: 1 })).toBeGreaterThanOrEqual(600);
+    expect(forge.scoreRound({ ...base, rejects: 3, timeLeftSec: 40 })).toBeLessThan(forge.scoreRound({ ...base, rejects: 0, timeLeftSec: 40 }));
+    expect(forge.scoreRound({ ...base, forged: 1, rejects: 0, timeLeftSec: 0 })).toBe(250);
+  });
+});

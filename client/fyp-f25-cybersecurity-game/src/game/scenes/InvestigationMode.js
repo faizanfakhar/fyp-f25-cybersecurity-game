@@ -27,6 +27,19 @@ const FLAGGED = 0xef4444;
 const VIEW = new THREE.Vector3(-1.2, 1.7, 3.4);
 const LOOK = new THREE.Vector3(0.3, 1.25, 0);
 
+/**
+ * How far to frame a set of hotspot offsets: scale 1 for an ATM-sized
+ * spread (~1.5 m), down to 0.4 for something hand-sized. Pure, tested.
+ * @param {number[][]} offsets
+ */
+export function framing(offsets) {
+  if (!offsets.length) return { scale: 1, centerY: LOOK.y };
+  const c = [0, 1, 2].map((i) => offsets.reduce((a, o) => a + o[i], 0) / offsets.length);
+  const extent = Math.max(...offsets.map((o) => Math.hypot(o[0] - c[0], o[1] - c[1], o[2] - c[2])));
+  const scale = Math.min(1, Math.max(0.4, (extent * 2) / 1.5));
+  return { scale, centerY: c[1] };
+}
+
 export default class InvestigationMode {
   /**
    * @param {import('./WorldScene').default} scene
@@ -47,7 +60,14 @@ export default class InvestigationMode {
     );
     const toWorld = (v) => v.clone().applyMatrix4(frame);
 
-    const geometry = new THREE.SphereGeometry(0.06, 16, 12);
+    // Frame small objects (a parking meter) closer than big ones (an ATM):
+    // scale the camera offset by how spread out the hotspots are.
+    const { scale, centerY } = framing(hotspots.map((h) => h.offset));
+    const view = new THREE.Vector3(VIEW.x * scale, centerY + (VIEW.y - LOOK.y) * scale, VIEW.z * scale);
+    const look = new THREE.Vector3(LOOK.x * scale, centerY, 0);
+    this.pickRadius = 0.12 * Math.max(scale, 0.5);
+
+    const geometry = new THREE.SphereGeometry(0.06 * Math.max(scale, 0.5), 16, 12);
     hotspots.forEach((h, i) => {
       const pos = toWorld(new THREE.Vector3(...h.offset));
       const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color: IDLE, depthTest: false, transparent: true }));
@@ -56,9 +76,9 @@ export default class InvestigationMode {
       mesh.userData.hotspotId = h.id;
       // A number, not the label: hotspots can be a hand apart, and the
       // panel lists the same numbers with their names.
-      const label = makeLabel(String(i + 1), { height: 0.09 });
+      const label = makeLabel(String(i + 1), { height: 0.09 * Math.max(scale, 0.5) });
       label.material.depthTest = false;
-      label.position.set(pos.x + 0.11, pos.y + 0.03, pos.z);
+      label.position.set(pos.x + 0.11 * Math.max(scale, 0.5), pos.y + 0.03, pos.z);
       label.renderOrder = 10;
       this.group.add(mesh, label);
       this.markers.push(mesh);
@@ -69,7 +89,7 @@ export default class InvestigationMode {
     // Hide the player: it stands between the camera and the object.
     this.playerWasVisible = scene.player.object.visible;
     scene.player.object.visible = false;
-    scene.followCam.focus(toWorld(VIEW), toWorld(LOOK));
+    scene.followCam.focus(toWorld(view), toWorld(look));
 
     this.raycaster = new THREE.Raycaster();
     this.onPointerDown = (e) => this.pick(e);
@@ -92,7 +112,7 @@ export default class InvestigationMode {
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.scene.third.camera);
     // Generous hit area: test against slightly larger spheres.
-    const hit = this.markers.find((m) => this.raycaster.ray.distanceToPoint(m.position) < 0.12);
+    const hit = this.markers.find((m) => this.raycaster.ray.distanceToPoint(m.position) < this.pickRadius);
     if (hit) EventBus.emit(EVENTS.HOTSPOT_TOGGLE, { id: hit.userData.hotspotId });
   }
 

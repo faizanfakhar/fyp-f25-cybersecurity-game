@@ -49,11 +49,22 @@ export const HOME = {
     // Study corner (right back).
     workstation(api, 4.5, -3.9, 0, { screen: LAPTOP });
     api.interact({ id: "laptop", label: "laptop", verb: "Use", x: 4.5, y: 0.8, z: -3.5, radius: 1.7,
-      data: { description: "Your laptop. Updates waiting, passwords to sort out — later." } });
+      data: { description: "Your laptop. Nothing new on the news site." } });
+    // Scenario staging: a flashing pop-up (#3) or the sign-up page (#4) on the screen.
+    api.stage("laptop-popup", {
+      parts: box([0.42, 0.26, 0.02], [0, 0, 0], 0xdc2626, { emissive: 0xdc2626 }),
+      label: "⚠ UPDATE NOW!", labelBg: "rgba(185, 28, 28, 0.95)",
+    }, 4.5, 1.15, -3.75);
+    api.stage("laptop-signup", {
+      parts: box([0.42, 0.26, 0.02], [0, 0, 0], 0x2563eb, { emissive: 0x2563eb }),
+      label: "🔑 Create account", labelBg: "rgba(29, 78, 216, 0.95)",
+    }, 4.5, 1.15, -3.75);
     api.place(SHELF, 6.6, -1.2, -HALF_PI, { collide: [1.2, 1.8, 0.4] });
     api.place(ROUTER, 6.55, -1.2, -HALF_PI, { y: 1.8 });
     api.interact({ id: "router", label: "Wi-Fi router", verb: "Inspect", x: 6.3, y: 1.4, z: -1.2, radius: 1.8,
-      data: { description: "The Wi-Fi router still has the sticker password and default admin login." } });
+      data: { description: "The Wi-Fi router. Its lights blink steadily." } });
+    // #1: a blinking alert over the router while an unknown device is on it.
+    api.stage("router-alert", { label: "⚠ Unknown device", labelBg: "rgba(217, 119, 6, 0.95)" }, 6.4, 1.95, -1.2);
 
     // Bedroom corner (left front) and kitchen counter (right front).
     api.place(BED, -5.4, 3.1, HALF_PI, { collide: [1.6, 0.9, 2.1] });

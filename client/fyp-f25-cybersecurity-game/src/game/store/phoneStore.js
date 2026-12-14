@@ -12,6 +12,7 @@ export const PHONE_APPS = Object.freeze([
   { id: "calls", name: "Calls", icon: "📞" },
   { id: "authenticator", name: "Authenticator", icon: "🔐" },
   { id: "map", name: "Map", icon: "🗺️" },
+  { id: "wifi", name: "Wi-Fi", icon: "📶" },
   { id: "buddy", name: "Cyber Buddy", icon: "🤖" },
 ]);
 

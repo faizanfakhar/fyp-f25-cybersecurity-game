@@ -12,7 +12,8 @@
 // ============================================================
 
 import WorldScene from "./WorldScene";
-import { StaticBatch } from "./kit/props";
+import * as THREE from "three";
+import { StaticBatch, makeLabel } from "./kit/props";
 import { DESK, CHAIR, MONITOR, LAPTOP, SOFA, BED, SHELF, PLANT, PERSON } from "./kit/prefabs";
 import { cloneModel, hasModel, getModel, instancedModel } from "../assets/ModelLibrary";
 import { MODEL } from "../assets/manifest";
@@ -126,6 +127,21 @@ export default class InteriorScene extends WorldScene {
       interact: (item) => this.addInteractable({ ...item, id: `${this.layout.id}:${item.id}` }),
       collider: (x, y, z, w, h, d) => this.addCollider(x, y, z, w, h, d),
       solid: (x, y, z, w, h, d, color) => this.addSolid(x, y, z, w, h, d, color),
+      /**
+       * A staging prop shown only while an armed encounter lists `name` in
+       * staging.show: box parts and/or a floating label at (x, y, z).
+       */
+      stage: (name, { parts = [], label = null, labelBg } = {}, x, y, z, rotY = 0) => {
+        const group = new THREE.Group();
+        if (parts.length) group.add(new StaticBatch().add(parts, { rotY }).build());
+        if (label) {
+          const sprite = makeLabel(label, { bg: labelBg, height: 0.32 });
+          sprite.position.y = 0.35;
+          group.add(sprite);
+        }
+        group.position.set(x, y, z);
+        this.addStaging(name, group);
+      },
     };
   }
 

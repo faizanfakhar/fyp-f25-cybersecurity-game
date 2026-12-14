@@ -204,6 +204,8 @@ const stepTalk = (defence, talk, { nodeId, choiceId }) => {
  * Check a mini-game result summary for plausibility, then score it.
  * @param {number} serverElapsedMs time since the encounter began, measured by the server
  */
+const GREAT_RUN = 0.9;
+
 const evaluateMiniGame = (defence, result, serverElapsedMs) => {
   const limits = MINIGAMES[defence.gameId];
   if (!limits) return { error: "Unknown mini-game." };
@@ -222,9 +224,12 @@ const evaluateMiniGame = (defence, result, serverElapsedMs) => {
     last = e.t;
   }
   const blocked = score >= defence.passScore;
+  // A great run (90%+) earns the accuracy star: game scores include
+  // a time bonus, so a flawless player rarely hits exactly the max.
+  const great = score >= GREAT_RUN * limits.maxScore;
   return {
     blocked,
-    accuracy: Math.min(1, score / limits.maxScore),
+    accuracy: great ? 1 : Math.min(1, score / limits.maxScore),
     reveal: { score, passScore: defence.passScore, maxScore: limits.maxScore },
   };
 };

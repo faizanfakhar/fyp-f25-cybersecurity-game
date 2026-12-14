@@ -123,3 +123,14 @@ export function subscribeFlags(listener) {
     if (s.flagged !== prev.flagged) listener(s.flagged);
   });
 }
+
+/** listener(armedEncounter|null) whenever the armed encounter changes. */
+export function subscribeArmed(listener) {
+  return useEncounterStore.subscribe((s, prev) => {
+    if (s.armed !== prev.armed) listener(s.armed);
+  });
+}
+
+export function getArmed() {
+  return useEncounterStore.getState().armed;
+}

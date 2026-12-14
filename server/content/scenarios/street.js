@@ -59,9 +59,9 @@ module.exports = [
     parTimeSec: 70,
     staging: { trigger: "interact", target: "street:atm", show: ["atm-skimmer", "atm-loiterer"] },
     variants: [
-      { id: "morning", vars: { amount: "5,000", stranger: "a man in a grey cap" } },
-      { id: "lunch", vars: { amount: "10,000", stranger: "a woman on her phone" } },
-      { id: "evening", vars: { amount: "3,000", stranger: "a teenager with a backpack" } },
+      { id: "morning", vars: { amount: "5,000", stranger: "Man waiting close behind you" } },
+      { id: "lunch", vars: { amount: "10,000", stranger: "Man hovering at your shoulder" } },
+      { id: "evening", vars: { amount: "3,000", stranger: "Man standing too close" } },
     ],
     defence: {
       type: "I",
@@ -72,7 +72,7 @@ module.exports = [
         { id: "keypad", label: "Keypad", offset: [0, 1.05, 0.45], evidence: true, note: "The keypad sits higher than usual: an overlay records every PIN." },
         { id: "camera", label: "Panel above the screen", offset: [0, 1.75, 0.38], evidence: true, note: "A tiny pinhole in a stuck-on strip: a hidden camera aimed at the keypad." },
         { id: "screen", label: "Screen", offset: [0, 1.45, 0.4], evidence: false, note: "The screen is normal: skimmers rarely change it." },
-        { id: "stranger", label: "{{stranger}} close behind you", offset: [1.1, 1.6, 1.4], evidence: true, note: "Standing close enough to watch your PIN: shoulder surfing." },
+        { id: "stranger", label: "{{stranger}}", offset: [1.1, 1.6, 1.4], evidence: true, note: "Standing close enough to watch your PIN: shoulder surfing." },
       ],
       minEvidence: 2,
       decision: {
@@ -245,7 +245,7 @@ module.exports = [
       artefact: {
         kind: "wifi",
         from: "Wi-Fi networks nearby",
-        body: "🔒 {{real}}  (password on the café board)\n📶 {{fake}}  (open, strongest signal)\n🔒 PakNet-Home-77",
+        body: "🔒 {{real}}  (password from the staff)\n📶 {{fake}}  (open, strongest signal)\n🔒 PakNet-Home-77",
       },
       select: "many",
       minSafe: 1,

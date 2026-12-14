@@ -120,3 +120,11 @@ test("unlocks follow the location chain", () => {
   // A location with no scenarios yet is never complete, so nothing past it opens.
   assert.equal(r.isLocationComplete("mail", SCENARIOS, all), false);
 });
+
+test("a mini-game run of 90%+ counts as full accuracy", () => {
+  const d = { type: "M", gameId: "router-setup", passScore: 600 };
+  const run = (score) => r.evaluateMiniGame(d, { gameId: "router-setup", score, durationMs: 20000, events: [] }, 30000);
+  assert.equal(run(900).accuracy, 1);
+  assert.equal(run(899).accuracy, 0.899);
+  assert.equal(run(599).blocked, false);
+});
