@@ -19,6 +19,7 @@ import * as defaultApi from "../../services/apiService";
 import { useEncounterStore, ENCOUNTER_PHASE as P } from "../store/encounterStore";
 import { usePlayerStore } from "../store/playerStore";
 import { useWorldStore } from "../store/worldStore";
+import { useTutorialStore } from "../store/tutorialStore";
 import { usePhoneStore } from "../store/phoneStore";
 import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
 import { meterView, triggerMatches, triggerDelayMs, phoneNotification, advanceTalk } from "./scenarioRuntime";
@@ -70,9 +71,12 @@ export default class ScenarioRunner {
   // ── World state ────────────────────────────────────────────
   async refreshWorld() {
     try {
-      this.applyWorld(await this.api.fetchWorldState());
+      const world = await this.api.fetchWorldState();
+      this.applyWorld(world);
+      useTutorialStore.getState().decide(world.stars);
       this.patch({ online: true });
     } catch (err) {
+      useTutorialStore.getState().decide(undefined);
       this.goOffline(err);
     }
   }

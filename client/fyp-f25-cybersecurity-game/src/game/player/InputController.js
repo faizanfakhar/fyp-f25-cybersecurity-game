@@ -80,7 +80,7 @@ export default class InputController {
       this.releaseAll();
       // The phone and encounters release the pointer on purpose: not a pause.
       const status = getSessionStatus();
-      if (status !== SESSION_STATUS.PHONE && status !== SESSION_STATUS.ENCOUNTER) EventBus.emit(EVENTS.PAUSE);
+      if (![SESSION_STATUS.PHONE, SESSION_STATUS.ENCOUNTER, SESSION_STATUS.CUTSCENE].includes(status)) EventBus.emit(EVENTS.PAUSE);
     }
   }
 

@@ -3,6 +3,7 @@
 //   loading → ready (click to play) → playing ⇄ paused
 //                                     playing ⇄ phone
 //                                     playing ⇄ encounter
+//   ready → cutscene (new players' intro) → playing
 //   any → error
 // Only "playing" lets the player move; the phone, an encounter's
 // defence UI and the pause menu release the pointer and freeze input.
@@ -17,6 +18,7 @@ export const SESSION_STATUS = Object.freeze({
   PAUSED: "paused",
   PHONE: "phone",
   ENCOUNTER: "encounter",
+  CUTSCENE: "cutscene",
   ERROR: "error",
 });
 

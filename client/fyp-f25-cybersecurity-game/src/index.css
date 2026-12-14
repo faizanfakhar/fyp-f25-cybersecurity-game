@@ -23,3 +23,15 @@
 @media (prefers-reduced-motion: reduce) {
   .cyber-sense-edge { animation: none; opacity: 0.7; }
 }
+
+/* Intro captions fade in (Tutorial.jsx). */
+.intro-caption {
+  animation: intro-caption-in 0.8s ease-out both;
+}
+@keyframes intro-caption-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .intro-caption { animation: none; }
+}

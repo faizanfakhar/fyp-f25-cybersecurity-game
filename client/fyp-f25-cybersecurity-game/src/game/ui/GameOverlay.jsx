@@ -5,6 +5,9 @@
 // (dev only) the FPS counter.
 // ============================================================
 
+import { useTutorialStore } from "../store/tutorialStore";
+import { IntroOverlay, TutorialCoach, SkipTutorialButton } from "./Tutorial";
+import { startIntro } from "./tutorialActions";
 import { useNavigate } from "react-router-dom";
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
@@ -115,6 +118,8 @@ export default function GameOverlay() {
 
   // Must run inside the click so the browser accepts requestPointerLock().
   const play = () => EventBus.emit(EVENTS.RESUME_REQUEST);
+  // A new player's first click starts the intro instead (systems/tutorial.js).
+  const wantsIntro = useTutorialStore((s) => s.wanted && s.intro === "off");
   const quit = () => navigate("/dashboard");
 
   return (
@@ -130,6 +135,8 @@ export default function GameOverlay() {
       )}
       <InteractPrompt onTap={() => EventBus.emit(EVENTS.INTERACT_REQUEST)} />
       <Toast />
+      <TutorialCoach />
+      <IntroOverlay />
       <Phone />
       {inWorld && <EncounterOverlay />}
 
@@ -142,11 +149,11 @@ export default function GameOverlay() {
               <ControlsHelp />
             </div>
             <button
-              onClick={play}
+              onClick={wantsIntro ? startIntro : play}
               autoFocus
               className="w-full rounded-lg bg-sky-500 py-2.5 font-semibold text-slate-950 hover:bg-sky-400"
             >
-              Click to play
+              {wantsIntro ? "Start" : "Click to play"}
             </button>
             <button onClick={quit} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
               Back to dashboard
@@ -175,6 +182,7 @@ export default function GameOverlay() {
             <button onClick={quit} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
               Quit to dashboard
             </button>
+            <SkipTutorialButton />
             {import.meta.env.DEV && <DevUnlock />}
           </Panel>
         </div>
