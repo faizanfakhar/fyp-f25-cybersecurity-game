@@ -110,13 +110,9 @@ test("catalogue reports locked / unlocked / passed", async () => {
   seedUser({ completedMissionIds: ["tutorial"], missionBest: { tutorial: 150 } });
   const list = await svc.listMissionsForUser(UID);
   const by = Object.fromEntries(list.map((m) => [m.id, m]));
-  // Retired missions are not in the catalogue (their history is kept).
-  for (const id of ["tutorial", "phishing", "banking"]) assert.equal(by[id], undefined);
-  assert.equal(list[0].id, "corporate");
-  assert.equal(by.corporate.status, "unlocked");
-  assert.equal(by.healthcare.status, "locked");
-  assert.deepEqual(by.healthcare.lockedBy, ["corporate"]);
-  assert.equal(JSON.stringify(list).includes("correctOptionId"), false);
+  // Every mission is retired (Phase 6): the catalogue is empty, history is kept.
+  for (const id of ["tutorial", "phishing", "banking", "corporate", "healthcare"]) assert.equal(by[id], undefined);
+  assert.deepEqual(list, []);
 });
 
 test("a perfect fast run passes, scores, and unlocks the next mission", async () => {
@@ -124,11 +120,11 @@ test("a perfect fast run passes, scores, and unlocks the next mission", async ()
   assert.equal(result.passed, true);
   assert.equal(result.percentage, 100);
   assert.ok(result.score > 0);
-  assert.equal(result.unlockedMissionId, "healthcare");
+  // Healthcare is retired, so passing Corporate no longer unlocks a catalogue mission.
+  assert.equal(result.unlockedMissionId ?? null, null);
   assert.deepEqual(user().completedMissionIds, ["corporate"]);
   assert.equal(user().totalScore, result.score);
   assert.equal(user().missionsCompleted, 1);
-  assert.equal((await svc.startAttempt(UID, "healthcare")).mission.id, "healthcare");
 });
 
 test("failing keeps the next mission locked but records the best score", async () => {

@@ -12,6 +12,8 @@ const SOURCES = {
   street: require("./street"),
   mail: require("./mail"),
   bank: require("./bank"),
+  office: require("./office"),
+  hospital: require("./hospital"),
 };
 
 function loadScenarios(sources = SOURCES) {

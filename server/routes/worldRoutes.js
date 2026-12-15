@@ -38,6 +38,7 @@ const miniGameSchema = z
       .max(2000)
       .default([]),
     picks: z.array(id).max(20).optional(), // Red-Flag Hunt: segments marked (scored on the server)
+    pairs: z.array(z.object({ flaw: id, fix: id }).strict()).max(12).optional(), // Patch Rush: flaw → fix (scored on the server)
   })
   .strict();
 

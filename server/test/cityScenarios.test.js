@@ -83,3 +83,37 @@ test("loader rejects a scenario filed under the wrong location", () => {
 test("loader rejects duplicate ids", () => {
   assert.throws(() => loadScenarios({ home: [decision(), decision()] }), /Duplicate/);
 });
+
+test("Nexus Corp holds 17–20 and City Hospital 21–24 with the four Phase 6 mini-games", () => {
+  const at = (loc) => SCENARIOS.filter((s) => s.location === loc).map((s) => s.number).sort((a, b) => a - b);
+  assert.deepEqual(at("office"), [17, 18, 19, 20]);
+  assert.deepEqual(at("hospital"), [21, 22, 23, 24]);
+  const games = SCENARIOS.filter((s) => s.defence.type === "M").map((s) => s.defence.gameId);
+  for (const g of ["log-detective", "packet-firewall", "network-isolator", "patch-rush"]) assert.ok(games.includes(g), g);
+});
+
+const byId = (id) => copy(SCENARIOS.find((s) => s.id === id));
+
+test("log lines must be time|level|source|user|event in every variant", () => {
+  const s = byId("office-siem-triage");
+  s.variants[2].vars.l4 = "10:05:00|info|opened the handbook";
+  assert.ok(issues(s).some((m) => m.includes("line-4")));
+  const t = byId("office-siem-triage");
+  t.defence.hunt.kind = "email";
+  assert.ok(issues(t).some((m) => m.includes("logs")));
+});
+
+test("Patch Rush content: every flaw needs a known fix, distinct ids, and enough fixes", () => {
+  let s = byId("hospital-pump-firmware");
+  s.defence.match.flaws[0].fix = "nowhere";
+  assert.ok(issues(s).some((m) => m.includes("Unknown fix")));
+  s = byId("hospital-pump-firmware");
+  s.defence.match.fixes = s.defence.match.fixes.slice(0, 3);
+  assert.ok(issues(s).some((m) => m.includes("Unknown fix") || m.includes("every flaw")));
+  s = byId("hospital-pump-firmware");
+  delete s.defence.match;
+  assert.ok(issues(s).some((m) => m.includes("match content")));
+  s = byId("office-brute-force");
+  s.defence.match = byId("hospital-pump-firmware").defence.match;
+  assert.ok(issues(s).some((m) => m.includes("Only matching games")));
+});

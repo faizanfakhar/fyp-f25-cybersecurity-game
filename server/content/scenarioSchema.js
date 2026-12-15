@@ -179,11 +179,12 @@ const artefactSchema = z.object({
   body: text(1200),
 });
 
-// An in-world screen: one of the legacy mission viewers (EmailViewer /
-// WebPageViewer) fed with a view object, e.g. a converted mission item.
+// An in-world screen: one of the legacy mission viewers (EmailViewer,
+// WebPageViewer, SiemViewer, AccessViewer) fed with a view object,
+// e.g. a converted mission item.
 const screenValue = z.union([z.string().max(1500), z.boolean(), z.array(z.string().max(200)).max(8), z.null()]);
 const screenSchema = z.object({
-  kind: z.enum(["email", "webpage"]),
+  kind: z.enum(["email", "webpage", "siem", "access"]),
   view: z.record(z.string(), screenValue),
 });
 
@@ -228,7 +229,14 @@ const talkNodeSchema = z.object({
 
 const talkDefence = z.object({
   type: z.literal("T"),
-  caller: z.object({ name: text(80), role: text(80), voiceNote: z.boolean().default(false) }),
+  // voiceNote: a recorded message (#12); video: a video call with a
+  // stylised avatar whose glitches are the red flags (#20).
+  caller: z.object({
+    name: text(80),
+    role: text(80),
+    voiceNote: z.boolean().default(false),
+    video: z.boolean().default(false),
+  }),
   start: slug,
   nodes: z.record(slug, talkNodeSchema),
 });
@@ -263,11 +271,14 @@ const miniGameDefence = z.object({
   prompt: text(300),
   params: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).default({}),
   passScore: z.number().int().min(1),
-  // Red-Flag Hunt content: a screen cut into segments; the player marks the
-  // warning signs. `flag` / `why` stay on the server (scored there).
+  // Shown before the game starts (e.g. the SIEM alert on the SOC desk, #18).
+  screen: screenSchema.optional(),
+  // Red-Flag Hunt / Log Detective content: a screen (or a log) cut into
+  // segments; the player marks the warning signs. `flag` / `why` stay on
+  // the server (scored there). Log lines are "time|level|source|user|event".
   hunt: z
     .object({
-      kind: z.enum(["email", "webpage"]),
+      kind: z.enum(["email", "webpage", "logs"]),
       header: z.record(z.string(), z.string().max(300)),
       segments: z
         .array(z.object({ id: slug, text: text(400), flag: z.boolean(), why: text(200).optional() }))
@@ -275,7 +286,21 @@ const miniGameDefence = z.object({
         .max(16),
     })
     .optional(),
+  // Patch Rush content: flaws to match with fixes. Which fix belongs to
+  // which flaw (`fix`, `why`) stays on the server; fixes may include decoys.
+  match: z
+    .object({
+      flaws: z
+        .array(z.object({ id: slug, device: text(60), text: text(200), fix: slug, why: text(200) }))
+        .min(3)
+        .max(8),
+      fixes: z.array(z.object({ id: slug, text: text(160) })).min(3).max(10),
+    })
+    .optional(),
 });
+
+/** Mini-games whose answer key stays on the server, and the content each needs. */
+const SERVER_SCORED = { "red-flag-hunt": "hunt", "log-detective": "hunt", "patch-rush": "match" };
 
 // show: staging props the scene reveals while this encounter is armed
 // (e.g. "usb-stick", "qr-sticker"); the scene owns what each one looks like.
@@ -357,16 +382,41 @@ const cityScenarioSchema = z
       checkOptions(d.options, ["defence", "options"], d.minSafe);
       if (d.select === "one" && d.minSafe > 1) issue(["defence", "minSafe"], "Single choice allows minSafe 1 only.");
     }
-    if (d.type === "M" && d.gameId === "red-flag-hunt") {
-      if (!d.hunt) issue(["defence", "hunt"], "Red-Flag Hunt needs hunt content.");
+    if (d.type === "M" && SERVER_SCORED[d.gameId] === "hunt") {
+      if (!d.hunt) issue(["defence", "hunt"], `${d.gameId} needs hunt content.`);
       else {
         unique(d.hunt.segments.map((g) => g.id), ["defence", "hunt", "segments"]);
         const flags = d.hunt.segments.filter((g) => g.flag);
         if (flags.length < 2) issue(["defence", "hunt", "segments"], "Needs at least two warning signs.");
         if (flags.length === d.hunt.segments.length) issue(["defence", "hunt", "segments"], "Needs some harmless segments too.");
         flags.forEach((g) => !g.why && issue(["defence", "hunt", "segments", g.id], "A warning sign needs a why."));
+        if (d.gameId === "log-detective" && d.hunt.kind !== "logs") issue(["defence", "hunt", "kind"], "Log Detective needs kind \"logs\".");
+        if (d.hunt.kind === "logs") {
+          // Checked as each variant renders it: lines are usually one {{var}}.
+          s.variants.forEach((v, vi) => {
+            d.hunt.segments.forEach((g) => {
+              const line = g.text.replace(/\{\{(\w+)\}\}/g, (_, name) => v.vars[name] ?? "");
+              if (line.split("|").length !== 5) issue(["variants", vi, "vars"], `Line ${g.id} is not time|level|source|user|event.`);
+            });
+          });
+        }
       }
     }
+    if (d.type === "M" && SERVER_SCORED[d.gameId] === "match") {
+      if (!d.match) issue(["defence", "match"], `${d.gameId} needs match content.`);
+      else {
+        unique(d.match.flaws.map((f) => f.id), ["defence", "match", "flaws"]);
+        unique(d.match.fixes.map((f) => f.id), ["defence", "match", "fixes"]);
+        const fixIds = new Set(d.match.fixes.map((f) => f.id));
+        d.match.flaws.forEach((f, i) => {
+          if (!fixIds.has(f.fix)) issue(["defence", "match", "flaws", i, "fix"], `Unknown fix "${f.fix}".`);
+          if (d.match.flaws.some((o) => o.id === f.fix)) issue(["defence", "match", "flaws", i, "fix"], "Fix ids must differ from flaw ids.");
+        });
+        if (d.match.fixes.length < d.match.flaws.length) issue(["defence", "match", "fixes"], "Needs a fix for every flaw.");
+      }
+    }
+    if (d.type === "M" && d.hunt && SERVER_SCORED[d.gameId] !== "hunt") issue(["defence", "hunt"], "Only hunt games take hunt content.");
+    if (d.type === "M" && d.match && SERVER_SCORED[d.gameId] !== "match") issue(["defence", "match"], "Only matching games take match content.");
     if (d.type === "I") {
       unique(d.hotspots.map((h) => h.id), ["defence", "hotspots"]);
       const evidence = d.hotspots.filter((h) => h.evidence).length;
@@ -408,5 +458,6 @@ const cityScenarioSchema = z
 module.exports.CITY_ATTACK_TYPES = CITY_ATTACK_TYPES;
 module.exports.DEFENCE_TYPES = DEFENCE_TYPES;
 module.exports.LOCATION_IDS = LOCATION_IDS;
+module.exports.SERVER_SCORED = SERVER_SCORED;
 module.exports.UPGRADES = UPGRADES;
 module.exports.cityScenarioSchema = cityScenarioSchema;

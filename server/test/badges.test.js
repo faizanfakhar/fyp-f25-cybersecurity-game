@@ -20,7 +20,11 @@ test("mission-set badges follow the passed missions", () => {
   assert.ok(at(["healthcare"]).includes("patient_protector"));
   assert.ok(at([], 1000).includes("cyber_defender"));
   assert.equal(at([], 999).includes("cyber_defender"), false);
-  assert.ok(at(MISSION_LIST.map((m) => m.id)).includes("full_clearance"));
+  // Every mission is retired, so nobody earns Full Clearance just by having
+  // passed "all" of an empty catalogue.
+  assert.equal(MISSION_LIST.length, 0);
+  assert.equal(at([]).includes("full_clearance"), false);
+  assert.equal(at(["phishing", "banking", "corporate", "healthcare"]).includes("full_clearance"), false);
 });
 
 test("perfect_run ignores the tutorial; speed_demon needs 75% of the bonus", () => {

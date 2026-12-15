@@ -17,7 +17,10 @@
 // `retired` missions are left out of the catalogue (MISSION_LIST) but
 // kept so old attempts, scores and badges still resolve. Retired so far:
 // tutorial (Phase 4: the in-world tutorial replaces it); phishing and
-// banking (Phase 5: their items are now CyberCity scenarios #10 and #13).
+// banking (Phase 5: their items are now CyberCity scenarios #10 and #13);
+// corporate and healthcare (Phase 6: #17's SIEM log and #21's records
+// screens). All five are retired, so the catalogue is empty: CyberCity
+// is the game, and this file only serves old attempts.
 // ============================================================
 
 const PHISHING_OPTIONS = [
@@ -440,6 +443,7 @@ The Nimbus Mail accounts team`,
     estMinutes: 12,
     skills: ["Log Analysis", "Intrusion Detection", "Incident Response"],
     unlockAfter: [],
+    retired: true,
     passPercent: 70,
     pointsPerItem: 100,
     speedBonusMax: 25,
@@ -585,6 +589,7 @@ The Nimbus Mail accounts team`,
     estMinutes: 15,
     skills: ["Access Control", "HIPAA Compliance", "Data Protection"],
     unlockAfter: ["corporate"],
+    retired: true,
     passPercent: 70,
     pointsPerItem: 100,
     speedBonusMax: 25,

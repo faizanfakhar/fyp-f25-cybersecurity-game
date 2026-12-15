@@ -118,9 +118,13 @@ test("unlocks follow the location chain", () => {
   assert.deepEqual(r.unlockedLocations(SCENARIOS, homeOnly), ["home", "street"]);
   const upToMail = SCENARIOS.filter((s) => ["home", "street", "mail"].includes(s.location)).map((s) => s.id);
   assert.deepEqual(r.unlockedLocations(SCENARIOS, upToMail), ["home", "street", "mail", "bank"]);
-  assert.deepEqual(r.unlockedLocations(SCENARIOS, all), ["home", "street", "mail", "bank", "office"]);
-  // A location with no scenarios yet is never complete, so nothing past it opens.
-  assert.equal(r.isLocationComplete("office", SCENARIOS, all), false);
+  const upToBank = SCENARIOS.filter((s) => ["home", "street", "mail", "bank"].includes(s.location)).map((s) => s.id);
+  assert.deepEqual(r.unlockedLocations(SCENARIOS, upToBank), ["home", "street", "mail", "bank", "office"]);
+  const upToOffice = [...upToBank, ...SCENARIOS.filter((s) => s.location === "office").map((s) => s.id)];
+  assert.deepEqual(r.unlockedLocations(SCENARIOS, upToOffice), ["home", "street", "mail", "bank", "office", "hospital"]);
+  assert.deepEqual(r.unlockedLocations(SCENARIOS, all), ["home", "street", "mail", "bank", "office", "hospital", "plant"]);
+  // A location with no scenarios yet (the Power Plant until Phase 7) is never complete.
+  assert.equal(r.isLocationComplete("plant", SCENARIOS, all), false);
 });
 
 test("a mini-game run of 90%+ counts as full accuracy", () => {
@@ -151,4 +155,35 @@ test("Red-Flag Hunt scoring: hits minus half per false alarm", () => {
   assert.equal(r.scoreHunt(hunt, ["a"]).score, 500);
   assert.equal(r.scoreHunt(hunt, ["a", "b", "c"]).score, 750);
   assert.equal(r.scoreHunt(hunt, ["c", "d"]).score, 0);
+});
+
+test("Patch Rush scoring: right pairs minus half per wrong one; the last pair for a flaw counts", () => {
+  const match = {
+    flaws: [{ id: "a", fix: "x" }, { id: "b", fix: "y" }, { id: "c", fix: "z" }, { id: "d", fix: "w" }],
+    fixes: [{ id: "x", text: "X" }, { id: "y", text: "Y" }, { id: "z", text: "Z" }, { id: "w", text: "W" }, { id: "q", text: "decoy" }],
+  };
+  const pairs = (list) => list.map(([flaw, fix]) => ({ flaw, fix }));
+  assert.equal(r.scoreMatch(match, pairs([["a", "x"], ["b", "y"], ["c", "z"], ["d", "w"]])).score, 1000);
+  assert.equal(r.scoreMatch(match, pairs([["a", "x"], ["b", "y"]])).score, 500);
+  assert.equal(r.scoreMatch(match, pairs([["a", "x"], ["b", "y"], ["c", "q"]])).score, 375);
+  assert.equal(r.scoreMatch(match, pairs([["a", "q"], ["b", "q"]])).score, 0);
+  assert.equal(r.scoreMatch(match, pairs([["a", "q"], ["a", "x"]])).score, 250);
+  const reveal = r.scoreMatch(match, pairs([["a", "y"]]));
+  assert.deepEqual(reveal.flaws[0], { id: "a", device: undefined, text: undefined, why: undefined, fix: "X", chosen: "Y", correct: false });
+});
+
+test("Phase 6 public payloads: screens and calls pass through, answer keys don't", () => {
+  const render = (id) => r.renderScenario(SCENARIO_BY_ID[id], SCENARIO_BY_ID[id].variants[0].id);
+  const brute = r.publicDefence(render("office-brute-force"));
+  assert.equal(brute.screen.kind, "siem");
+  assert.match(brute.screen.view.summary, /failed logins/);
+  assert.equal("passScore" in brute, false);
+  const records = r.publicDefence(render("hospital-celebrity-record"));
+  assert.equal(records.screen.kind, "access");
+  assert.equal(JSON.stringify(records).includes("\"safe\""), false);
+  const call = r.publicDefence(render("office-deepfake-ceo"));
+  assert.equal(call.caller.video, true);
+  const patch = r.publicDefence(render("hospital-pump-firmware"));
+  const sorted = [...patch.match.fixes].map((f) => f.id).sort();
+  assert.deepEqual(patch.match.fixes.map((f) => f.id), sorted); // sorted by id, not authored order
 });

@@ -16,10 +16,12 @@ const MINIGAMES = Object.freeze({
   // (the client's score is ignored); recovery is a 3-step timed run.
   "red-flag-hunt": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
   "ransomware-recovery": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
-  "log-detective": { ...DEFAULT_LIMITS },
-  "packet-firewall": { ...DEFAULT_LIMITS },
-  "network-isolator": { ...DEFAULT_LIMITS },
-  "patch-rush": { ...DEFAULT_LIMITS },
+  // Phase 6: Log Detective and Patch Rush are scored here (picks / pairs);
+  // Packet Firewall sends one event per packet decision, so more events.
+  "log-detective": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
+  "packet-firewall": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
+  "network-isolator": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
+  "patch-rush": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
   "segment-the-plant": { ...DEFAULT_LIMITS },
 });
 

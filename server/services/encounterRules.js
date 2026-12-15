@@ -120,8 +120,16 @@ const publicDefence = (rendered) => {
         gameId: d.gameId,
         prompt: d.prompt,
         params: d.params,
+        screen: d.screen ?? null,
         // Segments only: which ones are warning signs is judged here.
         hunt: d.hunt ? { kind: d.hunt.kind, header: d.hunt.header, segments: d.hunt.segments.map(({ id, text }) => ({ id, text })) } : null,
+        // Flaws and fixes only, fixes sorted by id: which fix goes where is judged here.
+        match: d.match
+          ? {
+              flaws: d.match.flaws.map(({ id, device, text }) => ({ id, device, text })),
+              fixes: [...d.match.fixes].sort((a, b) => a.id.localeCompare(b.id)).map(({ id, text }) => ({ id, text })),
+            }
+          : null,
       };
     default:
       throw new Error(`Unknown defence type ${d.type}`);
@@ -238,6 +246,36 @@ const scoreHunt = (hunt, picks = []) => {
   };
 };
 
+/**
+ * Patch Rush is scored on the server from the pairs the player made:
+ * right pairs minus half a point per wrong one, over all flaws. A flaw
+ * paired twice counts once (the last pair wins).
+ */
+const scoreMatch = (match, pairs = []) => {
+  const chosen = new Map();
+  for (const p of pairs) chosen.set(p.flaw, p.fix);
+  let right = 0;
+  let wrong = 0;
+  for (const f of match.flaws) {
+    if (!chosen.has(f.id)) continue;
+    if (chosen.get(f.id) === f.fix) right += 1;
+    else wrong += 1;
+  }
+  const raw = (right - 0.5 * wrong) / match.flaws.length;
+  const fixText = Object.fromEntries(match.fixes.map((x) => [x.id, x.text]));
+  return {
+    score: Math.round(1000 * Math.min(1, Math.max(0, raw))),
+    right,
+    wrong,
+    flaws: match.flaws.map(({ id, device, text, fix, why }) => ({
+      id, device, text, why,
+      fix: fixText[fix],
+      chosen: chosen.has(id) ? fixText[chosen.get(id)] ?? null : null,
+      correct: chosen.get(id) === fix,
+    })),
+  };
+};
+
 const evaluateMiniGame = (defence, result, serverElapsedMs) => {
   const limits = MINIGAMES[defence.gameId];
   if (!limits) return { error: "Unknown mini-game." };
@@ -250,6 +288,15 @@ const evaluateMiniGame = (defence, result, serverElapsedMs) => {
     if (result.picks.some((id) => !defence.hunt.segments.some((g) => g.id === id))) return { error: "Unknown segment." };
     huntReveal = scoreHunt(defence.hunt, result.picks);
     score = huntReveal.score; // the client's own score is ignored
+  }
+  let matchReveal = null;
+  if (defence.match) {
+    if (!Array.isArray(result.pairs)) return { error: "Send the pairs you made." };
+    const flawIds = new Set(defence.match.flaws.map((f) => f.id));
+    const fixIds = new Set(defence.match.fixes.map((f) => f.id));
+    if (result.pairs.some((p) => !flawIds.has(p.flaw) || !fixIds.has(p.fix))) return { error: "Unknown flaw or fix." };
+    matchReveal = scoreMatch(defence.match, result.pairs);
+    score = matchReveal.score; // the client's own score is ignored
   }
   if (!Number.isInteger(score) || score < 0 || score > limits.maxScore) return { error: "Impossible score." };
   if (!Number.isFinite(durationMs) || durationMs < limits.minDurationMs || durationMs > limits.maxDurationMs) {
@@ -274,7 +321,8 @@ const evaluateMiniGame = (defence, result, serverElapsedMs) => {
       score,
       passScore: defence.passScore,
       maxScore: limits.maxScore,
-      ...(huntReveal ? { hunt: { hits: huntReveal.hits, falseAlarms: huntReveal.falseAlarms, segments: huntReveal.segments } } : {}),
+      ...(huntReveal ? { hunt: { kind: defence.hunt.kind, hits: huntReveal.hits, falseAlarms: huntReveal.falseAlarms, segments: huntReveal.segments } } : {}),
+      ...(matchReveal ? { match: { right: matchReveal.right, wrong: matchReveal.wrong, flaws: matchReveal.flaws } } : {}),
     },
   };
 };
@@ -389,6 +437,7 @@ module.exports = {
   evaluateMiniGame,
   evaluateRecovery,
   scoreHunt,
+  scoreMatch,
   isLocationComplete,
   locationProgress,
   meterDelta,

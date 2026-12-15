@@ -43,6 +43,8 @@ async function play(location, win = true, ms = 5000) {
       events: [{ t: 1000, type: "step" }],
       // Red-Flag Hunt is scored on the server from the marked segments.
       ...(d.hunt ? { picks: win ? d.hunt.segments.filter((g) => g.flag).map((g) => g.id) : [] } : {}),
+      // Patch Rush is scored on the server from the pairs made.
+      ...(d.match ? { pairs: win ? d.match.flaws.map((f) => ({ flaw: f.id, fix: f.fix })) : [] } : {}),
     });
   }
   if (defence.type === "I") {
@@ -260,4 +262,66 @@ test("mini-game results are refused for non mini-game encounters", async () => {
     svc.submitMiniGame(UID, encounter.id, { gameId: "router-setup", score: 1, durationMs: 20000, events: [] }),
     { status: 400 }
   );
+});
+
+test("Nexus Corp's four scenarios open City Hospital, whose four open the Power Plant", async () => {
+  const done = SCENARIOS.filter((s) => ["home", "street", "mail", "bank"].includes(s.location)).map((s) => s.id);
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { completed: done } });
+  let last;
+  for (let i = 0; i < 4; i += 1) last = await play("office", true);
+  assert.deepEqual(last.result.newlyUnlocked, ["hospital"]);
+  for (let i = 0; i < 4; i += 1) last = await play("hospital", true);
+  assert.deepEqual(last.result.newlyUnlocked, ["plant"]);
+});
+
+/** Serve scenarios at a location until `scenarioId` comes up, winning the others. */
+async function serve(location, scenarioId, before) {
+  const done = SCENARIOS.filter((s) => before.includes(s.location)).map((s) => s.id);
+  store.set(`users/${UID}`, { totalScore: 0, worldState: { completed: done } });
+  let { encounter } = await svc.nextEncounter(UID, location);
+  while (encounter.scenarioId !== scenarioId) {
+    await play(location, true);
+    ({ encounter } = await svc.nextEncounter(UID, location));
+  }
+  return encounter;
+}
+
+test("Patch Rush is scored on the server from the pairs; the fix key never reaches the browser", async () => {
+  const encounter = await serve("hospital", "hospital-pump-firmware", ["home", "street", "mail", "bank", "office"]);
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  const { match } = begun.defence;
+  assert.ok(match.flaws.every((f) => !("fix" in f) && !("why" in f)));
+  assert.equal(match.fixes.length, 7); // 5 real + 2 decoys
+  assert.equal(JSON.stringify(begun).includes("passScore"), false);
+  age(encounter.id, 30000);
+  const body = { gameId: "patch-rush", score: 1000, durationMs: 20000, events: [] };
+  await assert.rejects(svc.submitMiniGame(UID, encounter.id, body), { status: 400 }); // no pairs
+  await assert.rejects(svc.submitMiniGame(UID, encounter.id, { ...body, pairs: [{ flaw: "x", fix: "fw-update" }] }), { status: 400 });
+  // 3 right, 2 wrong: (3 − 1) / 5 → 400, a breach despite the claimed 1000.
+  const pairs = [
+    { flaw: "old-firmware", fix: "fw-update" },
+    { flaw: "default-pass", fix: "new-pass" },
+    { flaw: "flat-network", fix: "segment" },
+    { flaw: "plain-data", fix: "decoy-unplug" },
+    { flaw: "unsupported-os", fix: "decoy-sticker" },
+  ];
+  const out = await svc.submitMiniGame(UID, encounter.id, { ...body, pairs });
+  assert.equal(out.result.debrief.reveal.score, 400);
+  assert.equal(out.result.outcome, "breach");
+  const plain = out.result.debrief.reveal.match.flaws.find((f) => f.id === "plain-data");
+  assert.equal(plain.correct, false);
+  assert.match(plain.fix, /encrypted/);
+});
+
+test("Log Detective is scored on the server from the marked log lines", async () => {
+  const encounter = await serve("office", "office-siem-triage", ["home", "street", "mail", "bank"]);
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  assert.equal(begun.defence.hunt.kind, "logs");
+  assert.ok(begun.defence.hunt.segments.every((g) => !("flag" in g) && !("why" in g) && g.text.split("|").length === 5));
+  age(encounter.id, 30000);
+  const picks = ["line-2", "line-3", "line-5", "line-6", "line-8"];
+  const out = await svc.submitMiniGame(UID, encounter.id, { gameId: "log-detective", score: 0, durationMs: 20000, events: [], picks });
+  assert.equal(out.result.outcome, "blocked");
+  assert.equal(out.result.debrief.reveal.score, 1000);
+  assert.equal(out.result.debrief.reveal.hunt.kind, "logs");
 });

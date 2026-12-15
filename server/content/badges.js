@@ -31,7 +31,9 @@ const evaluateBadges = ({ user = {}, mission, result, wasPassed = false, hadFail
   if (passed.has("corporate")) earned.add("network_defender");
   if (passed.has("healthcare")) earned.add("patient_protector");
   if ((user.totalScore || 0) >= 1000) earned.add("cyber_defender");
-  if (MISSION_LIST.every((entry) => passed.has(entry.id))) earned.add("full_clearance");
+  // Every mission is retired now (Phase 6), so the catalogue is empty and
+  // "every mission" would be true for everyone: only a non-empty catalogue counts.
+  if (MISSION_LIST.length > 0 && MISSION_LIST.every((entry) => passed.has(entry.id))) earned.add("full_clearance");
 
   if (mission && result) {
     // The tutorial is too easy to count towards skill badges.
