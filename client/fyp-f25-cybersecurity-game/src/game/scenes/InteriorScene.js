@@ -22,6 +22,7 @@ import { locationById, doorPosition } from "./cityLayout";
 import { exitSpawn } from "../systems/transitions";
 import { followStep } from "../systems/npc";
 import { setObjective } from "../store/bridge";
+import { startHum } from "../systems/ambience";
 
 const WALL_T = 0.3;
 
@@ -103,6 +104,11 @@ export default class InteriorScene extends WorldScene {
     }
     this.third.scene.add(batch.build());
     setObjective(L.objective);
+    // Background sound (the Power Plant hums); stopped with the scene.
+    if (L.ambience === "hum") {
+      const stop = startHum();
+      this.animated.push({ update: () => {}, destroy: stop });
+    }
   }
 
   /** Small helper surface the layouts use. */
@@ -149,6 +155,20 @@ export default class InteriorScene extends WorldScene {
        * t counts seconds since the prop appeared (alarm lamps, screens
        * turning red one by one).
        */
+      /**
+       * A permanent object built from plain meshes (canvas screens, gauge
+       * dials): build({ THREE, makeLabel }) → { object, animate?(t, dt) }.
+       * Returns what build returned, so the layout can keep handles.
+       */
+      custom: (build) => {
+        const built = build({ THREE, makeLabel });
+        this.third.scene.add(built.object);
+        if (built.animate) {
+          let t = 0;
+          this.animated.push({ update: (dt) => built.animate((t += dt), dt) });
+        }
+        return built;
+      },
       stageCustom: (name, build) => {
         const { object, animate } = build({ THREE, makeLabel });
         this.addStaging(name, object);

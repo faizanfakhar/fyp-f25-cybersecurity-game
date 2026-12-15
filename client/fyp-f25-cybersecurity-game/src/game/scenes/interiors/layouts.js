@@ -14,6 +14,8 @@ import {
   HOSPITAL_BED, INFUSION_PUMP, BADGE_READER, HMI_CONSOLE, TURBINE,
   PIPE_RUN, GAUGE, PERSON, PALETTE as C,
 } from "../kit/prefabs";
+import * as THREE from "three";
+import { canvasPanel, drawOverview, drawAlarms, drawRepeater, makeGauge } from "../kit/hmi";
 
 const HALF_PI = Math.PI / 2;
 const box = (size, at, color, extra = {}) => [{ shape: "box", size, at, color, ...extra }];
@@ -282,27 +284,176 @@ export const PLANT_LAYOUT = {
   wall: 0xd6d3d1,
   trim: 0xca8a04,
   sky: 0x292524,
+  ambience: "hum",
   objective: "Badge in, then tour the control room and the plant hall.",
   build(api) {
+    // ── Gate: barrier posts and the badge reader by the entrance ──
     api.place(BADGE_READER, 2.4, 8.4, -HALF_PI, { collide: [0.3, 1.4, 0.3] });
     api.interact({ id: "badge-reader", label: "gate badge reader", verb: "Badge", x: 1.6, z: 8.4, radius: 1.5,
       data: { description: "Gate badge reader. Tailgaters follow staff through right here." } });
+    for (const x of [-1.9, 1.9]) api.place(box([0.25, 1.1, 0.25], [0, 0.55, 0], 0x1f2937), x, 7.4, 0, { collide: [0.25, 1.1, 0.25] });
+    api.place(box([1.4, 0.1, 0.1], [0, 1.0, 0], 0xfacc15), 2.6, 7.4); // raised barrier arm
+    api.place(box([1.4, 0.1, 0.1], [0, 1.0, 0], 0xfacc15), -2.6, 7.4);
 
-    // Control room (left back): consoles facing wall screens, glass partition.
-    for (const x of [-11, -6]) api.place(HMI_CONSOLE, x, -6.5, Math.PI, { collide: [2.4, 1.2, 0.9] });
+    // ── Control room (left back): HMI consoles facing the wall screens ──
+    for (const x of [-11, -6]) api.place(HMI_CONSOLE, x, -6.5, 0, { collide: [2.4, 1.2, 0.9] }); // operators face the wall screens
     for (const x of [-11, -6]) api.place(WALL_SCREEN(4, 2.2, 0x0e7490), x, -10.78, 0, { y: 2.6 });
-    api.solid(-8.5, 1.5, -2.8, 11, 3, 0.1, 0xbae6fd);
+    api.custom(() => {
+      const group = new THREE.Group();
+      const overview = canvasPanel(3.8, 2.0, drawOverview);
+      overview.position.set(-11, 2.6, -10.7);
+      const alarms = canvasPanel(3.8, 2.0, drawAlarms);
+      alarms.position.set(-6, 2.6, -10.7);
+      group.add(overview, alarms);
+      // Small repeaters on the consoles (tilted like the console screens).
+      for (const x of [-11, -6]) {
+        const rep = canvasPanel(2.0, 0.48, drawRepeater, { px: 384 });
+        rep.position.set(x, 1.25, -6.71); // on the console screen's face
+        rep.rotation.x = -0.25;
+        group.add(rep);
+      }
+      return { object: group };
+    });
+    api.solid(-8.5, 0.55, -2.8, 11, 1.1, 0.15, 0x64748b); // low wall: the control room stays visible from the hall
     api.interact({ id: "hmi", label: "control room HMI", verb: "Use", x: -8.5, z: -5.4, radius: 2.2,
-      data: { description: "HMI screens for the turbines and valves. One setpoint changed overnight." } });
+      data: { description: "HMI screens for the turbine and the cooling pump. Everything shows green." } });
+    api.place(CHAIR, -11, -5.6, Math.PI);
+    api.place(CHAIR, -6, -5.6, Math.PI);
 
-    // Plant hall (right): turbines, pipes and field gauges.
+    // #25: the plant engineer's desk, where the forwarded email waits.
+    workstation(api, -13.4, -4.6, HALF_PI);
+    api.place(PERSON, -12.2, -3.6, -HALF_PI);
+    api.interact({ id: "eng-desk", label: "engineer's desk", verb: "Check", x: -12.6, z: -4.6, radius: 1.8,
+      data: { description: "The plant engineer's desk. Nothing waiting right now." } });
+    api.stage("eng-email", { label: "📧 Forwarded: \"Is this real?\"", labelBg: "rgba(29, 78, 216, 0.95)" }, -13.4, 1.9, -4.6);
+
+    // #26: the network cabinet joining the office and plant networks.
+    api.place(SERVER_RACK, -14.3, 3.2, HALF_PI, { collide: [0.7, 2.0, 0.9] });
+    api.interact({ id: "network-cabinet", label: "network cabinet", verb: "Open", x: -13.2, z: 3.2, radius: 1.7,
+      data: { description: "Office and plant network switches share this cabinet." } });
+    api.stageCustom("cabinet-alert", ({ THREE: T, makeLabel }) => {
+      const group = new T.Group();
+      const leds = [0, 1, 2, 3].map((i) => {
+        const led = new T.Mesh(new T.BoxGeometry(0.02, 0.05, 0.12), new T.MeshBasicMaterial({ color: 0xf59e0b }));
+        led.position.set(-13.93, 1.3 + i * 0.18, 3.0 + (i % 2) * 0.25);
+        group.add(led);
+        return led;
+      });
+      const sign = makeLabel("⚠ Office traffic reaching control systems", { bg: "rgba(217, 119, 6, 0.95)", height: 0.3 });
+      sign.position.set(-14.0, 2.55, 3.2);
+      group.add(sign);
+      return { object: group, animate: (t) => leds.forEach((l, i) => l.material.color.setHex(Math.sin(t * 12 + i * 1.7) > 0 ? 0xf59e0b : 0x451a03)) };
+    });
+
+    // ── Plant hall (right): turbines, pipes and field gauges ──
     for (const z of [-6, 1]) api.place(TURBINE, 8, z, 0, { collide: [6.4, 3.2, 3] });
-    api.place(PIPE_RUN(26), 1.5, -10.2);
-    api.place(PIPE_RUN(12), 8, 5.5, 0, { scale: 1 });
+    api.place(PIPE_RUN(14), 7.6, -10.2); // over the hall only, clear of the control room screens
     for (const [x, z] of [[3.6, -6], [3.6, 1], [13.6, -2.5]]) api.place(GAUGE, x, z, -HALF_PI);
     api.interact({ id: "gauge", label: "field gauge", verb: "Read", x: 3.0, z: 1, radius: 1.7,
-      data: { description: "The gauge reads normal — but does it match what the HMI shows?" } });
-    api.place(box([0.12, 1.1, 10], [0, 0.55, 0], 0xfacc15), 3, -2.5); // yellow safety rail
+      data: { description: "A local gauge on the turbine casing." } });
+    // Yellow safety rail: posts and two bars.
+    api.place([
+      ...[-5, -2.5, 0, 2.5, 5].map((z) => ({ shape: "box", size: [0.08, 1.1, 0.08], at: [0, 0.55, z], color: 0xfacc15 })),
+      { shape: "box", size: [0.06, 0.06, 10], at: [0, 1.08, 0], color: 0xfacc15 },
+      { shape: "box", size: [0.06, 0.06, 10], at: [0, 0.6, 0], color: 0xfacc15 },
+    ], 3, -2.5);
     api.collider(3, 0.55, -2.5, 0.12, 1.1, 10);
+
+    // #27: the gauge board — an HMI repeater next to the analogue field gauges.
+    const BOARD = { x: 5.5, z: 4.4 };
+    const GAUGES = [
+      { id: "speed", label: "TURBINE", unit: "rpm", min: 0, max: 4000, value: 3000, at: [0.25, 1.62], drift: 3410 },
+      { id: "pressure", label: "STEAM", unit: "bar", min: 0, max: 100, value: 62, at: [0.85, 1.62] },
+      { id: "flow", label: "COOLING", unit: "m³/h", min: 0, max: 600, value: 480, at: [0.25, 1.02], drift: 310 },
+      { id: "temp", label: "BEARING", unit: "°C", min: 0, max: 120, value: 71, at: [0.85, 1.02] },
+    ];
+    let drifting = null; // the staged group: needles drift while it is shown
+    api.custom(({ makeLabel }) => {
+      const group = new THREE.Group();
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.4, 0.08), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      panel.position.set(-0.1, 1.38, 0);
+      group.add(panel);
+      for (const x of [-1.25, 1.05]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.7, 0.08), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+        leg.position.set(x, 0.35, 0);
+        group.add(leg);
+      }
+      const screen = canvasPanel(0.95, 0.9, drawRepeater, { px: 384 });
+      screen.position.set(-0.85, 1.42, 0.05);
+      group.add(screen);
+      const dials = GAUGES.map((g) => {
+        const gauge = makeGauge(g);
+        gauge.group.position.set(g.at[0], g.at[1], 0.05);
+        group.add(gauge.group);
+        return { ...g, ...gauge, shown: g.value };
+      });
+      const title = makeLabel("GAUGE BOARD · UNIT 1", { bg: "rgba(30, 41, 59, 0.95)", height: 0.2 });
+      title.position.set(-0.1, 2.25, 0.05);
+      group.add(title);
+      group.position.set(BOARD.x, 0, BOARD.z);
+      return {
+        object: group,
+        dials,
+        // Needles settle back to normal whenever the drift is not staged.
+        animate: (t, dt) => {
+          const on = drifting?.visible;
+          for (const d of dials) {
+            const target = on && d.drift ? d.drift + Math.sin(t * 3 + d.min) * (d.max - d.min) * 0.01 : d.value;
+            d.shown += (target - d.shown) * Math.min(1, dt * (on ? 0.4 : 3));
+            d.setValue(d.shown);
+          }
+        },
+      };
+    });
+    api.collider(BOARD.x - 0.1, 1.0, BOARD.z, 2.7, 2.0, 0.3);
+    api.interact({ id: "gauge-board", label: "gauge board", verb: "Compare", x: BOARD.x, z: BOARD.z + 1.0, radius: 1.8,
+      data: { description: "The HMI repeater next to the analogue field gauges.", anchor: { x: BOARD.x, y: 0, z: BOARD.z, rotY: 0 } } });
+    api.stageCustom("gauge-drift", ({ THREE: T }) => {
+      const group = new T.Group();
+      const lamp = new T.Mesh(new T.SphereGeometry(0.12, 10, 8), new T.MeshBasicMaterial({ color: 0xf59e0b }));
+      lamp.position.set(BOARD.x + 1.15, 2.2, BOARD.z + 0.1);
+      group.add(lamp);
+      drifting = group;
+      return { object: group, animate: (t) => lamp.material.color.setHex(Math.sin(t * 5) > 0 ? 0xf59e0b : 0x451a03) };
+    });
+
+    // ── Warning lights: amber beacons that pulse slowly all the time ──
+    const beaconSpots = [[14.75, 4.5, -6], [14.75, 4.5, 3], [-14.75, 4.5, 6], [0, 6.5, -10.75]];
+    api.custom(() => {
+      const group = new THREE.Group();
+      const lamps = beaconSpots.map(([x, y, z]) => {
+        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0x78350f, emissive: 0xf59e0b, emissiveIntensity: 0.3 }));
+        lamp.position.set(x, y, z);
+        group.add(lamp);
+        return lamp;
+      });
+      return { object: group, animate: (t) => lamps.forEach((l, i) => (l.material.emissiveIntensity = 0.25 + 0.25 * (1 + Math.sin(t * 1.5 + i)))) };
+    });
+
+    // #28: the city-wide alert — red beacons flash and a banner hangs over the hall.
+    api.stageCustom("city-alert", ({ THREE: T, makeLabel }) => {
+      const group = new T.Group();
+      const lamps = beaconSpots.map(([x, y, z]) => {
+        const lamp = new T.Mesh(new T.CylinderGeometry(0.2, 0.24, 0.36, 10), new T.MeshBasicMaterial({ color: 0xdc2626 }));
+        lamp.position.set(x, y + 0.01, z);
+        group.add(lamp);
+        return lamp;
+      });
+      const wash = new T.PointLight(0xff2020, 0, 30);
+      wash.position.set(0, 6, 0);
+      group.add(wash);
+      const sign = makeLabel("🚨 CITY-WIDE ALERT", { bg: "rgba(185, 28, 28, 0.95)", height: 0.6 });
+      sign.position.set(0, 5.2, -2);
+      group.add(sign);
+      return {
+        object: group,
+        animate: (t) => {
+          const on = Math.sin(t * 8) > 0;
+          for (const l of lamps) l.material.color.setHex(on ? 0xef4444 : 0x450a0a);
+          wash.intensity = on ? 12 : 2;
+        },
+      };
+    });
   },
 };
+

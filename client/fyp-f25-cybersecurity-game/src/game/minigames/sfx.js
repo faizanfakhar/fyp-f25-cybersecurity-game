@@ -19,7 +19,8 @@ export const SOUNDS = Object.freeze({
 });
 
 let ctx = null;
-const audio = () => {
+/** The shared AudioContext (null without Web Audio). Also used by systems/ambience.js. */
+export const audio = () => {
   if (ctx) return ctx;
   const AC = typeof window !== "undefined" ? window.AudioContext || window.webkitAudioContext : null;
   if (!AC) return null;
