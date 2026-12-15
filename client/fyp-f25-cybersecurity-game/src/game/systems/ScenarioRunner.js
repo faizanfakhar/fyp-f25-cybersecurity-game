@@ -22,7 +22,7 @@ import { useWorldStore } from "../store/worldStore";
 import { useTutorialStore } from "../store/tutorialStore";
 import { usePhoneStore } from "../store/phoneStore";
 import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
-import { meterView, triggerMatches, triggerDelayMs, phoneNotification, advanceTalk } from "./scenarioRuntime";
+import { meterView, triggerMatches, triggerDelayMs, phoneNotification, advanceTalk, withRecovery, notificationToast } from "./scenarioRuntime";
 
 const NAMES = { home: "Home", street: "The Street", mail: "Mail Centre", bank: "SecureBank", office: "Nexus Corp", hospital: "City Hospital", plant: "Power Plant" };
 
@@ -52,7 +52,7 @@ export default class ScenarioRunner {
     const on = (event, fn) => this.unsubs.push(this.bus.on(event, fn));
     on(EVENTS.LOCATION_CHANGED, ({ id }) => this.onLocation(id));
     on(EVENTS.INTERACT, (item) => this.onInteract(item));
-    on(EVENTS.ENCOUNTER_BEGIN_REQUEST, ({ id }) => this.begin(id));
+    on(EVENTS.ENCOUNTER_BEGIN_REQUEST, ({ id, preset, submit }) => this.begin(id, { preset, submit }));
     on(EVENTS.ENCOUNTER_RESPOND, (body) => this.respond(body));
     on(EVENTS.MINIGAME_RESULT, (result) => this.respond(result, { miniGame: true }));
     on(EVENTS.ENCOUNTER_DEFER, () => this.defer());
@@ -135,27 +135,44 @@ export default class ScenarioRunner {
     const n = phoneNotification(armed);
     const phone = usePhoneStore.getState();
     if (!phone.notifications.some((x) => x.encounterId === armed.id)) phone.notify(n);
-    const what = n.app === "calls" ? `📞 Incoming call: ${n.from}` : `💬 New message from ${n.from}`;
-    useWorldStore.getState().showToast(`${what} — press P`);
+    useWorldStore.getState().showToast(notificationToast(n));
     this.patch({ live: true });
   }
 
   onInteract(item) {
+    if (item.id === "bank:upgrades") {
+      this.bus.emit(EVENTS.SHOP_OPEN);
+      return;
+    }
     if (this.state.phase === P.IDLE && triggerMatches(this.state.armed, item.id)) this.begin(this.state.armed.id);
   }
 
   // ── Running ────────────────────────────────────────────────
-  async begin(id) {
+  /**
+   * @param {{ preset?: string[], submit?: boolean }} [opts] a Decision
+   *   answered from outside the panel (Authenticator Approve / Deny):
+   *   `preset` pre-ticks options, `submit` sends them straight away.
+   */
+  async begin(id, { preset, submit = false } = {}) {
     const { armed, phase } = this.state;
     if (phase !== P.IDLE || !armed || armed.id !== id) return;
     this.clearTimer();
     this.patch({ phase: P.SENDING, error: null, live: true });
     this.openUi();
     try {
-      const active = await this.api.beginEncounter(id);
+      const begun = await this.api.beginEncounter(id);
+      // A Decision that already went wrong resumes in its recovery game.
+      const active = withRecovery(begun, begun.defence.recovery);
       const talk = active.defence.type === "T" ? { node: active.defence.node, transcript: [] } : null;
-      this.patch({ phase: P.DEFENCE, active, talk, flagged: [], result: null });
+      this.patch({ phase: P.DEFENCE, active, talk, flagged: [], result: null, preset: preset ?? [] });
       usePhoneStore.getState().resolveEncounter(id);
+      if (active.defence.type === "D" && active.defence.screen && armed.staging?.target) {
+        this.bus.emit(EVENTS.SCREEN_FOCUS, { target: armed.staging.target });
+      }
+      if (submit && active.defence.type === "D" && preset?.length) {
+        await this.respond({ optionIds: preset });
+        return;
+      }
       if (active.defence.type === "I") {
         this.bus.emit(EVENTS.INVESTIGATE_START, { target: active.defence.target, hotspots: active.defence.hotspots });
       }
@@ -174,6 +191,12 @@ export default class ScenarioRunner {
       const out = miniGame
         ? await this.api.submitMiniGameResult(active.id, body)
         : await this.api.respondEncounter(active.id, body);
+      if (!out.done && out.recovery) {
+        // #11: the attachment was opened; contain it in a mini-game.
+        this.bus.emit(EVENTS.SCREEN_FOCUS_END);
+        this.patch({ phase: P.DEFENCE, active: withRecovery(active, out.recovery) });
+        return;
+      }
       if (!out.done) {
         this.patch({ phase: P.DEFENCE, talk: advanceTalk(talk, body.choiceId, out.node) });
         return;
@@ -186,6 +209,7 @@ export default class ScenarioRunner {
 
   finish(result) {
     if (this.state.active?.defence.type === "I") this.bus.emit(EVENTS.INVESTIGATE_END);
+    this.bus.emit(EVENTS.SCREEN_FOCUS_END);
     this.patch({ phase: P.DEBRIEF, result, armed: null, live: false });
     this.applyWorld({ meters: result.meters });
     if (result.newlyUnlocked?.length) {
@@ -199,6 +223,7 @@ export default class ScenarioRunner {
   defer() {
     if (this.state.phase !== P.DEFENCE) return;
     if (this.state.active?.defence.type === "I") this.bus.emit(EVENTS.INVESTIGATE_END);
+    this.bus.emit(EVENTS.SCREEN_FOCUS_END);
     this.patch({ phase: P.IDLE, active: null, talk: null, flagged: [], live: false });
     this.closeUi();
   }

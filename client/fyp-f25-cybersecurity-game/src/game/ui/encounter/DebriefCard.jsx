@@ -38,6 +38,37 @@ function Delta({ label, value, money }) {
 function Reveal({ reveal }) {
   if (!reveal) return null;
   const mark = (safe) => (safe ? "✅" : "❌");
+  if (reveal.recovery) {
+    const r = reveal.recovery;
+    return (
+      <>
+        <p className="mb-2 rounded-lg bg-slate-800 p-2 text-xs">
+          🔒 Ransomware Recovery: score {r.score} / {r.maxScore} (needed {r.passScore}).{" "}
+          {r.recovered ? "You contained it, so the damage was reduced." : "It spread before you contained it."}
+        </p>
+        <Reveal reveal={{ ...reveal, recovery: undefined }} />
+      </>
+    );
+  }
+  if (reveal.hunt) {
+    return (
+      <>
+        <p className="mb-1.5 text-xs text-slate-400">
+          You caught {reveal.hunt.hits} warning sign{reveal.hunt.hits === 1 ? "" : "s"} with {reveal.hunt.falseAlarms} false alarm
+          {reveal.hunt.falseAlarms === 1 ? "" : "s"}: score {reveal.score} / {reveal.maxScore} (needed {reveal.passScore}).
+        </p>
+        <ul className="space-y-1.5">
+          {reveal.hunt.segments.map((g) => (
+            <li key={g.id} className={`rounded-lg p-2 text-xs ${g.picked ? "bg-slate-800 ring-1 ring-slate-600" : ""}`}>
+              <span className="mr-1">{g.flag ? (g.picked ? "🚩✅" : "🚩 missed") : g.picked ? "❌ false alarm" : "◯"}</span>
+              <span className="font-mono">{g.text}</span>
+              {g.why && <p className="mt-0.5 text-slate-400">{g.why}</p>}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
   if (reveal.options) {
     return (
       <ul className="space-y-1.5">
@@ -100,14 +131,15 @@ function Reveal({ reveal }) {
 
 export default function DebriefCard({ result }) {
   const blocked = result.outcome === "blocked";
+  const contained = result.outcome === "contained";
   const d = result.debrief;
   const close = () => EventBus.emit(EVENTS.ENCOUNTER_CLOSE);
 
   return (
     <Card label="Debrief" wide>
-      <div className={`-mx-5 -mt-5 rounded-t-2xl px-5 py-4 text-center ${blocked ? "bg-emerald-500/15" : "bg-red-500/15"}`}>
-        <p className={`text-xs font-semibold uppercase tracking-wider ${blocked ? "text-emerald-300" : "text-red-300"}`}>
-          {blocked ? "Attack blocked" : "Breach"}
+      <div className={`-mx-5 -mt-5 rounded-t-2xl px-5 py-4 text-center ${blocked ? "bg-emerald-500/15" : contained ? "bg-amber-500/15" : "bg-red-500/15"}`}>
+        <p className={`text-xs font-semibold uppercase tracking-wider ${blocked ? "text-emerald-300" : contained ? "text-amber-300" : "text-red-300"}`}>
+          {blocked ? "Attack blocked" : contained ? "Breach contained" : "Breach"}
         </p>
         <h2 className="mt-0.5 text-xl font-bold">{result.title}</h2>
         <div className="mt-2">

@@ -91,6 +91,11 @@ export const MAIL = {
     }
     api.interact({ id: "terminal", label: "mail terminal", verb: "Use", x: -7.0, z: 0.5, radius: 1.8,
       data: { description: "Self-service mail terminals: check your inbox here." } });
+    api.interact({ id: "kiosk", label: "office mail kiosk", verb: "Use", x: -7.0, z: -2.5, radius: 1.6,
+      data: { description: "A kiosk for your work email. No new messages." } });
+    // Scenario staging: a new message waiting on a terminal (#10, #11).
+    api.stage("terminal-mail", { label: "✉ 1 new message", labelBg: "rgba(29, 78, 216, 0.95)" }, -7.9, 2.0, 0.5);
+    api.stage("kiosk-mail", { label: "📎 Invoice from a supplier", labelBg: "rgba(217, 119, 6, 0.95)" }, -7.9, 2.0, -2.5);
     api.place(PARCEL_STACK, -2.5, -5.4);
     api.place(PARCEL_STACK, 2.8, -5.3, 0.4);
     api.place(SHELF, 6.0, -5.6, 0, { collide: [1.2, 1.8, 0.4] });
@@ -117,11 +122,13 @@ export const BANK = {
       data: { description: "\"Welcome to SecureBank. We will never ask for your PIN or OTP.\"" } });
     api.place(KIOSK, 8.8, -0.5, -HALF_PI, { collide: [0.6, 1.4, 0.5] });
     api.interact({ id: "upgrades", label: "upgrades shop", verb: "Open", x: 7.9, z: -0.5, radius: 1.7,
-      data: { description: "Upgrades shop: password manager, VPN, security key, antivirus (Phase 5)." } });
+      data: { description: "Upgrades shop: password manager, VPN, security key and antivirus." } });
     workstation(api, -7.6, 0.2, HALF_PI);
     workstation(api, -7.6, 3.4, HALF_PI);
     api.interact({ id: "pc", label: "bank PC", verb: "Use", x: -6.6, z: 1.8, radius: 1.9,
-      data: { description: "A customer-service PC. The screen shows an unexpected login prompt." } });
+      data: { description: "A guest PC for online banking. Nothing open right now." } });
+    // #13: a search result for internet banking is open on the guest PC.
+    api.stage("pc-portal", { label: "🌐 Internet banking login", labelBg: "rgba(4, 120, 87, 0.95)" }, -7.6, 1.85, 1.8);
     api.place(RUG(0x065f46, 3, 6), 0, 1.5);
     api.place(PLANT, -9.2, -6.2);
     api.place(PLANT, 9.2, -6.2);

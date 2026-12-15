@@ -3,6 +3,9 @@
 // out, the player picks one of 2–4 replies; some lines have a
 // countdown, and when it runs out the server's timeout choice is
 // sent for them. The server walks the tree and says what comes next.
+// A voice-note caller (#12) shows a waveform: Play reads the line in
+// a flat synthetic voice (speechSynthesis, if the browser has it), and
+// the typed text is its transcript.
 // ============================================================
 
 import { useEffect, useRef, useState } from "react";
@@ -59,6 +62,48 @@ function Countdown({ seconds, onExpire, nodeId }) {
   );
 }
 
+const BARS = [3, 6, 9, 5, 11, 14, 8, 4, 10, 13, 7, 12, 5, 9, 15, 6, 3, 8, 11, 4, 7, 13, 9, 5, 10, 6, 12, 4];
+
+function VoiceNote({ text }) {
+  const [playing, setPlaying] = useState(false);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  useEffect(() => () => canSpeak && window.speechSynthesis.cancel(), [canSpeak]);
+  const play = () => {
+    if (!canSpeak) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 1.05;
+    u.pitch = 0.55; // a flat, slightly off voice: it is a clone
+    u.onend = () => setPlaying(false);
+    u.onerror = () => setPlaying(false);
+    setPlaying(true);
+    window.speechSynthesis.speak(u);
+  };
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-xl bg-emerald-900/30 p-3 ring-1 ring-emerald-700/40">
+      <button
+        type="button"
+        onClick={play}
+        disabled={!canSpeak}
+        aria-label="Play voice note"
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+      >
+        {playing ? "■" : "▶"}
+      </button>
+      <div className="flex h-8 flex-1 items-center gap-[3px]" aria-hidden>
+        {BARS.map((h, i) => (
+          <span
+            key={i}
+            className={`w-1 rounded-full bg-emerald-300/80 ${playing ? "animate-pulse" : ""}`}
+            style={{ height: `${h * 2}px`, animationDelay: `${(i % 7) * 90}ms` }}
+          />
+        ))}
+      </div>
+      <span className="text-xs tabular-nums text-emerald-200">0:14</span>
+    </div>
+  );
+}
+
 export default function DialogueOverlay({ active, talk }) {
   const { caller } = active.defence;
   const node = talk.node;
@@ -71,7 +116,7 @@ export default function DialogueOverlay({ active, talk }) {
       <Header active={active} />
       <div className="flex items-center gap-3 rounded-xl bg-slate-800 p-3">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-700 text-xl" aria-hidden>
-          {node.speaker === "caller" ? "📞" : "💭"}
+          {node.speaker !== "caller" ? "💭" : caller.voiceNote ? "🎤" : "📞"}
         </div>
         <div>
           <div className="text-sm font-semibold">{caller.name}</div>
@@ -88,6 +133,9 @@ export default function DialogueOverlay({ active, talk }) {
           ))}
         </ol>
       )}
+
+      {caller.voiceNote && node.speaker === "caller" && <VoiceNote key={node.id} text={node.text} />}
+      {caller.voiceNote && node.speaker === "caller" && <p className="mt-2 text-[11px] uppercase tracking-wide text-slate-500">Transcript</p>}
 
       <button type="button" onClick={skip} className="mt-3 block w-full rounded-xl bg-slate-800/60 p-3 text-left text-sm leading-relaxed" aria-live="polite">
         {typed}

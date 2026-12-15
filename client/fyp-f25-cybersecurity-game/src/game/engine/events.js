@@ -35,6 +35,10 @@ export const EVENTS = Object.freeze({
   ENCOUNTER_UI_CLOSED: "encounter:ui-closed", // scene re-locks the pointer
   INVESTIGATE_START: "investigate:start", // payload: { target, hotspots }
   INVESTIGATE_END: "investigate:end",
+  SCREEN_FOCUS: "encounter:screen-focus", // camera frames a terminal / PC screen; payload: { target }
+  SCREEN_FOCUS_END: "encounter:screen-focus-end",
+  SHOP_OPEN: "shop:open", // the upgrades kiosk was used
+  SHOP_CLOSE: "shop:close",
   HOTSPOT_TOGGLE: "investigate:hotspot", // payload: { id } (3D click or panel)
   MINIGAME_LAUNCH: "minigame:launch", // payload: { gameId, params }
   MINIGAME_RESULT: "minigame:result", // payload: { gameId, score, durationMs, events }

@@ -13,6 +13,7 @@
 //   active  begin payload: { id, title, story, hint, cyberSense, defence }
 //   talk    T only: { node, transcript: [{ speaker, text } | { you }] }
 //   flagged I only: hotspot ids the player flagged
+//   preset  D only: options ticked from outside the panel (Authenticator Deny)
 //   result  final result from the server (debrief, stars, meters)
 // ============================================================
 
@@ -32,6 +33,7 @@ const initialState = () => ({
   active: null,
   talk: null,
   flagged: [],
+  preset: [],
   result: null,
   error: null,
   online: true,

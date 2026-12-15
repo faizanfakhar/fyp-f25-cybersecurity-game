@@ -6,11 +6,26 @@
 import { useState } from "react";
 import { Card, Header, Artefact, ErrorLine, PrimaryButton } from "./common";
 import { respond, useSending } from "./actions";
-import { decisionBody } from "../../systems/scenarioRuntime";
+import { decisionBody, screenView, presetPicks } from "../../systems/scenarioRuntime";
+import { useEncounterStore } from "../../store/encounterStore";
+import { VIEWERS } from "../../viewers";
+
+/** A terminal or PC screen (the camera frames the object meanwhile). */
+function Screen({ screen }) {
+  const s = screenView(screen);
+  const Viewer = s && VIEWERS[s.kind];
+  if (!Viewer) return null;
+  return (
+    <div className="mb-4 max-h-[46vh] overflow-y-auto rounded-xl ring-1 ring-slate-700" aria-label="Screen">
+      <Viewer view={s.view} />
+    </div>
+  );
+}
 
 export default function DecisionPanel({ active }) {
-  const { prompt, artefact, select, options } = active.defence;
-  const [picked, setPicked] = useState([]);
+  const { prompt, artefact, screen, select, options } = active.defence;
+  const preset = useEncounterStore((s) => s.preset);
+  const [picked, setPicked] = useState(() => presetPicks(options, preset));
   const sending = useSending();
   const many = select === "many";
 
@@ -19,8 +34,9 @@ export default function DecisionPanel({ active }) {
   const body = decisionBody(select, picked);
 
   return (
-    <Card label={active.title}>
+    <Card label={active.title} wide={Boolean(screen)}>
       <Header active={active} />
+      <Screen screen={screen} />
       <Artefact artefact={artefact} />
       <p className="text-sm font-medium">{prompt}</p>
       {many && <p className="mt-0.5 text-xs text-slate-400">Select all that apply.</p>}

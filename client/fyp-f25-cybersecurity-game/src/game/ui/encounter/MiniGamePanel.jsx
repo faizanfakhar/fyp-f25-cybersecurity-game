@@ -12,7 +12,7 @@ import { Card, Header, ErrorLine, PrimaryButton } from "./common";
 import { useSending } from "./actions";
 
 export default function MiniGamePanel({ active, launched, onLaunch }) {
-  const { gameId, prompt, params } = active.defence;
+  const { gameId, prompt, params, hunt } = active.defence;
   const sending = useSending();
   const available = hasMiniGame(gameId);
   if (launched && !sending) return null; // the Phaser scene is on screen
@@ -27,7 +27,8 @@ export default function MiniGamePanel({ active, launched, onLaunch }) {
           disabled={sending}
           onClick={() => {
             onLaunch();
-            EventBus.emit(EVENTS.MINIGAME_LAUNCH, { gameId, params });
+            // Red-Flag Hunt gets its segments (never which are warning signs).
+            EventBus.emit(EVENTS.MINIGAME_LAUNCH, { gameId, params: hunt ? { ...params, hunt } : params });
           }}
         >
           {sending ? "Checking…" : "Start"}

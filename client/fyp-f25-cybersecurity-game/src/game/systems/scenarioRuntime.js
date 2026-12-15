@@ -50,3 +50,53 @@ export function decisionBody(select, optionIds) {
   if (select === "one" && ids.length !== 1) return null;
   return { optionIds: ids };
 }
+
+/**
+ * A Decision's in-world screen → the viewer's props. Scenario vars are
+ * strings, so a web page's `fields` arrive "|"-separated and `ssl` as
+ * "true" / "false".
+ */
+export function screenView(screen) {
+  if (!screen?.view) return null;
+  const view = { ...screen.view };
+  if (screen.kind === "webpage") {
+    if (typeof view.fields === "string") view.fields = view.fields.split("|").map((f) => f.trim()).filter(Boolean);
+    if (typeof view.ssl === "string") view.ssl = view.ssl === "true";
+  }
+  if (screen.kind === "email" && !Array.isArray(view.attachments)) view.attachments = [];
+  return { kind: screen.kind, view };
+}
+
+/**
+ * After an unsafe Decision with a recovery stage (#11) the encounter
+ * goes on as a mini-game: the active defence becomes that game.
+ */
+export function withRecovery(active, recovery) {
+  if (!recovery) return active;
+  return { ...active, defence: { type: "M", gameId: recovery.gameId, prompt: recovery.prompt, params: recovery.params ?? {}, recovery: true } };
+}
+
+/** Toast for a phone attack, by app. */
+export function notificationToast(n) {
+  switch (n.app) {
+    case "calls":
+      return `📞 Incoming call: ${n.from} — press P`;
+    case "authenticator":
+      return `🔐 Sign-in request: ${n.from} — press P`;
+    case "mail":
+      return `✉️ New email from ${n.from} — press P`;
+    default:
+      return `💬 New message from ${n.from} — press P`;
+  }
+}
+
+/** Keep only preset option ids the Decision really offers. */
+export function presetPicks(options = [], preset = []) {
+  const ids = new Set(options.map((o) => o.id));
+  return preset.filter((id) => ids.has(id));
+}
+
+/** Shop card line for what an upgrade does to one scenario. */
+export function effectLine({ title, damage }) {
+  return damage === 0 ? `${title} — no damage at all` : `${title} — damage cut to ${damage}%`;
+}

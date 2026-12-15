@@ -206,3 +206,133 @@ describe("ScenarioRunner", () => {
     expect(useWorldStore.getState().toast.text).toMatch(/offline/);
   });
 });
+
+// ── Phase 5: screens, recovery stage, Authenticator, shop ─────
+import { screenView, withRecovery, notificationToast, presetPicks, effectLine } from "../systems/scenarioRuntime";
+
+describe("scenarioRuntime (Phase 5)", () => {
+  it("turns a web page screen's string vars into viewer props", () => {
+    const s = screenView({ kind: "webpage", view: { url: "x", ssl: "false", fields: "Customer ID|Password| PIN " } });
+    expect(s.view.ssl).toBe(false);
+    expect(s.view.fields).toEqual(["Customer ID", "Password", "PIN"]);
+    expect(screenView({ kind: "email", view: { subject: "Hi" } }).view.attachments).toEqual([]);
+    expect(screenView(null)).toBeNull();
+  });
+
+  it("switches the active defence to the recovery mini-game", () => {
+    const active = { id: "e1", title: "Invoice", defence: { type: "D", options: [] } };
+    const next = withRecovery(active, { gameId: "ransomware-recovery", prompt: "Contain it", params: { file: "a.pdf.exe" } });
+    expect(next.defence).toEqual({ type: "M", gameId: "ransomware-recovery", prompt: "Contain it", params: { file: "a.pdf.exe" }, recovery: true });
+    expect(next.id).toBe("e1");
+    expect(withRecovery(active, undefined)).toBe(active);
+  });
+
+  it("words the toast for each phone app", () => {
+    expect(notificationToast({ app: "authenticator", from: "SecureBank app" })).toMatch(/^🔐 Sign-in request/);
+    expect(notificationToast({ app: "mail", from: "Mr. Malik" })).toMatch(/^✉️ New email from Mr. Malik/);
+    expect(notificationToast({ app: "calls", from: "Bank" })).toMatch(/^📞/);
+  });
+
+  it("keeps only preset options the Decision offers", () => {
+    expect(presetPicks([{ id: "deny" }, { id: "approve" }], ["deny", "nope"])).toEqual(["deny"]);
+  });
+
+  it("describes upgrade effects for the shop", () => {
+    expect(effectLine({ title: "MFA", damage: 0 })).toBe("MFA — no damage at all");
+    expect(effectLine({ title: "Portal", damage: 40 })).toBe("Portal — damage cut to 40%");
+  });
+});
+
+describe("ScenarioRunner (Phase 5)", () => {
+  let bus;
+  let timers;
+  const setup = async (api) => {
+    for (const s of [useEncounterStore, usePlayerStore, useWorldStore, usePhoneStore, useSessionStore]) s.getState().reset();
+    useSessionStore.getState().setStatus(SESSION_STATUS.PLAYING);
+    bus = createEventBus();
+    timers = fakeTimers();
+    const runner = new ScenarioRunner({ api, bus, timers });
+    await runner.start();
+    return runner;
+  };
+
+  it("an unsafe answer with a recovery stage continues as a mini-game", async () => {
+    const api = fakeApi({
+      fetchNextEncounter: vi.fn(async () => ({ encounter: { id: "e1", staging: { trigger: "interact", target: "mail:kiosk" } } })),
+      beginEncounter: vi.fn(async (id) => ({ id, title: "Invoice", defence: { type: "D", select: "many", options: [{ id: "open" }], screen: { kind: "email", view: {} } } })),
+      respondEncounter: vi.fn(async () => ({ done: false, recovery: { gameId: "ransomware-recovery", prompt: "Contain", params: {} } })),
+      submitMiniGameResult: vi.fn(async () => ({ done: true, result: { outcome: "contained", stars: 0, meters: {}, debrief: {} } })),
+    });
+    await setup(api);
+    const focus = vi.fn();
+    const unfocus = vi.fn();
+    bus.on(EVENTS.SCREEN_FOCUS, focus);
+    bus.on(EVENTS.SCREEN_FOCUS_END, unfocus);
+    bus.emit(EVENTS.LOCATION_CHANGED, { id: "mail" });
+    await flush();
+    bus.emit(EVENTS.INTERACT, { id: "mail:kiosk" });
+    await flush();
+    expect(focus).toHaveBeenCalledWith({ target: "mail:kiosk" });
+
+    bus.emit(EVENTS.ENCOUNTER_RESPOND, { optionIds: ["open"] });
+    await flush();
+    const s = useEncounterStore.getState();
+    expect(s.phase).toBe(P.DEFENCE);
+    expect(s.active.defence.type).toBe("M");
+    expect(s.active.defence.gameId).toBe("ransomware-recovery");
+    expect(unfocus).toHaveBeenCalled();
+
+    bus.emit(EVENTS.MINIGAME_RESULT, { gameId: "ransomware-recovery", score: 800, durationMs: 20000, events: [] });
+    await flush();
+    expect(api.submitMiniGameResult).toHaveBeenCalledWith("e1", expect.objectContaining({ gameId: "ransomware-recovery" }));
+    expect(useEncounterStore.getState().result.outcome).toBe("contained");
+  });
+
+  it("a reload resumes a Decision in its recovery game", async () => {
+    const api = fakeApi({
+      beginEncounter: vi.fn(async (id) => ({ id, defence: { type: "D", options: [], recovery: { gameId: "ransomware-recovery", prompt: "p", params: {} } } })),
+    });
+    await setup(api);
+    bus.emit(EVENTS.LOCATION_CHANGED, { id: "street" });
+    await flush();
+    bus.emit(EVENTS.INTERACT, { id: "street:usb" });
+    await flush();
+    expect(useEncounterStore.getState().active.defence.type).toBe("M");
+  });
+
+  it("Approve in the Authenticator answers at once; Deny pre-ticks the panel", async () => {
+    const push = { id: "e1", staging: { trigger: "phone", app: "authenticator", delaySec: 0, from: "SecureBank app", preview: "Approve?" } };
+    const api = fakeApi({
+      fetchNextEncounter: vi.fn(async () => ({ encounter: push })),
+      beginEncounter: vi.fn(async (id) => ({ id, defence: { type: "D", select: "many", options: [{ id: "deny" }, { id: "approve" }] } })),
+    });
+    await setup(api);
+    bus.emit(EVENTS.LOCATION_CHANGED, { id: "bank" });
+    await flush();
+    timers.fireAll();
+    expect(useWorldStore.getState().toast.text).toMatch(/Sign-in request/);
+
+    bus.emit(EVENTS.ENCOUNTER_BEGIN_REQUEST, { id: "e1", preset: ["approve"], submit: true });
+    await flush();
+    await flush();
+    expect(api.respondEncounter).toHaveBeenCalledWith("e1", { optionIds: ["approve"] });
+    expect(useEncounterStore.getState().phase).toBe(P.DEBRIEF);
+
+    bus.emit(EVENTS.ENCOUNTER_CLOSE);
+    await flush();
+    timers.fireAll();
+    bus.emit(EVENTS.ENCOUNTER_BEGIN_REQUEST, { id: "e1", preset: ["deny"] });
+    await flush();
+    expect(useEncounterStore.getState().phase).toBe(P.DEFENCE);
+    expect(useEncounterStore.getState().preset).toEqual(["deny"]);
+    expect(api.respondEncounter).toHaveBeenCalledTimes(1);
+  });
+
+  it("the upgrades kiosk opens the shop", async () => {
+    await setup(fakeApi());
+    const open = vi.fn();
+    bus.on(EVENTS.SHOP_OPEN, open);
+    bus.emit(EVENTS.INTERACT, { id: "bank:upgrades" });
+    expect(open).toHaveBeenCalled();
+  });
+});

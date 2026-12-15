@@ -156,6 +156,8 @@ export default class WorldScene extends Scene3D {
         if (shot) this.followCam.focus(new THREE.Vector3(...shot.position), new THREE.Vector3(...shot.lookAt), { rate: index === 0 ? 8 : 0.9 });
       }),
       EventBus.on(EVENTS.INTRO_END, () => this.followCam.release()),
+      EventBus.on(EVENTS.SCREEN_FOCUS, ({ target }) => this.focusScreen(target)),
+      EventBus.on(EVENTS.SCREEN_FOCUS_END, () => this.endScreenFocus()),
       EventBus.on(EVENTS.MINIGAME_LAUNCH, ({ gameId, params }) => launchMiniGame(this, gameId, params)),
       subscribeArmed((armed) => this.refreshStaging(armed)),
       subscribeSettings((s, prev) => {
@@ -343,6 +345,32 @@ export default class WorldScene extends Scene3D {
     // An armed encounter on this object starts instead (ScenarioRunner
     // listens to INTERACT); otherwise show the object's description.
     if (item.data?.description && !isArmedTarget(item.id)) showToast(item.data.description);
+  }
+
+  /**
+   * Frame a terminal or PC while its screen is open (GAME_PLAN §7):
+   * the camera moves in front of the object, on the player's side.
+   */
+  focusScreen(targetId) {
+    const item = this.interactions.items.get(targetId);
+    if (!item) return;
+    const p = item.position;
+    const target = new THREE.Vector3(p.x, 1.15, p.z);
+    const from = this.player.object.position.clone().setY(0);
+    const dir = from.sub(new THREE.Vector3(p.x, 0, p.z));
+    if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+    dir.normalize();
+    const eye = target.clone().addScaledVector(dir, 1.6).setY(1.75);
+    this.screenFocus = { playerWasVisible: this.player.object.visible };
+    this.player.object.visible = false; // it would stand in front of the screen
+    this.followCam.focus(eye, target, { rate: 5 });
+  }
+
+  endScreenFocus() {
+    if (!this.screenFocus) return;
+    this.player.object.visible = this.screenFocus.playerWasVisible;
+    this.screenFocus = null;
+    this.followCam.release();
   }
 
   // ── Phone ──────────────────────────────────────────────────

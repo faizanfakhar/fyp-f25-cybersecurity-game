@@ -1,12 +1,12 @@
 // ============================================================
 // Phone.jsx — the in-game phone (GAME_PLAN §5). App grid with
-// unread badges; Messages lists notifications; the other apps are
-// placeholders until their phases (Calls / Authenticator from
-// Phase 4–5 scenarios, Map now, Cyber Buddy in Phase 8).
+// unread badges; Messages, Calls and Mail list notifications; the
+// Authenticator shows sign-in pushes with Approve / Deny (#14); Map
+// and Wi-Fi from Phase 2/4; Cyber Buddy in Phase 8.
 // Closing (P, Esc or the button) re-locks the pointer.
 // ============================================================
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
 import { usePhoneStore, PHONE_APPS, unreadCount } from "../store/phoneStore";
@@ -114,6 +114,64 @@ function WifiApp() {
   );
 }
 
+/**
+ * Authenticator: sign-in pushes. While a push attack is live the
+ * request count keeps climbing (MFA fatigue). Approve answers the
+ * attack at once; Deny opens it with "Deny" ticked so the player can
+ * add what else they would do.
+ */
+function PushCount({ start }) {
+  const [n, setN] = useState(start);
+  useEffect(() => {
+    const id = setInterval(() => setN((x) => x + 1), 2500);
+    return () => clearInterval(id);
+  }, []);
+  return <span className="tabular-nums">{n}</span>;
+}
+
+function AuthenticatorApp() {
+  const all = usePhoneStore((s) => s.notifications);
+  const armedId = useEncounterStore((s) => s.armed?.id);
+  const pushes = all.filter((n) => n.app === "authenticator");
+  if (!pushes.length) return <Empty text="No sign-in requests. Approve only the sign-ins you started yourself." />;
+  const answer = (n, approve) =>
+    EventBus.emit(EVENTS.ENCOUNTER_BEGIN_REQUEST, { id: n.encounterId, preset: [approve ? "approve" : "deny"], submit: approve });
+  return (
+    <ul className="space-y-3">
+      {pushes.map((n) => {
+        const live = n.encounterId && !n.handled && n.encounterId === armedId;
+        return (
+          <li key={n.id} className={`rounded-2xl p-4 ${live ? "bg-slate-800 ring-2 ring-amber-400/70" : "bg-slate-800/60"}`}>
+            <div className="text-xs font-semibold uppercase tracking-wide text-amber-300">
+              {live ? (
+                <>
+                  Sign-in requests: <PushCount start={3} />
+                </>
+              ) : (
+                "Sign-in request"
+              )}
+            </div>
+            <div className="mt-1 text-sm font-semibold">{n.from}</div>
+            <p className="mt-1 text-sm text-slate-200">{n.text}</p>
+            {live ? (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button onClick={() => answer(n, false)} className="rounded-lg bg-slate-700 py-2 text-sm font-semibold hover:bg-slate-600">
+                  Deny
+                </button>
+                <button onClick={() => answer(n, true)} className="rounded-lg bg-emerald-500 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400">
+                  Approve
+                </button>
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">Answered</p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Empty({ text }) {
   return <p className="mt-8 text-center text-sm text-slate-400">{text}</p>;
 }
@@ -121,7 +179,8 @@ function Empty({ text }) {
 const APP_BODY = {
   messages: <Feed app="messages" empty="No messages yet." action="Open message" />,
   calls: <Feed app="calls" empty="No recent calls." action="📞 Answer" />,
-  authenticator: <Empty text="No accounts added yet. Codes will appear here once you set up 2-step verification." />,
+  authenticator: <AuthenticatorApp />,
+  mail: <Feed app="mail" empty="Inbox empty." action="Open email" />,
   map: <MapApp />,
   wifi: <WifiApp />,
   buddy: <Empty text="Cyber Buddy is coming soon: ask it anything about staying safe online." />,
