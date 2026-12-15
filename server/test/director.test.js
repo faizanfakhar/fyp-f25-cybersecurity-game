@@ -77,3 +77,12 @@ test("a weak password from #4 makes MFA fatigue (#14) more likely", () => {
   };
   assert.ok(count(["weak-password"]) > count([]) * 1.6); // 1 in 4 → about 1 in 2
 });
+
+test("after every scenario is played, ones not yet blocked come first", () => {
+  const pool = [sc("a"), sc("b"), sc("c")];
+  const w = world({ played: { a: 1, b: 1, c: 1 }, completed: ["a", "b"], lastScenarioId: "a" });
+  for (let i = 0; i < 20; i += 1) assert.equal(pickScenario(pool, w, "street", Math.random).id, "c");
+  // …but never the one just finished if there is another.
+  const w2 = world({ played: { a: 1, b: 1, c: 1 }, completed: ["a", "b"], lastScenarioId: "c" });
+  assert.notEqual(pickScenario(pool, w2, "street", Math.random).id, "c");
+});

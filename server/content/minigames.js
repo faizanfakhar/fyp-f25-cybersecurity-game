@@ -12,8 +12,10 @@ const MINIGAMES = Object.freeze({
   // Phase 4 games: 60–120 s rounds; a perfect run still takes several seconds.
   "router-setup": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
   "password-forge": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
-  "red-flag-hunt": { ...DEFAULT_LIMITS },
-  "ransomware-recovery": { ...DEFAULT_LIMITS },
+  // Phase 5: Red-Flag Hunt is scored here from the marked segments
+  // (the client's score is ignored); recovery is a 3-step timed run.
+  "red-flag-hunt": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
+  "ransomware-recovery": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
   "log-detective": { ...DEFAULT_LIMITS },
   "packet-firewall": { ...DEFAULT_LIMITS },
   "network-isolator": { ...DEFAULT_LIMITS },

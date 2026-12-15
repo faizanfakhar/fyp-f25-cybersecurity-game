@@ -95,7 +95,7 @@ module.exports = [
       options: [
         { id: "check-domain", text: "Read the address bar: it should be {{realDomain}}", safe: true, feedback: "Right: the domain is a look-alike, whatever the logo says." },
         { id: "type-it", text: "Close it and type {{realDomain}} yourself, or use the official app", safe: true, feedback: "Good: never reach your bank through a search result or a link." },
-        { id: "padlock", text: "Log in: the page looks right and the browser shows a padlock", safe: false, feedback: "A padlock only means the connection is encrypted, not that the site is the real bank." },
+        { id: "padlock", text: "Log in: the logo, colours and layout look exactly right", safe: false, feedback: "Logos and layouts are easy to copy, and even a padlock only means the connection is encrypted, not that the site is the real bank." },
         { id: "fix-warning", text: "Enter the details to lift the suspension warning", safe: false, feedback: "The warning is there to rush you into typing your PIN and card details." },
       ],
     },

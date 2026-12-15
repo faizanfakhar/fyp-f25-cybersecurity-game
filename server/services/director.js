@@ -5,7 +5,8 @@
 //   1. a scenario queued for replay after a knockout comes first;
 //      then a tutorial scenario if the player has played nothing here
 //   2. never the scenario the player just finished (if there is another)
-//   3. unplayed scenarios before played ones
+//   3. unplayed scenarios before played ones, then ones not yet
+//      blocked (needed to unlock the next location) before done ones
 //   4. weighted towards attack types the player blocks least often,
 //      and by the scenario's flagWeights for flags the player carries
 //   5. a variant other than the one they saw last time
@@ -64,6 +65,10 @@ const pickScenario = (scenarios, world, location, rng = Math.random) => {
   if (candidates.length === 0) candidates = pool;
   const unplayed = candidates.filter((s) => !world.played?.[s.id]);
   if (unplayed.length > 0) candidates = unplayed;
+  else {
+    const unfinished = candidates.filter((s) => !(world.completed || []).includes(s.id));
+    if (unfinished.length > 0) candidates = unfinished;
+  }
 
   return weightedPick(candidates, candidates.map((s) => scenarioWeight(s, world)), rng);
 };
