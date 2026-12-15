@@ -93,3 +93,90 @@ describe("Password Forge estimate", () => {
     expect(forge.scoreRound({ ...base, forged: 1, rejects: 0, timeLeftSec: 0 })).toBe(250);
   });
 });
+
+// ── Phase 5: Red-Flag Hunt and Ransomware Recovery ────────────
+import * as hunt from "../minigames/redFlagHunt";
+import * as rr from "../minigames/ransomwareRecovery";
+
+describe("Red-Flag Hunt rules", () => {
+  const spec = { kind: "email", header: { app: "Mail" }, segments: [{ id: "from", text: "From: x" }, { id: "body", text: "Hello" }, { id: "link", text: "http://x" }] };
+
+  it("starts with nothing marked and the level's timer", () => {
+    const r = hunt.createRound(spec, 3);
+    expect(r.marked).toEqual([]);
+    expect(r.timeSec).toBe(hunt.LEVELS[3].timeSec);
+    expect(r.segments.map((g) => g.id)).toEqual(["from", "body", "link"]);
+  });
+
+  it("toggles marks and ignores unknown ids", () => {
+    let r = hunt.createRound(spec);
+    r = hunt.toggleMark(r, "from");
+    r = hunt.toggleMark(r, "link");
+    r = hunt.toggleMark(r, "nope");
+    expect(hunt.resultExtra(r)).toEqual({ picks: ["from", "link"] });
+    r = hunt.toggleMark(r, "from");
+    expect(r.marked).toEqual(["link"]);
+  });
+
+  it("never carries an answer key", () => {
+    const r = hunt.createRound({ ...spec, segments: spec.segments.map((g) => ({ ...g, flag: true, why: "x" })) });
+    expect(JSON.stringify(r)).not.toMatch(/flag|why/);
+  });
+
+  it("shrinks the font for long messages", () => {
+    const short = hunt.fitFontSize([{ text: "a" }]);
+    const long = hunt.fitFontSize(Array.from({ length: 14 }, () => ({ text: "x".repeat(160) })));
+    expect(short).toBe(16);
+    expect(long).toBeLessThan(short);
+  });
+});
+
+describe("Ransomware Recovery rules", () => {
+  const seeded = (seed = 7) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  it("has one patient zero with the earliest locked time and one clean recent backup", () => {
+    for (const level of [1, 2, 3]) {
+      const r = rr.createRound(level, seeded(level));
+      expect(r.machines).toHaveLength(rr.LEVELS[level].machines);
+      expect(r.backups).toHaveLength(rr.LEVELS[level].backups);
+      const locked = r.machines.filter((m) => m.firstLocked).sort((a, b) => a.firstLocked.localeCompare(b.firstLocked));
+      expect(locked[0].id).toBe(r.zeroId);
+      expect(locked[1].firstLocked > locked[0].firstLocked).toBe(true);
+      expect(r.backups.filter((b) => b.ok)).toHaveLength(1);
+    }
+  });
+
+  const solve = (r) => {
+    r = rr.choose(r, "unplug");
+    r = rr.choose(r, r.zeroId);
+    return rr.choose(r, "b-good");
+  };
+
+  it("a clean run scores 900 plus the time bonus", () => {
+    const r = solve(rr.createRound(2, seeded()));
+    expect(rr.isDone(r)).toBe(true);
+    expect(rr.scoreRound(r, r.timeSec)).toBe(1000);
+    expect(rr.scoreRound(r, 0)).toBe(900);
+  });
+
+  it("wrong picks cost 100 each on their step and keep you on it", () => {
+    let r = rr.createRound(2, seeded());
+    r = rr.choose(r, "pay");
+    expect(r.step).toBe(0);
+    expect(r.feedback.ok).toBe(false);
+    r = rr.choose(r, "restart");
+    r = solve(r);
+    expect(rr.scoreRound(r, 0)).toBe(700);
+  });
+
+  it("an unfinished run scores only finished steps, with no time bonus", () => {
+    let r = rr.createRound(1, seeded());
+    r = rr.choose(r, "unplug");
+    expect(rr.scoreRound(r, r.timeSec)).toBe(300);
+  });
+
+  it("formats clock times", () => {
+    expect(rr.clock(5)).toBe("09:05");
+    expect(rr.clock(75)).toBe("10:15");
+  });
+});

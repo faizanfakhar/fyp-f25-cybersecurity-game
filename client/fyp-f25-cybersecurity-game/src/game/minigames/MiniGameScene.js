@@ -178,19 +178,26 @@ export default class MiniGameScene extends Phaser.Scene {
     this.trail.push({ t: Math.round(performance.now() - this.startedAt), type });
   }
 
-  /** Clear win / lose card; Continue reports and closes. */
+  /**
+   * Clear win / lose card; Continue reports and closes. `won` null is
+   * a neutral card for games the server scores (Red-Flag Hunt): no
+   * verdict and no score, because the client doesn't know them.
+   */
   finish(won, score, lines = []) {
     if (this.phase === "end") return;
     this.phase = "end";
     this.durationMs = Math.round(performance.now() - this.startedAt);
     this.score = Math.max(0, Math.min(1000, Math.round(score)));
-    this.log(won ? "win" : "lose");
+    const neutral = won === null;
+    this.log(neutral ? "end" : won ? "win" : "lose");
     this.onFinish?.();
     this.clear();
     this.timerText = null;
-    this.text(W / 2, 70, won ? "✅" : "⌛", { size: 56, origin: 0.5 });
-    this.text(W / 2, 160, won ? this.winTitle() : this.loseTitle(), { size: 28, bold: true, origin: 0.5, color: won ? "#34d399" : "#f87171" });
-    this.text(W / 2, 210, `Score ${this.score} / 1000`, { size: 18, origin: 0.5 });
+    this.text(W / 2, 70, neutral ? "📨" : won ? "✅" : "⌛", { size: 56, origin: 0.5 });
+    this.text(W / 2, 160, won || neutral ? this.winTitle() : this.loseTitle(), {
+      size: 28, bold: true, origin: 0.5, color: neutral ? "#e2e8f0" : won ? "#34d399" : "#f87171",
+    });
+    if (!neutral) this.text(W / 2, 210, `Score ${this.score} / 1000`, { size: 18, origin: 0.5 });
     lines.slice(0, 5).forEach((line, i) => {
       this.text(W / 2, 260 + i * 30, line, { size: 15, color: COLOURS.muted, origin: 0.5, wrap: 640, align: "center" });
     });
@@ -206,6 +213,7 @@ export default class MiniGameScene extends Phaser.Scene {
       score: this.score,
       durationMs: Math.max(MIN_REPORTED_MS, this.durationMs),
       events: this.trail.slice(),
+      ...this.resultExtra?.(), // e.g. Red-Flag Hunt's marked segments
     });
     this.scene.stop();
   }
