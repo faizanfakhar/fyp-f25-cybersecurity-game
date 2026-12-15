@@ -28,11 +28,12 @@ reference scenarios are `home.js` (#2, Decision) and `street.js` (#5 Decision,
 | `difficulty` | 1–3 |
 | `required` | default `true`: counts towards completing the location (and unlocking the next) |
 | `tutorial` | default `false`: served first to a player who has played nothing in this location (one per location at most; Home's is #2) |
+| `after` | default `[]`: scenario ids that must be completed before the Director serves this one (the final event, #28, waits for #25–27). Checked at load time |
 | `hint` | Cyber Sense line: a nudge, never the answer |
 | `parTimeSec` | finishing within this earns the speed star |
 | `staging` | how it starts (below) |
 | `variants` | at least 3: `{ id, vars }` filling the `{{placeholders}}` |
-| `defence` | one of the four types (below) |
+| `defence` | one of the five types (below) |
 | `consequences` | `success.xp`, optional `success.meters`; `failure.meters` (negative deltas), `failure.flags`; `upgrades` |
 | `flagWeights` | e.g. `{ "weak-password": 3 }`: the Director serves it 3× as often to players with that flag |
 | `debrief` | `lesson`, 2–4 `redFlags`, `action` (what to do in real life) |
@@ -65,6 +66,8 @@ only exists while the prop is shown. `interact` staging can also carry
 encounter is armed and tapping one starts it.
 
 ## Defence types
+
+Five types: D, T, I, M and F (the final event, #28 only).
 
 **D — Decision.** `prompt`, optional `artefact` (`kind`: sms, email, popup,
 note, web, call, wifi, push; `from`, `subject`, `url`, `body`), `select` (`one` or `many`),
@@ -115,9 +118,12 @@ rejects impossible results using the game's limits. The loader refuses a
 | `packet-firewall` | `service`, `attacker` (an IP prefix such as `"185.220."`), `port` | `minigames/PacketFirewallGame.js` |
 | `network-isolator` | `start`: reception, lab or admin | `minigames/NetworkIsolatorGame.js` |
 | `patch-rush` | plus `match` (below) | `minigames/PatchRushGame.js` |
+| `segment-the-plant` | `start`: office, files or mail (where the attacker begins) | `minigames/SegmentThePlantGame.js` |
 
 Every mini-game shows a how-to card (up to 15 s) the first time, offers
-Easy / Normal / Hard, and plays with mouse, touch or keyboard. Its rules
+Easy / Normal / Hard, and plays with mouse, touch or keyboard. `params.level`
+(1–3) makes the picker offer only that level (#25 is always Hard). On New
+Game+ the server sends `level: 3` for every mini-game and recovery stage. Its rules
 live in a plain module next to the scene (`logDetective.js`, …) with tests.
 An M defence may also carry a `screen` (shown above the Start button, #18).
 
@@ -172,6 +178,26 @@ carries an answer key.
 - **Unlocks**: a location is complete when every `required` scenario in it was
   blocked once. Mail Centre needs Home and the Street; each later location
   needs the one before.
+
+**Segment the Plant** (#26): the player taps links to put firewalls on them
+and taps shared servers (historian, vendor access) to move them into the DMZ,
+then runs the attack. A win stops the attacker before any control system
+*and* keeps every business flow working (`segmentPlant.js`, tested; a
+brute-force test checks every Easy/Normal win uses the DMZ). Use `passScore: 600`.
+
+**F — Final event.** One encounter, several alerts at once, one clock
+(only #28 uses it). `prompt`, `alert` (the banner line), `timerSec`
+(60–900) and 2–4 `steps`, each `{ id, scenario, variant, location, label,
+priority, why }`. `scenario` and `variant` name an existing D, T or M
+scenario and variant (placeholders allowed: the final's own variants pick
+them); `priority` runs 1..n with no gaps. The browser first gets the steps
+sorted by id with only `id`, `location` and `label`, and sends `{ order }`.
+After that each step is played as its own defence with `stepId` in the body,
+judged by that scenario's normal rules. Blocked = every step blocked before
+the clock runs out. The order is scored pairwise against `priority`, and
+`why` is shown only in the debrief. When the clock ends the client sends
+`{ timeout: true }`, which the server accepts only within 3 s of the end.
+Blocking #28 finishes the story (`gameComplete`, results, New Game+).
 
 ## Checklist
 
