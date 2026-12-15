@@ -10,16 +10,19 @@ import { EVENTS } from "../../engine/events";
 import { hasMiniGame } from "../../minigames/registry";
 import { Card, Header, ErrorLine, PrimaryButton } from "./common";
 import { useSending } from "./actions";
+import { Screen } from "./DecisionPanel";
 
 export default function MiniGamePanel({ active, launched, onLaunch }) {
-  const { gameId, prompt, params, hunt } = active.defence;
+  const { gameId, prompt, params, hunt, match, screen } = active.defence;
   const sending = useSending();
   const available = hasMiniGame(gameId);
   if (launched && !sending) return null; // the Phaser scene is on screen
 
   return (
-    <Card label={active.title}>
+    <Card label={active.title} wide={Boolean(screen)}>
       <Header active={active} />
+      {/* e.g. the SIEM alert on the SOC desk before the firewall game (#18) */}
+      {screen && <Screen screen={screen} />}
       <p className="text-sm">{prompt}</p>
       <ErrorLine />
       {available ? (
@@ -27,8 +30,8 @@ export default function MiniGamePanel({ active, launched, onLaunch }) {
           disabled={sending}
           onClick={() => {
             onLaunch();
-            // Red-Flag Hunt gets its segments (never which are warning signs).
-            EventBus.emit(EVENTS.MINIGAME_LAUNCH, { gameId, params: hunt ? { ...params, hunt } : params });
+            // Hunts get their segments and Patch Rush its cards (never the answers).
+            EventBus.emit(EVENTS.MINIGAME_LAUNCH, { gameId, params: { ...params, ...(hunt ? { hunt } : {}), ...(match ? { match } : {}) } });
           }}
         >
           {sending ? "Checking…" : "Start"}

@@ -302,8 +302,8 @@ test("Patch Rush is scored on the server from the pairs; the fix key never reach
     { flaw: "old-firmware", fix: "fw-update" },
     { flaw: "default-pass", fix: "new-pass" },
     { flaw: "flat-network", fix: "segment" },
-    { flaw: "plain-data", fix: "decoy-unplug" },
-    { flaw: "unsupported-os", fix: "decoy-sticker" },
+    { flaw: "plain-data", fix: "unplug-pumps" },
+    { flaw: "unsupported-os", fix: "password-sticker" },
   ];
   const out = await svc.submitMiniGame(UID, encounter.id, { ...body, pairs });
   assert.equal(out.result.debrief.reveal.score, 400);

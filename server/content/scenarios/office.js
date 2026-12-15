@@ -84,7 +84,7 @@ module.exports = [
           l4: "10:05:00|info|10.0.3.22|t.iqbal|Opened the HR handbook on the shared drive",
           l5: "09:24:18|info|45.83.12.9|r.hussain|MFA method changed: a new phone was added",
           l6: "09:31:02|warning|45.83.12.9|r.hussain|Whole Contracts folder downloaded: 640 files",
-          l7: "11:15:47|critical|10.0.3.30|edge-fw|Firewall blocked an internet port scan of the web server: no ports open",
+          l7: "09:22:05|critical|45.83.12.9|r.hussain|Login to the HR portal blocked: the real user denied the MFA prompt",
           l8: "09:40:55|info|45.83.12.9|r.hussain|85 emails titled \"Updated bank details\" sent to customers",
           l9: "12:30:10|info|10.0.3.8|r.hussain|Joined the 12:30 sales video meeting from the Lahore office",
           l10: "13:00:00|info|10.0.3.5|it-admin|Software update rolled out to 40 laptops by IT",

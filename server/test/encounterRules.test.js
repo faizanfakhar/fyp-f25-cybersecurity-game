@@ -186,4 +186,6 @@ test("Phase 6 public payloads: screens and calls pass through, answer keys don't
   const patch = r.publicDefence(render("hospital-pump-firmware"));
   const sorted = [...patch.match.fixes].map((f) => f.id).sort();
   assert.deepEqual(patch.match.fixes.map((f) => f.id), sorted); // sorted by id, not authored order
+  // Ids are public: none may say which fixes are traps.
+  assert.equal(JSON.stringify(patch.match).match(/decoy|trap|wrong|fake/i), null);
 });

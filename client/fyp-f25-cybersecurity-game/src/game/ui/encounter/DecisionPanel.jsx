@@ -11,7 +11,7 @@ import { useEncounterStore } from "../../store/encounterStore";
 import { VIEWERS } from "../../viewers";
 
 /** A terminal or PC screen (the camera frames the object meanwhile). */
-function Screen({ screen }) {
+export function Screen({ screen }) {
   const s = screenView(screen);
   const Viewer = s && VIEWERS[s.kind];
   if (!Viewer) return null;

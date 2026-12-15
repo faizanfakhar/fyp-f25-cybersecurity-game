@@ -9,11 +9,17 @@
 // container that is scaled to fit the screen, so it works on
 // phones (touch) and desktops (mouse) alike. Subclasses implement
 // buildPlay(level), tick(dt) and call finish(won, score, lines).
+// A game that defines howTo() gets a how-to-play card the first time
+// it is opened (15 s, or until "Got it"); sfx() plays short synthesised
+// sounds; key() binds a keyboard key for this run only.
 // ============================================================
 
 import * as Phaser from "phaser";
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
+import { playSfx } from "./sfx";
+import { HOWTO_SEC, hasSeenHowTo, markHowToSeen, howToLabel } from "./howTo";
+import { keyCodes, REPEATABLE } from "./keys";
 
 export const W = 760;
 export const H = 560;
@@ -60,6 +66,33 @@ export default class MiniGameScene extends Phaser.Scene {
     this.scale.on("resize", this.onResize);
     this.sys.events.once("shutdown", () => this.teardown());
     this.fit();
+    if (this.howTo() && !hasSeenHowTo(this.gameId)) this.showHowTo();
+    else this.showPicker();
+  }
+
+  // ── How to play (first time) ────────────────────────────────
+  /** The card: title, 3–4 illustrated steps and the controls. */
+  showHowTo() {
+    const info = this.howTo();
+    this.clear();
+    this.phase = "howto";
+    this.howToLeft = HOWTO_SEC;
+    this.text(W / 2, 30, `How to play: ${this.title()}`, { size: 26, bold: true, origin: 0.5 });
+    info.steps.slice(0, 4).forEach(([icon, line], i) => {
+      const y = 100 + i * 78;
+      this.layer.add(this.add.rectangle(60, y, W - 120, 64, COLOURS.panel).setOrigin(0).setStrokeStyle(1, COLOURS.line));
+      this.text(96, y + 32 - 18, icon, { size: 30, origin: 0.5 });
+      this.text(136, y + 10, line, { size: 16, wrap: W - 220 });
+    });
+    if (info.controls) this.text(W / 2, 420, info.controls, { size: 14, color: COLOURS.muted, origin: 0.5, wrap: 640, align: "center" });
+    this.howToButton = this.button(W / 2 - 130, 470, 260, 56, howToLabel(this.howToLeft), () => this.closeHowTo());
+  }
+
+  closeHowTo() {
+    if (this.phase !== "howto") return;
+    markHowToSeen(this.gameId);
+    this.sfx("click");
+    this.howToButton = null;
     this.showPicker();
   }
 
@@ -130,11 +163,34 @@ export default class MiniGameScene extends Phaser.Scene {
       this.button(180, y, 400, 66, "", () => this.start(level), { fill: COLOURS.panel });
       this.text(200, y + 10, name, { size: 20, bold: true });
       this.text(200, y + 38, detail, { size: 14, color: COLOURS.muted });
+      this.key(String(i + 1), () => this.phase === "pick" && this.start(level));
     });
-    this.text(W / 2, 500, "Choose a level", { size: 14, color: COLOURS.muted, origin: 0.5 });
+    this.text(W / 2, 500, `Choose a level${levels.length ? ` (or press 1–${levels.length})` : ""}`, { size: 14, color: COLOURS.muted, origin: 0.5 });
+    if (this.howTo()) this.button(W - 64, 16, 44, 44, "?", () => this.phase === "pick" && this.showHowTo(), { fill: COLOURS.panel, color: "#e2e8f0", size: 20 });
+  }
+
+  /** Bind a key ("SPACE", "LEFT", "A", "1"…) while this run lasts; one handler per key. */
+  key(name, fn) {
+    if (typeof window === "undefined") return;
+    if (!this.keyBindings) {
+      this.keyBindings = new Map(); // KeyboardEvent.code → handler
+      this.onKeyDown = (e) => {
+        const handler = this.keyBindings?.get(e.code);
+        if (!handler || (e.repeat && !REPEATABLE.has(e.code))) return;
+        e.preventDefault(); // no page scrolling on arrows / space
+        handler();
+      };
+      window.addEventListener("keydown", this.onKeyDown);
+    }
+    for (const code of keyCodes(name)) this.keyBindings.set(code, fn);
+  }
+
+  sfx(name) {
+    playSfx(name);
   }
 
   start(level) {
+    this.sfx("click");
     this.clear();
     this.level = level;
     this.playStartedAt = performance.now();
@@ -165,6 +221,12 @@ export default class MiniGameScene extends Phaser.Scene {
   }
 
   update(_time, deltaMs) {
+    if (this.phase === "howto") {
+      this.howToLeft -= deltaMs / 1000;
+      this.howToButton?.label.setText(howToLabel(this.howToLeft));
+      if (this.howToLeft <= 0) this.closeHowTo();
+      return;
+    }
     if (this.phase !== "play") return;
     const dt = Math.min(deltaMs, 250) / 1000;
     this.timeLeft -= dt;
@@ -190,6 +252,7 @@ export default class MiniGameScene extends Phaser.Scene {
     this.score = Math.max(0, Math.min(1000, Math.round(score)));
     const neutral = won === null;
     this.log(neutral ? "end" : won ? "win" : "lose");
+    this.sfx(neutral ? "good" : won ? "win" : "lose");
     this.onFinish?.();
     this.clear();
     this.timerText = null;
@@ -202,6 +265,7 @@ export default class MiniGameScene extends Phaser.Scene {
       this.text(W / 2, 260 + i * 30, line, { size: 15, color: COLOURS.muted, origin: 0.5, wrap: 640, align: "center" });
     });
     this.button(W / 2 - 130, 450, 260, 56, "Continue", () => this.report());
+    this.key("ENTER", () => this.phase === "end" && this.report());
   }
 
   report() {
@@ -219,12 +283,17 @@ export default class MiniGameScene extends Phaser.Scene {
   }
 
   teardown() {
+    if (this.onKeyDown) window.removeEventListener("keydown", this.onKeyDown);
+    this.onKeyDown = null;
+    this.keyBindings = null;
     this.scale.off("resize", this.onResize);
     this.onFinish?.();
   }
 
   // Subclass hooks.
   title() { return "Mini-game"; }
+  /** @returns {{ steps: [icon: string, text: string][], controls?: string } | null} */
+  howTo() { return null; }
   intro() { return ""; }
   levels() { return []; }
   winTitle() { return "Well done!"; }

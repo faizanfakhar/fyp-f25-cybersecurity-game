@@ -2,7 +2,8 @@
 // minigames/registry.js — Mini-game launcher (GAME_PLAN §7, M).
 // Each mini-game is a 2D Phaser scene registered here by gameId
 // (Phase 4: router-setup, password-forge; Phase 5: red-flag-hunt,
-// ransomware-recovery). The launcher
+// ransomware-recovery; Phase 6: log-detective, packet-firewall,
+// network-isolator, patch-rush). The launcher
 // adds the scene on first use and runs it on top of the 3D world;
 // the scene emits EVENTS.MINIGAME_RESULT with
 //   { gameId, score, durationMs, events: [{ t, type }] }
@@ -13,6 +14,10 @@ import RouterSetupGame from "./RouterSetupGame";
 import PasswordForgeGame from "./PasswordForgeGame";
 import RedFlagHuntGame from "./RedFlagHuntGame";
 import RansomwareRecoveryGame from "./RansomwareRecoveryGame";
+import LogDetectiveGame from "./LogDetectiveGame";
+import PacketFirewallGame from "./PacketFirewallGame";
+import NetworkIsolatorGame from "./NetworkIsolatorGame";
+import PatchRushGame from "./PatchRushGame";
 
 /** gameId → { sceneKey, Scene } */
 export const MINIGAMES = Object.freeze({
@@ -20,6 +25,10 @@ export const MINIGAMES = Object.freeze({
   "password-forge": { sceneKey: "PasswordForgeGame", Scene: PasswordForgeGame },
   "red-flag-hunt": { sceneKey: "RedFlagHuntGame", Scene: RedFlagHuntGame },
   "ransomware-recovery": { sceneKey: "RansomwareRecoveryGame", Scene: RansomwareRecoveryGame },
+  "log-detective": { sceneKey: "LogDetectiveGame", Scene: LogDetectiveGame },
+  "packet-firewall": { sceneKey: "PacketFirewallGame", Scene: PacketFirewallGame },
+  "network-isolator": { sceneKey: "NetworkIsolatorGame", Scene: NetworkIsolatorGame },
+  "patch-rush": { sceneKey: "PatchRushGame", Scene: PatchRushGame },
 });
 
 export const hasMiniGame = (gameId) => Boolean(MINIGAMES[gameId]);

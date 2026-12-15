@@ -61,8 +61,31 @@ function Reveal({ reveal }) {
           {reveal.hunt.segments.map((g) => (
             <li key={g.id} className={`rounded-lg p-2 text-xs ${g.picked ? "bg-slate-800 ring-1 ring-slate-600" : ""}`}>
               <span className="mr-1">{g.flag ? (g.picked ? "🚩✅" : "🚩 missed") : g.picked ? "❌ false alarm" : "◯"}</span>
-              <span className="font-mono">{g.text}</span>
+              <span className="font-mono">{reveal.hunt.kind === "logs" ? g.text.split("|").join(" · ") : g.text}</span>
               {g.why && <p className="mt-0.5 text-slate-400">{g.why}</p>}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+  }
+  if (reveal.match) {
+    const m = reveal.match;
+    return (
+      <>
+        <p className="mb-1.5 text-xs text-slate-400">
+          {m.right} right, {m.wrong} wrong: score {reveal.score} / {reveal.maxScore} (needed {reveal.passScore}).
+        </p>
+        <ul className="space-y-1.5">
+          {m.flaws.map((f) => (
+            <li key={f.id} className={`rounded-lg p-2 text-xs ${f.chosen ? "bg-slate-800 ring-1 ring-slate-600" : ""}`}>
+              <p>
+                <span className="mr-1">{f.correct ? "✅" : f.chosen ? "❌" : "◯"}</span>
+                <span className="font-medium">{f.device}:</span> {f.text}
+              </p>
+              {!f.correct && <p className="mt-0.5 text-slate-400">Your fix: {f.chosen ?? "none"}</p>}
+              <p className="mt-0.5 text-emerald-300">Fix: {f.fix}</p>
+              <p className="mt-0.5 text-slate-400">{f.why}</p>
             </li>
           ))}
         </ul>
