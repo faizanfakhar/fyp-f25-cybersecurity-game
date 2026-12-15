@@ -15,7 +15,7 @@ import {
   exitSpawn,
   onPad,
 } from "../systems/transitions";
-import { createNpc, stepNpc, isCulled, pavementLoop } from "../systems/npc";
+import { createNpc, stepNpc, isCulled, pavementLoop, followStep } from "../systems/npc";
 import { locomotionWeights, playbackRate } from "../systems/animationBlend";
 import { LOCATIONS, doorPosition, locationById, locationBySceneKey } from "../scenes/cityLayout";
 import { useWorldStore, DEFAULT_UNLOCKED } from "../store/worldStore";
@@ -290,5 +290,23 @@ describe("world and phone stores", () => {
     p.openApp("map");
     p.setOpen(false);
     expect(usePhoneStore.getState()).toMatchObject({ open: false, app: null });
+  });
+});
+
+describe("follower NPC (tailgater)", () => {
+  it("walks toward the target and stops a step behind, facing it", () => {
+    let npc = { x: 0, z: 0, heading: 0 };
+    npc = followStep(npc, { x: 0, z: 10 }, 1, { speed: 2, keep: 1.4 });
+    expect(npc).toMatchObject({ x: 0, z: 2, moving: true });
+    expect(npc.heading).toBeCloseTo(0);
+    for (let i = 0; i < 20; i += 1) npc = followStep(npc, { x: 0, z: 10 }, 1, { speed: 2, keep: 1.4 });
+    expect(npc.z).toBeCloseTo(8.6);
+    expect(npc.moving).toBe(false);
+  });
+
+  it("never overshoots on a big step and turns to face a target on the side", () => {
+    const npc = followStep({ x: 0, z: 0 }, { x: 3, z: 0 }, 10, { speed: 2, keep: 1 });
+    expect(npc.x).toBeCloseTo(2);
+    expect(npc.heading).toBeCloseTo(Math.PI / 2);
   });
 });

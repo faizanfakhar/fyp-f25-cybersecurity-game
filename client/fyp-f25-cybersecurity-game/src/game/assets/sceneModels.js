@@ -17,5 +17,7 @@ const FURNITURE = [
 /** @returns {string[]} model keys to preload before starting sceneKey */
 export function modelsForScene(sceneKey) {
   if (sceneKey === "CityScene") return [...PEOPLE, ...STREET];
+  // Nexus Corp's tailgater (#19) is a townsperson model.
+  if (sceneKey === "OfficeScene") return [MODEL.player, MODEL.staff, MODEL.npcs[2], ...FURNITURE];
   return [MODEL.player, MODEL.staff, ...FURNITURE];
 }

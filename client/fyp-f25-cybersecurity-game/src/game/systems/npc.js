@@ -80,3 +80,18 @@ export function pavementLoop(x0, x1, zNear, zFar, wait = 0) {
     { x: x0, z: zFar, wait },
   ];
 }
+
+/**
+ * One step of an NPC following a target (the tailgater, #19): walk
+ * toward it at `speed` but stop `keep` metres short, facing it.
+ * @returns {{ x: number, z: number, heading: number, moving: boolean }}
+ */
+export function followStep(npc, target, dt, { speed = 1.7, keep = 1.4 } = {}) {
+  const dx = target.x - npc.x;
+  const dz = target.z - npc.z;
+  const dist = Math.hypot(dx, dz);
+  const heading = dist > 1e-6 ? Math.atan2(dx, dz) : npc.heading ?? 0;
+  if (dist <= keep) return { x: npc.x, z: npc.z, heading, moving: false };
+  const step = Math.min(speed * dt, dist - keep);
+  return { x: npc.x + (dx / dist) * step, z: npc.z + (dz / dist) * step, heading, moving: step > 1e-4 };
+}

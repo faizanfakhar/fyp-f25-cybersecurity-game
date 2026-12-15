@@ -20,6 +20,7 @@ import { MODEL } from "../assets/manifest";
 import CharacterAnimator from "../assets/CharacterAnimator";
 import { locationById, doorPosition } from "./cityLayout";
 import { exitSpawn } from "../systems/transitions";
+import { followStep } from "../systems/npc";
 import { setObjective } from "../store/bridge";
 
 const WALL_T = 0.3;
@@ -142,7 +143,79 @@ export default class InteriorScene extends WorldScene {
         group.position.set(x, y, z);
         this.addStaging(name, group);
       },
+      /**
+       * A staging prop built from plain meshes that can animate while it
+       * is shown: build({ THREE, makeLabel }) → { object, animate?(t, dt) }.
+       * t counts seconds since the prop appeared (alarm lamps, screens
+       * turning red one by one).
+       */
+      stageCustom: (name, build) => {
+        const { object, animate } = build({ THREE, makeLabel });
+        this.addStaging(name, object);
+        if (animate) this.animateWhileShown(object, animate);
+      },
+      /** A character who follows the player while shown (#19's tailgater). */
+      stageFollower: (name, { x, z, rotY = 0, keep = 1.4, speed = 1.7, label = null }) => this.addFollower(name, { x, z, rotY, keep, speed, label }),
     };
+  }
+
+  /** Step `animate(t, dt)` every frame while `object` is visible; t restarts each time it appears. */
+  animateWhileShown(object, animate) {
+    let t = 0;
+    this.animated.push({
+      update: (dt) => {
+        if (!object.visible) {
+          t = 0;
+          return;
+        }
+        t += dt;
+        animate(t, dt);
+      },
+    });
+  }
+
+  addFollower(name, { x, z, rotY, keep, speed, label }) {
+    const key = MODEL.npcs[2]; // preloaded for OfficeScene (sceneModels.js)
+    const body = hasModel(key) ? cloneModel(key) : null;
+    const animator = body ? new CharacterAnimator(body, { walk: 1.3, run: 6 }) : null;
+    const group = new THREE.Group();
+    if (body && animator?.ok) {
+      group.add(body);
+    } else {
+      // No rigged model: a simple stand-in so the scenario still reads.
+      animator?.destroy();
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 1.0, 4, 8), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
+      mesh.position.y = 0.85;
+      group.add(mesh);
+    }
+    // A parcel in their arms makes the "delivery" obvious.
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.4), new THREE.MeshStandardMaterial({ color: 0xc2a26b }));
+    box.position.set(0, 1.0, 0.35);
+    group.add(box);
+    if (label) {
+      const sprite = makeLabel(label, { bg: "rgba(180, 83, 9, 0.95)", height: 0.28 });
+      sprite.position.y = 2.15;
+      group.add(sprite);
+    }
+    const home = { x, z, heading: rotY };
+    let state = { ...home, moving: false };
+    group.position.set(x, 0, z);
+    group.rotation.y = rotY;
+    this.addStaging(name, group);
+    this.animated.push({
+      update: (dt) => {
+        if (!group.visible) {
+          state = { ...home, moving: false }; // back to the door for next time
+          return;
+        }
+        const p = this.player?.position;
+        if (p) state = followStep(state, { x: p.x, z: p.z }, dt, { speed, keep });
+        group.position.set(state.x, 0, state.z);
+        group.rotation.y = state.heading;
+        if (animator?.ok) animator.update(dt, state.moving ? speed : 0);
+      },
+      destroy: () => animator?.destroy(),
+    });
   }
 
   /** A member of staff idling on the spot. @returns {boolean} placed */

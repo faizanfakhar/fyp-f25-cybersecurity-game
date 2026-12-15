@@ -150,12 +150,55 @@ export const OFFICE = {
     for (const x of [-6, 0, 6]) api.place(WALL_SCREEN(4.6, 2.0, 0x0e7490), x, -7.78, 0, { y: 2.0 });
     api.interact({ id: "soc-screen", label: "SOC wall screen", verb: "Watch", x: 0, z: -6.2, radius: 2.2,
       data: { description: "Live alerts from the SIEM. Something is spiking on the mail gateway." } });
+    // #17: the analyst console at the first SOC desk, with new events waiting.
+    api.interact({ id: "console", label: "analyst console", verb: "Use", x: -4.4, z: -1.5, radius: 1.6,
+      data: { description: "The SIEM console. The queue is quiet for now." } });
+    api.stage("console-alert", { label: "🔔 SIEM: new events to triage", labelBg: "rgba(14, 116, 144, 0.95)" }, -4.4, 1.85, -2.2);
+    // #18: red alarm lamps over the wall screens flash during the brute-force attack.
+    api.stageCustom("soc-alarm", ({ THREE, makeLabel }) => {
+      const group = new THREE.Group();
+      const lamps = [-6, 0, 6].map((x) => {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.22, 0.22), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xdc2626, emissiveIntensity: 0.2 }));
+        lamp.position.set(x, 3.25, -7.62);
+        group.add(lamp);
+        return lamp;
+      });
+      const wash = new THREE.PointLight(0xff2020, 0, 14);
+      wash.position.set(0, 3.0, -6.2);
+      group.add(wash);
+      const sign = makeLabel("🚨 1,000+ failed logins a minute", { bg: "rgba(185, 28, 28, 0.95)", height: 0.32 });
+      sign.position.set(0, 2.75, -6.9);
+      group.add(sign);
+      return {
+        object: group,
+        animate: (t) => {
+          const on = Math.sin(t * 9) > 0;
+          for (const lamp of lamps) lamp.material.emissiveIntensity = on ? 1.6 : 0.15;
+          wash.intensity = on ? 6 : 0;
+        },
+      };
+    });
     api.place(SECURE_DOOR, -10.8, -4.5, HALF_PI);
     api.interact({ id: "secure-door", label: "secure door", verb: "Badge", x: -10.0, z: -4.5, radius: 1.6,
       data: { description: "Server room. Badge in — and never hold the door for someone without one." } });
+    // #19: a delivery rider with a box waits by the door and follows you around.
+    api.stageFollower("tailgater", { x: -8.6, z: -1.6, rotY: -HALF_PI, label: "📦 Delivery!" });
     workstation(api, 8.6, 5.6, Math.PI);
     api.interact({ id: "pc", label: "office PC", verb: "Use", x: 8.6, z: 4.6, radius: 1.8,
-      data: { description: "Your workstation. A message from \"IT\" asks you to install a tool." } });
+      data: { description: "Your workstation. Nothing urgent in the inbox." } });
+    // #20: an incoming video call from "the CEO" rings on the office PC.
+    api.stageCustom("pc-call", ({ THREE, makeLabel }) => {
+      const group = new THREE.Group();
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.38), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
+      glow.position.set(0, 1.17, -0.06);
+      glow.rotation.y = Math.PI;
+      group.add(glow);
+      const sign = makeLabel("📹 Incoming video call: CEO", { bg: "rgba(21, 128, 61, 0.95)", height: 0.3 });
+      sign.position.set(0, 1.95, 0);
+      group.add(sign);
+      group.position.set(8.6, 0, 5.6);
+      return { object: group, animate: (t) => glow.material.color.setHex(Math.sin(t * 6) > 0 ? 0x22c55e : 0x14532d) };
+    });
     for (const z of [-7.0, -5.9]) api.place(SERVER_RACK, 10.3, z, -HALF_PI, { collide: [0.7, 2, 0.9] });
     api.place(PLANT, -10.2, 7.2);
     api.place(PLANT, 3.0, 7.2);
@@ -175,6 +218,8 @@ export const HOSPITAL = {
     api.place(PERSON, -6.8, 2.7, Math.PI);
     api.interact({ id: "records", label: "records desk", verb: "Use", x: -6.8, z: 4.6, radius: 1.8,
       data: { description: "Patient records. Who is allowed to see what, and why?" } });
+    // #21: a colleague's request waits on the records screen.
+    api.stage("records-request", { label: "📋 Record request waiting", labelBg: "rgba(190, 24, 93, 0.95)" }, -6.8, 2.05, 3.6);
     for (const x of [-7.5, -2.5, 2.5, 7.5]) {
       api.place(HOSPITAL_BED, x, -4.8, 0, { collide: [1, 1, 2] });
       api.place(INFUSION_PUMP, x + 0.95, -5.4);
@@ -185,6 +230,47 @@ export const HOSPITAL = {
     api.place(WALL_SCREEN(2.6, 1.4, 0x0f766e), 10.78, -0.5, -HALF_PI, { y: 1.8 });
     api.interact({ id: "ward-screen", label: "ward screen", verb: "Read", x: 9.6, z: -0.5, radius: 1.9,
       data: { description: "Ward overview screen: bed status, alerts and the on-call rota." } });
+    // #22: the bedside screens lock one after another, then the ward screen.
+    api.stageCustom("ward-lockdown", ({ THREE, makeLabel }) => {
+      const group = new THREE.Group();
+      const screens = [-7.5, -2.5, 2.5, 7.5].map((x) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.62), new THREE.MeshBasicMaterial({ color: 0x0f766e }));
+        m.position.set(x, 2.1, -6.82);
+        group.add(m);
+        return m;
+      });
+      const ward = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.25), new THREE.MeshBasicMaterial({ color: 0x0f766e }));
+      ward.position.set(10.6, 1.8, -0.5);
+      ward.rotation.y = -HALF_PI;
+      group.add(ward);
+      screens.push(ward);
+      const sign = makeLabel("🔒 Screens locking…", { bg: "rgba(185, 28, 28, 0.95)", height: 0.32 });
+      sign.position.set(9.9, 2.85, -0.5);
+      sign.visible = false;
+      group.add(sign);
+      return {
+        object: group,
+        animate: (t) => {
+          // One more screen turns red every 1.5 s; the last ones flicker.
+          screens.forEach((m, i) => {
+            const locked = t > 1 + i * 1.5;
+            const flicker = locked && i >= screens.length - 2 && Math.sin(t * 14 + i) > 0.6;
+            m.material.color.setHex(locked ? (flicker ? 0x450a0a : 0xdc2626) : 0x0f766e);
+          });
+          sign.visible = t > 1 + (screens.length - 1) * 1.5;
+        },
+      };
+    });
+    // #23: status labels on the pumps after the security notice (one staged group).
+    api.stageCustom("pump-status", ({ THREE, makeLabel }) => {
+      const group = new THREE.Group();
+      [["⚠ Firmware out of date", -6.55], ["⚠ Factory password", -1.55], ["⚠ Firmware out of date", 3.45], ["✓ Patched last month", 8.45]].forEach(([text, x]) => {
+        const sign = makeLabel(text, { bg: text.startsWith("✓") ? "rgba(21, 128, 61, 0.95)" : "rgba(217, 119, 6, 0.95)", height: 0.26 });
+        sign.position.set(x, 1.6, -5.4);
+        group.add(sign);
+      });
+      return { object: group };
+    });
     api.place(PLANT, 10.2, 6.2);
   },
 };
