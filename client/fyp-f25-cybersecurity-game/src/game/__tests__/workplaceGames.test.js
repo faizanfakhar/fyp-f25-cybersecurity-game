@@ -256,3 +256,14 @@ describe("mini-game frame helpers", () => {
     expect(() => playSfx("win")).not.toThrow();
   });
 });
+
+describe("forced levels (#25 on Hard, New Game+)", () => {
+  it("offers only the forced level, or every level when none or an unknown one is forced", async () => {
+    const { offeredLevels } = await import("../minigames/levelPolicy");
+    const levels = [[1, "Easy", ""], [2, "Normal", ""], [3, "Hard", ""]];
+    expect(offeredLevels(levels, 3)).toEqual([[3, "Hard", ""]]);
+    expect(offeredLevels(levels, "3")).toEqual([[3, "Hard", ""]]);
+    expect(offeredLevels(levels, undefined)).toEqual(levels);
+    expect(offeredLevels(levels, 9)).toEqual(levels);
+  });
+});

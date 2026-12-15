@@ -3,7 +3,7 @@
 // Each mini-game is a 2D Phaser scene registered here by gameId
 // (Phase 4: router-setup, password-forge; Phase 5: red-flag-hunt,
 // ransomware-recovery; Phase 6: log-detective, packet-firewall,
-// network-isolator, patch-rush). The launcher
+// network-isolator, patch-rush; Phase 7: segment-the-plant). The launcher
 // adds the scene on first use and runs it on top of the 3D world;
 // the scene emits EVENTS.MINIGAME_RESULT with
 //   { gameId, score, durationMs, events: [{ t, type }] }
@@ -18,6 +18,7 @@ import LogDetectiveGame from "./LogDetectiveGame";
 import PacketFirewallGame from "./PacketFirewallGame";
 import NetworkIsolatorGame from "./NetworkIsolatorGame";
 import PatchRushGame from "./PatchRushGame";
+import SegmentThePlantGame from "./SegmentThePlantGame";
 
 /** gameId → { sceneKey, Scene } */
 export const MINIGAMES = Object.freeze({
@@ -29,6 +30,7 @@ export const MINIGAMES = Object.freeze({
   "packet-firewall": { sceneKey: "PacketFirewallGame", Scene: PacketFirewallGame },
   "network-isolator": { sceneKey: "NetworkIsolatorGame", Scene: NetworkIsolatorGame },
   "patch-rush": { sceneKey: "PatchRushGame", Scene: PatchRushGame },
+  "segment-the-plant": { sceneKey: "SegmentThePlantGame", Scene: SegmentThePlantGame },
 });
 
 export const hasMiniGame = (gameId) => Boolean(MINIGAMES[gameId]);

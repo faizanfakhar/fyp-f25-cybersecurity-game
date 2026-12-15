@@ -20,6 +20,7 @@ import { EVENTS } from "../engine/events";
 import { playSfx } from "./sfx";
 import { HOWTO_SEC, hasSeenHowTo, markHowToSeen, howToLabel } from "./howTo";
 import { keyCodes, REPEATABLE } from "./keys";
+import { offeredLevels } from "./levelPolicy";
 
 export const W = 760;
 export const H = 560;
@@ -157,7 +158,8 @@ export default class MiniGameScene extends Phaser.Scene {
     this.phase = "pick";
     this.text(W / 2, 40, this.title(), { size: 28, bold: true, origin: 0.5 });
     this.text(W / 2, 90, this.intro(), { size: 16, color: COLOURS.muted, wrap: 620, align: "center", origin: 0.5 });
-    const levels = this.levels();
+    const levels = offeredLevels(this.levels(), this.params.level);
+    const forced = levels.length === 1 && this.levels().length > 1;
     levels.forEach(([level, name, detail], i) => {
       const y = 230 + i * 86;
       this.button(180, y, 400, 66, "", () => this.start(level), { fill: COLOURS.panel });
@@ -165,7 +167,8 @@ export default class MiniGameScene extends Phaser.Scene {
       this.text(200, y + 38, detail, { size: 14, color: COLOURS.muted });
       this.key(String(i + 1), () => this.phase === "pick" && this.start(level));
     });
-    this.text(W / 2, 500, `Choose a level${levels.length ? ` (or press 1–${levels.length})` : ""}`, { size: 14, color: COLOURS.muted, origin: 0.5 });
+    const hint = forced ? "This attack is played at this level (press 1)" : `Choose a level${levels.length ? ` (or press 1–${levels.length})` : ""}`;
+    this.text(W / 2, 500, hint, { size: 14, color: COLOURS.muted, origin: 0.5 });
     if (this.howTo()) this.button(W - 64, 16, 44, 44, "?", () => this.phase === "pick" && this.showHowTo(), { fill: COLOURS.panel, color: "#e2e8f0", size: 20 });
   }
 
