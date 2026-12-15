@@ -23,6 +23,9 @@ import Phone from "./Phone";
 import { InteractPrompt, Toast, SceneFade } from "./WorldFeedback";
 import EncounterOverlay from "./encounter/EncounterOverlay";
 import ShopOverlay from "./ShopOverlay";
+import FinalTimer from "./FinalTimer";
+import { useEncounterStore } from "../store/encounterStore";
+import EndingOverlay from "./ending/EndingOverlay";
 
 /** True while a Phaser mini-game covers the screen (launch → result). */
 function useMiniGameOpen() {
@@ -31,6 +34,7 @@ function useMiniGameOpen() {
     const offs = [
       EventBus.on(EVENTS.MINIGAME_LAUNCH, () => setOpen(true)),
       EventBus.on(EVENTS.MINIGAME_RESULT, () => setOpen(false)),
+      EventBus.on(EVENTS.MINIGAME_ABORT, () => setOpen(false)),
     ];
     return () => offs.forEach((off) => off());
   }, []);
@@ -132,6 +136,9 @@ export default function GameOverlay() {
   const navigate = useNavigate();
   // The HUD and phone would cover a mini-game's cards on a phone screen.
   const gameOpen = useMiniGameOpen();
+  // The ending (cutscene, results, credits) covers the HUD and phone too.
+  const ending = useEncounterStore((s) => s.ending);
+  const covered = gameOpen || ending;
 
   // Must run inside the click so the browser accepts requestPointerLock().
   const play = () => EventBus.emit(EVENTS.RESUME_REQUEST);
@@ -144,7 +151,7 @@ export default function GameOverlay() {
       {import.meta.env.DEV && <FpsCounter />}
 
       <SceneFade />
-      {inWorld && !gameOpen && <Hud />}
+      {inWorld && !covered && <Hud />}
       {status === SESSION_STATUS.PLAYING && (
         <div className="absolute bottom-3 left-3 rounded-md bg-black/45 px-3 py-1.5 text-xs text-slate-200">
           WASD move · Shift run · Space jump · E interact · P phone · Esc pause
@@ -154,9 +161,11 @@ export default function GameOverlay() {
       <Toast />
       <TutorialCoach />
       <IntroOverlay />
-      {!gameOpen && <Phone />}
+      {!covered && <Phone />}
       {inWorld && <EncounterOverlay />}
       {inWorld && <ShopOverlay />}
+      {inWorld && <FinalTimer />}
+      {inWorld && <EndingOverlay />}
 
       {status === SESSION_STATUS.READY && (
         <div className="pointer-events-auto">

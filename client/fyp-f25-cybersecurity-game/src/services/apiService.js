@@ -126,6 +126,9 @@ export const fetchNextEncounter = (location) => post("/api/director/next", { loc
 export const beginEncounter = (id) => post(`/api/encounters/${encodeURIComponent(id)}/begin`);
 export const respondEncounter = (id, body) => post(`/api/encounters/${encodeURIComponent(id)}/respond`, body);
 export const submitMiniGameResult = (id, result) => post(`/api/encounters/${encodeURIComponent(id)}/minigame`, result);
+// Phase 7: the end of the story
+export const fetchResults = () => apiRequest("/api/world/results");
+export const startNewGamePlus = () => post("/api/world/new-game-plus");
 
 // ─── Upgrades shop (SecureBank) ──────────────────────────────
 export const fetchShop = () => apiRequest("/api/shop");
