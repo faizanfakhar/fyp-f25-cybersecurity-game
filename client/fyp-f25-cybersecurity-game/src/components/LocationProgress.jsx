@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle, Loader2, Lock } from "lucide-react";
-import { fetchWorldState } from "../services/apiService";
+import { fetchWorldState, startNewGamePlus } from "../services/apiService";
 
 // Presentation only: names, order and unlocks come from the server.
 const ABOUT = {
@@ -18,23 +18,27 @@ const ABOUT = {
   bank: { icon: "🏦", attacks: "Fake banking sites, OTP calls, push-approval fraud" },
   office: { icon: "🏢", attacks: "SIEM triage, brute force, tailgating, deepfake calls" },
   hospital: { icon: "🏥", attacks: "Record snooping, ransomware, device patching" },
-  plant: { icon: "⚡", attacks: "Industrial control system attacks" },
+  plant: { icon: "⚡", attacks: "Control-system attacks, then the final city-wide attack" },
 };
 
 function useWorldLocations() {
   const [locations, setLocations] = useState([]);
+  const [story, setStory] = useState({ gameComplete: false, ngPlus: 0, hard: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const load = useCallback(() => {
     setLoading(true);
     setError("");
     fetchWorldState()
-      .then((data) => setLocations(data.locations ?? []))
+      .then((data) => {
+        setLocations(data.locations ?? []);
+        setStory({ gameComplete: Boolean(data.gameComplete), ngPlus: data.ngPlus ?? 0, hard: Boolean(data.hard) });
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
-  return { locations, loading, error, reload: load };
+  return { locations, story, loading, error, reload: load };
 }
 
 function statusOf(loc) {
@@ -46,7 +50,12 @@ function statusOf(loc) {
 
 export default function LocationProgress({ compact = false }) {
   const navigate = useNavigate();
-  const { locations, loading, error, reload } = useWorldLocations();
+  const { locations, story, loading, error, reload } = useWorldLocations();
+  const [ngError, setNgError] = useState("");
+  const newGamePlus = () => {
+    setNgError("");
+    startNewGamePlus().then(reload, (err) => setNgError(err.message));
+  };
 
   if (loading) {
     return (
@@ -65,7 +74,29 @@ export default function LocationProgress({ compact = false }) {
   }
 
   const byId = Object.fromEntries(locations.map((l) => [l.id, l.name]));
+  const banner = story.gameComplete
+    ? "🏆 Story complete: CyberCity is safe."
+    : story.ngPlus > 0
+      ? `🔥 New Game+ ${story.ngPlus}: every attack on Hard, Cyber Sense off.`
+      : null;
   return (
+    <>
+    {banner && (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-sm text-amber-200">
+        <span>{banner}</span>
+        {ngError && <span className="w-full text-xs text-red-300" role="alert">{ngError}</span>}
+        {story.gameComplete && !compact && (
+          <button
+            type="button"
+            onClick={newGamePlus}
+            className="rounded-lg bg-violet-500 px-3 py-1 text-xs font-semibold text-white hover:bg-violet-400"
+            title="Every location again on Hard with Cyber Sense off. Upgrades, XP and stars stay."
+          >
+            Start New Game+ (Hard)
+          </button>
+        )}
+      </div>
+    )}
     <div className={compact ? "space-y-3" : "grid grid-cols-1 lg:grid-cols-2 gap-4"}>
       {locations.map((loc, i) => {
         const status = statusOf(loc);
@@ -122,5 +153,6 @@ export default function LocationProgress({ compact = false }) {
         );
       })}
     </div>
+    </>
   );
 }
