@@ -145,4 +145,11 @@ export const beginEncounter = (id) => post(`/api/encounters/${encodeURIComponent
 export const respondEncounter = (id, body) => post(`/api/encounters/${encodeURIComponent(id)}/respond`, body);
 export const submitMiniGameResult = (id, result) => post(`/api/encounters/${encodeURIComponent(id)}/minigame`, result);
 
+// ─── Upgrades shop (SecureBank) ──────────────────────────────
+export const fetchShop = () => apiRequest("/api/shop");
+export const buyUpgrade = (upgradeId) => post("/api/shop/buy", { upgradeId });
+
+// ─── Mission attempt history (profile; retired missions included) ─
+export const fetchAttemptHistory = () => apiRequest("/api/attempts/history");
+
 export { API_BASE_URL };

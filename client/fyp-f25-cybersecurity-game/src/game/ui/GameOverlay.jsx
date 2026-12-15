@@ -21,6 +21,7 @@ import Hud from "./Hud";
 import Phone from "./Phone";
 import { InteractPrompt, Toast, SceneFade } from "./WorldFeedback";
 import EncounterOverlay from "./encounter/EncounterOverlay";
+import ShopOverlay from "./ShopOverlay";
 
 function Panel({ children }) {
   return (
@@ -139,6 +140,7 @@ export default function GameOverlay() {
       <IntroOverlay />
       <Phone />
       {inWorld && <EncounterOverlay />}
+      {inWorld && <ShopOverlay />}
 
       {status === SESSION_STATUS.READY && (
         <div className="pointer-events-auto">

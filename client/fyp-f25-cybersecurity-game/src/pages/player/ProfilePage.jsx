@@ -8,7 +8,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
 import { levelProgress } from "../../utils/level";
-import { fetchBadges } from "../../services/apiService";
+import { fetchBadges, fetchAttemptHistory } from "../../services/apiService";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, Star,
@@ -43,6 +43,15 @@ export default function ProfilePage() {
     fetchBadges()
       .then((data) => { setAchievements(data.badges); setBadgeError(""); })
       .catch((err) => setBadgeError(err.message));
+  }, [missionsCompleted]);
+
+  // Finished mission attempts, including missions retired into CyberCity.
+  const [history, setHistory] = useState([]);
+  const [historyError, setHistoryError] = useState("");
+  useEffect(() => {
+    fetchAttemptHistory()
+      .then((data) => { setHistory(data.attempts); setHistoryError(""); })
+      .catch((err) => setHistoryError(err.message));
   }, [missionsCompleted]);
 
   const handleLogout = async () => {
@@ -197,6 +206,40 @@ export default function ProfilePage() {
                     <p className="text-[#8B949E] text-xs mt-0.5">{item.description}</p>
                   </div>
                   {item.earned && <CheckCircle className="text-green-400" size={18} />}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Mission history */}
+          <div className="bg-[#161B22] border border-[#30363D] rounded-xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#30363D]">
+              <h2 className="text-white font-semibold">Mission history</h2>
+              <p className="text-[#8B949E] text-xs mt-0.5">
+                Your finished missions. Retired ones now live in CyberCity.
+              </p>
+              {historyError && <p className="text-red-400 text-xs mt-1" role="alert">Could not load history: {historyError}</p>}
+            </div>
+            {history.length === 0 && !historyError && (
+              <p className="px-6 py-4 text-[#8B949E] text-sm">No missions finished yet.</p>
+            )}
+            <div className="divide-y divide-[#30363D]">
+              {history.map((a) => (
+                <div key={a.id} className="flex items-center gap-4 px-6 py-3">
+                  <span className="text-xl">{a.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[#E6EDF3] text-sm font-medium">
+                      {a.title}
+                      {a.retired && <span className="ml-2 rounded bg-[#30363D] px-1.5 py-0.5 text-[10px] text-[#8B949E]">retired</span>}
+                    </p>
+                    <p className="text-[#8B949E] text-xs mt-0.5">
+                      {a.completedAt ? new Date(a.completedAt).toLocaleDateString() : ""}
+                      {a.percentage !== null ? ` · ${a.percentage}%` : ""} · {a.score} pts
+                    </p>
+                  </div>
+                  <span className={`text-xs font-semibold ${a.passed ? "text-green-400" : "text-red-400"}`}>
+                    {a.passed ? "Passed" : "Not passed"}
+                  </span>
                 </div>
               ))}
             </div>
