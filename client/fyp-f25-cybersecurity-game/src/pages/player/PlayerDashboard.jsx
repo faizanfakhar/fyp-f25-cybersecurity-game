@@ -9,9 +9,10 @@ import { signOut } from "firebase/auth";
 import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
 import { levelProgress } from "../../utils/level";
+import LocationProgress from "../../components/LocationProgress";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
-  LayoutDashboard, LogOut, Star, Zap, Lock,
+  LayoutDashboard, LogOut, Star, Zap,
   ChevronRight, Bell, Gamepad2,
 } from "lucide-react";
 
@@ -22,21 +23,6 @@ const NAV_ITEMS = [
   { icon: Trophy,          label: "Leaderboard", href: "/leaderboard", active: false },
   { icon: User,            label: "Profile",     href: "/profile",     active: false },
   { icon: ShieldCheck,     label: "Admin",       href: "/admin",       active: false, adminOnly: true },
-];
-
-// ─── Mission catalogue shown on the dashboard ────────────────
-// Phishing and Fake Banking Portal were retired in Phase 5: they now live in
-// CyberCity as scenarios #10 and #13 (their old attempts stay on the Profile).
-const MISSIONS = [
-  {
-    id: 3,
-    title: "Corporate Network Breach",
-    sector: "Corporate",
-    difficulty: "Hard",
-    points: 800,
-    icon: "🏢",
-    available: false,
-  },
 ];
 
 export default function PlayerDashboard() {
@@ -50,7 +36,6 @@ export default function PlayerDashboard() {
   const level             = userData?.level             ?? 1;
   const totalScore        = userData?.totalScore        ?? 0;
   const missionsCompleted = userData?.missionsCompleted ?? 0;
-  const availableMissions = MISSIONS.filter((mission) => mission.available).length;
   const xp = levelProgress(totalScore, level);
 
   // ─── Logout handler ─────────────────────────────────────────
@@ -248,7 +233,7 @@ export default function PlayerDashboard() {
               </div>
               <p className="text-3xl font-bold text-white">{missionsCompleted}</p>
               <p className="text-[#8B949E] text-xs mt-2">
-                {availableMissions > 0 ? `${availableMissions} missions available` : "New attacks wait in CyberCity"}
+                New attacks wait in CyberCity
               </p>
             </div>
 
@@ -267,7 +252,7 @@ export default function PlayerDashboard() {
             <div className="flex-1">
               <p className="text-white font-semibold">Enter CyberCity</p>
               <p className="text-[#8B949E] text-sm">
-                Walk the 3D city and stop real-world attacks at Home, the Street, the Mail Centre and SecureBank.
+                Walk the 3D city and stop real-world attacks at home, at work, at the bank and in hospital.
               </p>
             </div>
             <ChevronRight className="text-sky-300" size={20} />
@@ -276,7 +261,7 @@ export default function PlayerDashboard() {
           {/* ── Missions Section ─────────────────────────────── */}
           <div>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-white font-semibold">Available Missions</h2>
+              <h2 className="text-white font-semibold">Your CyberCity progress</h2>
               <button
                 onClick={() => navigate("/missions")}
                 className="text-cyan-400 text-sm hover:text-cyan-300 transition-colors"
@@ -285,65 +270,7 @@ export default function PlayerDashboard() {
               </button>
             </div>
 
-            <div className="space-y-3">
-              {MISSIONS.map((mission) => (
-                <div
-                  key={mission.id}
-                  className={`bg-[#161B22] border rounded-xl p-4
-                              flex items-center gap-4
-                              ${mission.available
-                                ? "border-[#30363D] hover:border-cyan-500/40 cursor-pointer"
-                                : "border-[#30363D] opacity-60 cursor-not-allowed"
-                              } transition-colors duration-200`}
-                >
-                  {/* Mission Icon */}
-                  <div className="text-2xl w-12 h-12 bg-[#0D1117] rounded-xl
-                                  flex items-center justify-center flex-shrink-0">
-                    {mission.available ? mission.icon : "🔒"}
-                  </div>
-
-                  {/* Mission Info */}
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[#E6EDF3] font-medium text-sm">
-                      {mission.title}
-                    </p>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[#8B949E] text-xs">
-                        Sector: {mission.sector}
-                      </span>
-                      <span className="text-[#30363D]">•</span>
-                      <span className={`text-xs px-2 py-0.5 rounded-full
-                        ${mission.difficulty === "Medium"
-                          ? "bg-yellow-500/10 text-yellow-400"
-                          : "bg-red-500/10 text-red-400"
-                        }`}>
-                        {mission.difficulty}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Points + Button */}
-                  <div className="text-right flex-shrink-0">
-                    <p className="text-cyan-400 text-sm font-semibold">
-                      +{mission.points} pts
-                    </p>
-                    {mission.available && mission.route ? (
-                      <button onClick={() => navigate(mission.route)}
-        className="mt-1 bg-cyan-500 hover:bg-cyan-400
-                                         text-black text-xs font-semibold
-                                         px-3 py-1 rounded-lg transition-colors">
-                        ▶ Start
-                      </button>
-                    ) : (
-                      <span className="mt-1 flex items-center gap-1
-                                       text-[#8B949E] text-xs">
-                        <Lock size={12} /> Locked
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <LocationProgress compact />
           </div>
 
           {/* ── Next Step ────────────────────────────────────── */}
@@ -353,7 +280,7 @@ export default function PlayerDashboard() {
             <div className="flex-1">
               <h2 className="text-white font-semibold">Ready for the next challenge?</h2>
               <p className="text-[#8B949E] text-sm mt-1">
-                Browse the mission catalogue and keep building your cyber skills.
+                See every CyberCity location and what it takes to unlock the next one.
               </p>
             </div>
             <button
@@ -361,7 +288,7 @@ export default function PlayerDashboard() {
               className="bg-cyan-500 hover:bg-cyan-400 text-black font-semibold
                          px-4 py-2 rounded-lg text-sm transition-colors"
             >
-              Browse Missions
+              View Locations
             </button>
           </div>
 

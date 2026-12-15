@@ -116,26 +116,8 @@ export const fetchMyProfile = () => apiRequest("/api/me");
 // ─── Badges ──────────────────────────────────────────────────
 export const fetchBadges = () => apiRequest("/api/badges");
 
-// ─── Mission catalogue ───────────────────────────────────────
-export const fetchMissions = () => apiRequest("/api/missions");
-export const fetchMission = (missionId) =>
-  apiRequest(`/api/missions/${encodeURIComponent(missionId)}`);
-
-// ─── Server-authoritative mission attempts ───────────────────
-export const startMissionAttempt = (missionId) =>
-  apiRequest("/api/attempts", {
-    method: "POST",
-    body: JSON.stringify({ missionId }),
-  });
-
-export const submitMissionResponse = (attemptId, itemId, optionId, timeMs = 0) =>
-  apiRequest(`/api/attempts/${attemptId}/responses`, {
-    method: "POST",
-    body: JSON.stringify({ itemId, optionId, timeMs }),
-  });
-
-export const completeMissionAttempt = (attemptId) =>
-  apiRequest(`/api/attempts/${attemptId}/submit`, { method: "POST" });
+// The old mission catalogue and attempt endpoints (MissionRunner) are
+// retired; only their history is still read, on the Profile.
 
 // ─── CyberCity (Phase 3) ─────────────────────────────────────
 const post = (path, body) => apiRequest(path, { method: "POST", body: JSON.stringify(body ?? {}) });

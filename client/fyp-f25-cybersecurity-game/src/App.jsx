@@ -13,10 +13,9 @@ import ProfilePage      from "./pages/player/ProfilePage";
 import { LoadingScreen } from "./components/LoadingScreen";
 
 // Heavy routes load on demand so the login and dashboard stay small:
-// CyberCity pulls in Phaser + three + Enable3D, the legacy MissionRunner
-// pulls in React Three Fiber, and the admin panel is admin-only.
+// CyberCity pulls in Phaser + three + Enable3D, and the admin panel is
+// admin-only.
 const PlayPage = lazy(() => import("./pages/player/PlayPage"));
-const MissionRunner = lazy(() => import("./game/MissionRunner"));
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
 
 const lazyPage = (el) => <Suspense fallback={<LoadingScreen />}>{el}</Suspense>;
@@ -33,8 +32,9 @@ export default function App() {
           <Route path="/missions"    element={<ProtectedRoute><MissionsPage /></ProtectedRoute>} />
           <Route path="/leaderboard" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
           <Route path="/profile"     element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-          <Route path="/mission/:missionId" element={<ProtectedRoute>{lazyPage(<MissionRunner />)}</ProtectedRoute>} />
-          <Route path="/world/:missionId" element={<ProtectedRoute>{lazyPage(<MissionRunner world />)}</ProtectedRoute>} />
+          {/* The old mission player is retired (Phase 6): its links land on the locations page. */}
+          <Route path="/mission/:missionId" element={<Navigate to="/missions" replace />} />
+          <Route path="/world/:missionId" element={<Navigate to="/missions" replace />} />
           <Route path="/play"        element={<ProtectedRoute>{lazyPage(<PlayPage />)}</ProtectedRoute>} />
           <Route path="/admin"       element={<AdminRoute>{lazyPage(<AdminDashboard />)}</AdminRoute>} />
           <Route path="*"            element={<Navigate to="/login" replace />} />

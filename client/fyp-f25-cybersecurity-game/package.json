@@ -14,8 +14,6 @@
   },
   "dependencies": {
     "@enable3d/phaser-extension": "0.26.1",
-    "@react-three/drei": "^10.7.9",
-    "@react-three/fiber": "^9.8.2",
     "firebase": "^12.15.0",
     "lucide-react": "^1.21.0",
     "phaser": "3.90.0",
