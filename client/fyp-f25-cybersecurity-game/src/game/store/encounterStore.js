@@ -15,6 +15,10 @@
 //   flagged I only: hotspot ids the player flagged
 //   preset  D only: options ticked from outside the panel (Authenticator Deny)
 //   result  final result from the server (debrief, stars, meters)
+//   final   F only (#28): { begun, endsAt, alerts: [{ id, location, label, done }] }
+//           while the city-wide alert runs; null otherwise
+//   ending  true after the debrief of the finished story: the ending
+//           cutscene, results and credits are on screen
 // ============================================================
 
 import { create } from "zustand";
@@ -35,6 +39,8 @@ const initialState = () => ({
   flagged: [],
   preset: [],
   result: null,
+  final: null,
+  ending: false,
   error: null,
   online: true,
 });

@@ -51,6 +51,11 @@ export const usePhoneStore = create((set) => ({
     set((s) => ({
       notifications: s.notifications.map((n) => (n.encounterId === encounterId ? { ...n, read: true, handled: true } : n)),
     })),
+  /** A final-event alert was dealt with (or the event ended). */
+  resolveFinal: (stepId) =>
+    set((s) => ({
+      notifications: s.notifications.map((n) => (n.finalStep === stepId ? { ...n, read: true, handled: true } : n)),
+    })),
   reset: () => set(initialState()),
 }));
 

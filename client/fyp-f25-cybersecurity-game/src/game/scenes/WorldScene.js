@@ -39,7 +39,7 @@ import {
   getArmed,
 } from "../store/bridge";
 import InvestigationMode from "./InvestigationMode";
-import { launchMiniGame } from "../minigames/registry";
+import { launchMiniGame, stopMiniGames } from "../minigames/registry";
 import { SESSION_STATUS } from "../store/sessionStore";
 import { InteractionRegistry, promptText } from "../systems/interaction";
 import {
@@ -159,6 +159,10 @@ export default class WorldScene extends Scene3D {
       EventBus.on(EVENTS.SCREEN_FOCUS, ({ target }) => this.focusScreen(target)),
       EventBus.on(EVENTS.SCREEN_FOCUS_END, () => this.endScreenFocus()),
       EventBus.on(EVENTS.MINIGAME_LAUNCH, ({ gameId, params }) => launchMiniGame(this, gameId, params)),
+      EventBus.on(EVENTS.MINIGAME_ABORT, () => stopMiniGames(this)),
+      // Ending cutscene: the camera slowly circles the player under the captions.
+      EventBus.on(EVENTS.GAME_ENDING, () => (this.endingOrbit = true)),
+      EventBus.on(EVENTS.ENDING_CLOSE, () => (this.endingOrbit = false)),
       subscribeArmed((armed) => this.refreshStaging(armed)),
       subscribeSettings((s, prev) => {
         if (s.quality !== prev.quality) this.applyQuality(resolveQuality(s.quality, readDeviceCaps()));
@@ -408,6 +412,7 @@ export default class WorldScene extends Scene3D {
       { keys: this.input3d.keys, jump: this.input3d.consumeJump(), active },
       this.followCam.yaw,
     );
+    if (this.endingOrbit) this.followCam.yaw += dt * 0.15;
     this.followCam.update(dt);
 
     const p = this.player.position;

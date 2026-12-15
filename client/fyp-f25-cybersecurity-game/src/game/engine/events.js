@@ -42,6 +42,9 @@ export const EVENTS = Object.freeze({
   HOTSPOT_TOGGLE: "investigate:hotspot", // payload: { id } (3D click or panel)
   MINIGAME_LAUNCH: "minigame:launch", // payload: { gameId, params }
   MINIGAME_RESULT: "minigame:result", // payload: { gameId, score, durationMs, events }
+  MINIGAME_ABORT: "minigame:abort", // close any open mini-game without a result (final event timer ran out)
+  GAME_ENDING: "game:ending", // the story is finished: ending cutscene, results, credits
+  ENDING_CLOSE: "game:ending-close", // the ending overlay was closed (back to the city / New Game+)
 
   // Intro (Phase 4): the overlay times captions, the city scene moves the camera
   INTRO_SHOT: "intro:shot", // payload: { index }

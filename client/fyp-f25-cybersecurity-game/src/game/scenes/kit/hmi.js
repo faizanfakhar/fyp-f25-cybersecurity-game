@@ -17,6 +17,24 @@ export function needleAngle(value, min, max) {
   return SWEEP / 2 - t * SWEEP;
 }
 
+const SENSORS = { speed: /turbine speed/i, pressure: /steam pressure/i, flow: /cooling.*flow/i, temp: /bearing temp/i };
+
+/**
+ * The gauge board's readings for this variant, read from the #27
+ * hotspot labels ("HMI: … turbine speed 3,000 rpm", "Gauge: … 3,360 rpm"):
+ * { hmi: { speed: 3000, … }, gauge: { speed: 3360, … } }. Labels only, never the answers.
+ */
+export function boardReadings(hotspots = []) {
+  const out = { hmi: {}, gauge: {} };
+  for (const h of hotspots) {
+    const side = /^hmi/i.test(h.label) ? "hmi" : /^gauge/i.test(h.label) ? "gauge" : null;
+    const sensor = Object.keys(SENSORS).find((k) => SENSORS[k].test(h.label));
+    const value = h.label.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:rpm|bar|m³\/h|°C)/);
+    if (side && sensor && value) out[side][sensor] = Number(value[1].replace(/,/g, ""));
+  }
+  return out;
+}
+
 /** A flat plane showing a canvas drawing. draw(ctx, w, h) paints it. */
 export function canvasPanel(width, height, draw, { px = 512 } = {}) {
   const canvas = document.createElement("canvas");
@@ -104,10 +122,14 @@ export function drawAlarms(ctx, w, h) {
   ctx.fillText("Turbine speed, last hour", w * 0.04, h * 0.92);
 }
 
-/** The gauge board's HMI repeater: four rows, all "normal". */
-export function drawRepeater(ctx, w, h) {
+export const NORMAL = Object.freeze({ speed: 3000, pressure: 62, flow: 480, temp: 71 });
+const fmt = (n) => Math.round(n).toLocaleString("en-US");
+
+/** The gauge board's HMI repeater: four rows, all "normal" (values default to NORMAL). */
+export function drawRepeater(ctx, w, h, values = NORMAL) {
   frame(ctx, w, h, "HMI REPEATER");
-  const rows = [["Turbine speed", "3,000 rpm"], ["Steam pressure", "62 bar"], ["Cooling flow", "480 m³/h"], ["Bearing temp", "71 °C"]];
+  const v = { ...NORMAL, ...values };
+  const rows = [["Turbine speed", `${fmt(v.speed)} rpm`], ["Steam pressure", `${fmt(v.pressure)} bar`], ["Cooling flow", `${fmt(v.flow)} m³/h`], ["Bearing temp", `${fmt(v.temp)} °C`]];
   rows.forEach(([name, value], i) => {
     const y = h * (0.26 + i * 0.19);
     ctx.fillStyle = i % 2 ? "#0f172a" : "#111c33";

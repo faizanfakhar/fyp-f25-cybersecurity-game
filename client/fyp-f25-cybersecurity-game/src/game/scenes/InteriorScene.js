@@ -23,6 +23,8 @@ import { exitSpawn } from "../systems/transitions";
 import { followStep } from "../systems/npc";
 import { setObjective } from "../store/bridge";
 import { startHum } from "../systems/ambience";
+import EventBus from "../engine/EventBus";
+import { EVENTS } from "../engine/events";
 
 const WALL_T = 0.3;
 
@@ -160,6 +162,11 @@ export default class InteriorScene extends WorldScene {
        * dials): build({ THREE, makeLabel }) → { object, animate?(t, dt) }.
        * Returns what build returned, so the layout can keep handles.
        */
+      /** Listen to a game event for as long as this scene lives (e.g. EVENTS.INVESTIGATE_START). */
+      on: (eventKey, fn) => {
+        const off = EventBus.on(EVENTS[eventKey], fn);
+        this.animated.push({ update: () => {}, destroy: off });
+      },
       custom: (build) => {
         const built = build({ THREE, makeLabel });
         this.third.scene.add(built.object);

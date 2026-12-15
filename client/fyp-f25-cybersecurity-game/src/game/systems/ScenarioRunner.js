@@ -11,6 +11,10 @@
 //   respond          ─▶ POST .../respond or .../minigame
 //                       (a Talk may take several)
 //   debrief closed   ─▶ arm the next one for this location
+//
+// The final event (F, #28) is one encounter with several alerts: the
+// player orders them (respond {order}), then each alert is an ordinary
+// D / T / M defence sent with its stepId, against a shared clock.
 // ============================================================
 
 import EventBus from "../engine/EventBus";
@@ -22,7 +26,10 @@ import { useWorldStore } from "../store/worldStore";
 import { useTutorialStore } from "../store/tutorialStore";
 import { usePhoneStore } from "../store/phoneStore";
 import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
-import { meterView, triggerMatches, triggerDelayMs, phoneNotification, advanceTalk, withRecovery, notificationToast } from "./scenarioRuntime";
+import {
+  meterView, triggerMatches, triggerDelayMs, phoneNotification, advanceTalk, withRecovery, notificationToast,
+  finalNotification, stepActive,
+} from "./scenarioRuntime";
 
 const NAMES = { home: "Home", street: "The Street", mail: "Mail Centre", bank: "SecureBank", office: "Nexus Corp", hospital: "City Hospital", plant: "Power Plant" };
 
@@ -36,6 +43,7 @@ export default class ScenarioRunner {
     this.timers = timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t) };
     this.location = null;
     this.timer = null;
+    this.finalTimer = null;
     this.seq = 0; // drops answers to stale requests after a location change
     this.unsubs = [];
   }
@@ -57,6 +65,7 @@ export default class ScenarioRunner {
     on(EVENTS.MINIGAME_RESULT, (result) => this.respond(result, { miniGame: true }));
     on(EVENTS.ENCOUNTER_DEFER, () => this.defer());
     on(EVENTS.ENCOUNTER_CLOSE, () => this.close());
+    on(EVENTS.ENDING_CLOSE, () => this.closeEnding());
     on(EVENTS.HOTSPOT_TOGGLE, ({ id }) => useEncounterStore.getState().toggleFlag(id));
     return this.refreshWorld();
   }
@@ -65,6 +74,7 @@ export default class ScenarioRunner {
     this.unsubs.forEach((u) => u());
     this.unsubs = [];
     this.clearTimer();
+    this.clearFinalTimer();
     this.seq += 1;
   }
 
@@ -161,6 +171,10 @@ export default class ScenarioRunner {
     this.openUi();
     try {
       const begun = await this.api.beginEncounter(id);
+      if (begun.defence.type === "F") {
+        this.beginFinal(begun);
+        return;
+      }
       // A Decision that already went wrong resumes in its recovery game.
       const active = withRecovery(begun, begun.defence.recovery);
       const talk = active.defence.type === "T" ? { node: active.defence.node, transcript: [] } : null;
@@ -186,11 +200,17 @@ export default class ScenarioRunner {
   async respond(body, { miniGame = false } = {}) {
     const { active, phase, talk } = this.state;
     if (phase !== P.DEFENCE || !active) return;
+    if (active.stepId) body = { ...body, stepId: active.stepId }; // an alert of the final event
     this.patch({ phase: P.SENDING, error: null });
     try {
       const out = miniGame
         ? await this.api.submitMiniGameResult(active.id, body)
         : await this.api.respondEncounter(active.id, body);
+      if (this.state.phase === P.DEBRIEF) return; // the final event's clock ran out meanwhile
+      if (!out.done && out.step) {
+        this.nextAlert(out.step, active.stepId);
+        return;
+      }
       if (!out.done && out.recovery) {
         // #11: the attachment was opened; contain it in a mini-game.
         this.bus.emit(EVENTS.SCREEN_FOCUS_END);
@@ -208,6 +228,12 @@ export default class ScenarioRunner {
   }
 
   finish(result) {
+    this.clearFinalTimer();
+    const final = this.state.final;
+    if (final) {
+      for (const a of final.alerts) usePhoneStore.getState().resolveFinal(a.id);
+      this.patch({ final: null });
+    }
     if (this.state.active?.defence.type === "I") this.bus.emit(EVENTS.INVESTIGATE_END);
     this.bus.emit(EVENTS.SCREEN_FOCUS_END);
     this.patch({ phase: P.DEBRIEF, result, armed: null, live: false });
@@ -221,7 +247,7 @@ export default class ScenarioRunner {
 
   /** Leave an encounter for later (e.g. a mini-game not built yet). It stays open on the server. */
   defer() {
-    if (this.state.phase !== P.DEFENCE) return;
+    if (this.state.phase !== P.DEFENCE || this.state.final) return; // the city-wide alert can't wait
     if (this.state.active?.defence.type === "I") this.bus.emit(EVENTS.INVESTIGATE_END);
     this.bus.emit(EVENTS.SCREEN_FOCUS_END);
     this.patch({ phase: P.IDLE, active: null, talk: null, flagged: [], live: false });
@@ -230,9 +256,88 @@ export default class ScenarioRunner {
 
   close() {
     if (this.state.phase !== P.DEBRIEF) return;
+    const gameComplete = Boolean(this.state.result?.gameComplete);
     this.patch({ phase: P.IDLE, active: null, talk: null, flagged: [], result: null });
+    if (gameComplete) {
+      // The story is over: ending cutscene, results and credits (EndingOverlay).
+      this.patch({ ending: true });
+      this.bus.emit(EVENTS.GAME_ENDING);
+      return;
+    }
     this.closeUi();
     if (this.location) this.arm(this.location);
+  }
+
+  /** The ending was closed (back to the city, or New Game+ started). */
+  closeEnding() {
+    this.patch({ ending: false });
+    this.closeUi();
+    this.refreshWorld();
+    if (this.location) this.arm(this.location);
+  }
+
+  // ── Final event (F) ────────────────────────────────────────
+  beginFinal(begun) {
+    const d = begun.defence;
+    const endsAt = Date.now() + d.secondsLeft * 1000;
+    const prior = this.state.final?.begun.id === begun.id ? this.state.final : null;
+    const alerts = d.steps.map((st) => ({ ...st, done: prior?.alerts.find((a) => a.id === st.id)?.done ?? false }));
+    // Every alert lands on the phone at once (once per run).
+    const phone = usePhoneStore.getState();
+    for (const st of d.steps) {
+      if (!phone.notifications.some((n) => n.finalStep === st.id && !n.handled)) phone.notify(finalNotification(st));
+    }
+    usePhoneStore.getState().resolveEncounter(begun.id);
+    const step = d.current;
+    const active = step ? stepActive(begun, step) : begun;
+    this.patch({
+      phase: P.DEFENCE,
+      active,
+      talk: step?.defence.type === "T" ? { node: step.defence.node, transcript: [] } : null,
+      flagged: [],
+      result: null,
+      preset: [],
+      final: { begun, endsAt, alerts },
+    });
+    this.clearFinalTimer();
+    this.finalTimer = this.timers.set(() => this.finalTimeUp(), Math.max(0, endsAt - Date.now()) + 300);
+  }
+
+  /** One alert handled: show the next one. */
+  nextAlert(step, doneId) {
+    const final = this.state.final;
+    const alerts = final.alerts.map((a) => (a.id === doneId ? { ...a, done: true } : a));
+    if (doneId) usePhoneStore.getState().resolveFinal(doneId);
+    this.bus.emit(EVENTS.SCREEN_FOCUS_END);
+    this.patch({
+      phase: P.DEFENCE,
+      active: stepActive(final.begun, step),
+      talk: step.defence.type === "T" ? { node: step.defence.node, transcript: [] } : null,
+      flagged: [],
+      final: { ...final, alerts },
+    });
+    if (doneId) useWorldStore.getState().showToast(`Next alert: ${step.title}`);
+  }
+
+  /** The clock ran out: whatever was not handled is a breach. */
+  async finalTimeUp(attempt = 0) {
+    this.finalTimer = null;
+    const { final, phase } = this.state;
+    if (!final || phase === P.DEBRIEF) return;
+    this.bus.emit(EVENTS.MINIGAME_ABORT);
+    try {
+      const out = await this.api.respondEncounter(final.begun.id, { timeout: true });
+      if (out.done) this.finish(out.result);
+    } catch (err) {
+      // The server's clock may be a moment behind: try again shortly.
+      if (attempt < 3) this.finalTimer = this.timers.set(() => this.finalTimeUp(attempt + 1), 1500);
+      else this.patch({ phase: P.DEFENCE, error: err.message });
+    }
+  }
+
+  clearFinalTimer() {
+    if (this.finalTimer !== null) this.timers.clear(this.finalTimer);
+    this.finalTimer = null;
   }
 
   // Freeze the player while a defence UI is up (like the phone).

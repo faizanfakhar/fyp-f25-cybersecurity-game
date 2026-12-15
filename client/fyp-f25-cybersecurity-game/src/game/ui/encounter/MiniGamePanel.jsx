@@ -39,9 +39,11 @@ export default function MiniGamePanel({ active, launched, onLaunch }) {
       ) : (
         <p className="mt-4 rounded-lg bg-slate-800 p-3 text-sm text-slate-300">This mini-game arrives in a later update.</p>
       )}
-      <button type="button" onClick={() => EventBus.emit(EVENTS.ENCOUNTER_DEFER)} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
-        Not now
-      </button>
+      {!active.final && (
+        <button type="button" onClick={() => EventBus.emit(EVENTS.ENCOUNTER_DEFER)} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
+          Not now
+        </button>
+      )}
     </Card>
   );
 }

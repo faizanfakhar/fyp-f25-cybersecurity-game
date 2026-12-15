@@ -100,3 +100,50 @@ export function presetPicks(options = [], preset = []) {
 export function effectLine({ title, damage }) {
   return damage === 0 ? `${title} — no damage at all` : `${title} — damage cut to ${damage}%`;
 }
+
+// ── Final event (F, #28) ────────────────────────────────────
+const PLACE_ICONS = { home: "🏠", street: "📱", mail: "📦", bank: "🏦", office: "🏢", hospital: "🏥", plant: "⚡" };
+
+/** Move one alert up (-1) or down (+1) in the player's priority order. */
+export function moveInOrder(order, id, dir) {
+  const i = order.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= order.length) return order;
+  const next = [...order];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/** Whole seconds left on the final event's clock (never negative). */
+export function secondsUntil(endsAtMs, nowMs) {
+  return Math.max(0, Math.ceil((endsAtMs - nowMs) / 1000));
+}
+
+/** "4:05" */
+export function clock(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** Phone notification for one alert of the final event (informational: no encounterId). */
+export function finalNotification(step) {
+  return { app: "messages", from: "🚨 CyberCity Emergency", text: `${PLACE_ICONS[step.location] ?? "⚠️"} ${step.label}`, finalStep: step.id };
+}
+
+/**
+ * The active encounter the defence panels see while one alert is handled:
+ * the step's own title, story and defence, keyed by its step id.
+ */
+export function stepActive(begun, step) {
+  return {
+    id: begun.id,
+    stepId: step.stepId,
+    title: `${PLACE_ICONS[step.location] ?? "⚠️"} ${step.title}`,
+    story: step.story,
+    hint: null,
+    cyberSense: begun.cyberSense,
+    attackType: step.attackType,
+    defence: step.defence,
+    final: true,
+  };
+}

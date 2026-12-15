@@ -15,7 +15,7 @@ import {
   PIPE_RUN, GAUGE, PERSON, PALETTE as C,
 } from "../kit/prefabs";
 import * as THREE from "three";
-import { canvasPanel, drawOverview, drawAlarms, drawRepeater, makeGauge } from "../kit/hmi";
+import { canvasPanel, drawOverview, drawAlarms, drawRepeater, makeGauge, boardReadings } from "../kit/hmi";
 
 const HALF_PI = Math.PI / 2;
 const box = (size, at, color, extra = {}) => [{ shape: "box", size, at, color, ...extra }];
@@ -368,6 +368,13 @@ export const PLANT_LAYOUT = {
       { id: "temp", label: "BEARING", unit: "°C", min: 0, max: 120, value: 71, at: [0.85, 1.02] },
     ];
     let drifting = null; // the staged group: needles drift while it is shown
+    let readings = null; // this variant's readings while #27 is investigated
+    let screen = null;
+    api.on("INVESTIGATE_START", ({ target, hotspots }) => {
+      if (target !== "plant:gauge-board") return;
+      readings = boardReadings(hotspots);
+      screen?.userData.redraw((ctx, w, h) => drawRepeater(ctx, w, h, readings.hmi));
+    });
     api.custom(({ makeLabel }) => {
       const group = new THREE.Group();
       const panel = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.4, 0.08), new THREE.MeshStandardMaterial({ color: 0x334155 }));
@@ -378,7 +385,7 @@ export const PLANT_LAYOUT = {
         leg.position.set(x, 0.35, 0);
         group.add(leg);
       }
-      const screen = canvasPanel(0.95, 0.9, drawRepeater, { px: 384 });
+      screen = canvasPanel(0.95, 0.9, drawRepeater, { px: 384 });
       screen.position.set(-0.85, 1.42, 0.05);
       group.add(screen);
       const dials = GAUGES.map((g) => {
@@ -394,11 +401,18 @@ export const PLANT_LAYOUT = {
       return {
         object: group,
         dials,
-        // Needles settle back to normal whenever the drift is not staged.
+        // Needles drift while gauge-drift is staged (to this variant's readings
+        // once the investigation starts) and settle back to normal after.
         animate: (t, dt) => {
           const on = drifting?.visible;
+          if (!on && readings) {
+            readings = null;
+            screen.userData.redraw(drawRepeater);
+          }
           for (const d of dials) {
-            const target = on && d.drift ? d.drift + Math.sin(t * 3 + d.min) * (d.max - d.min) * 0.01 : d.value;
+            const wobble = Math.sin(t * 3 + d.min) * (d.max - d.min) * 0.004;
+            const driftTo = readings?.gauge[d.id] ?? (d.drift ? d.drift : null);
+            const target = on && driftTo !== null ? driftTo + (d.drift ? wobble : 0) : d.value;
             d.shown += (target - d.shown) * Math.min(1, dt * (on ? 0.4 : 3));
             d.setValue(d.shown);
           }

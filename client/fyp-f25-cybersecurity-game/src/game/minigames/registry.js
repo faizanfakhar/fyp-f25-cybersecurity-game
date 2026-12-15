@@ -35,6 +35,12 @@ export const MINIGAMES = Object.freeze({
 
 export const hasMiniGame = (gameId) => Boolean(MINIGAMES[gameId]);
 
+/** Close every open mini-game without a result. */
+export function stopMiniGames(worldScene) {
+  const plugin = worldScene.scene;
+  for (const { sceneKey } of Object.values(MINIGAMES)) if (plugin.get(sceneKey) && plugin.isActive(sceneKey)) plugin.stop(sceneKey);
+}
+
 /** @returns {boolean} launched */
 export function launchMiniGame(worldScene, gameId, params = {}) {
   const entry = MINIGAMES[gameId];

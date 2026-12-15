@@ -336,3 +336,131 @@ describe("ScenarioRunner (Phase 5)", () => {
     expect(open).toHaveBeenCalled();
   });
 });
+
+describe("final event helpers", async () => {
+  const { moveInOrder, secondsUntil, clock, finalNotification, stepActive } = await import("../systems/scenarioRuntime");
+
+  it("moves an alert up or down and ignores moves past the ends", () => {
+    expect(moveInOrder(["a", "b", "c"], "c", -1)).toEqual(["a", "c", "b"]);
+    expect(moveInOrder(["a", "b", "c"], "a", 1)).toEqual(["b", "a", "c"]);
+    expect(moveInOrder(["a", "b", "c"], "a", -1)).toEqual(["a", "b", "c"]);
+    expect(moveInOrder(["a", "b", "c"], "x", 1)).toEqual(["a", "b", "c"]);
+  });
+
+  it("counts the clock down in whole seconds", () => {
+    expect(secondsUntil(10_000, 0)).toBe(10);
+    expect(secondsUntil(10_000, 9_001)).toBe(1);
+    expect(secondsUntil(10_000, 12_000)).toBe(0);
+    expect(clock(245)).toBe("4:05");
+    expect(clock(0)).toBe("0:00");
+  });
+
+  it("phone alerts never start an encounter on their own", () => {
+    const n = finalNotification({ id: "hospital", location: "hospital", label: "Ward screens locked" });
+    expect(n.encounterId).toBeUndefined();
+    expect(n.text).toContain("Ward screens locked");
+  });
+
+  it("a step looks like an ordinary encounter to the panels", () => {
+    const a = stepActive({ id: "enc1", cyberSense: false }, { stepId: "bank", location: "bank", title: "Approve?", story: "s", attackType: "mfa", defence: { type: "D" } });
+    expect(a).toMatchObject({ id: "enc1", stepId: "bank", final: true, cyberSense: false, defence: { type: "D" } });
+  });
+});
+
+describe("ScenarioRunner (final event, Phase 7)", () => {
+  const alerts = [{ id: "bank", location: "bank", label: "Sign-in requests" }, { id: "hospital", location: "hospital", label: "Ward screens" }];
+  const final = { id: "f1", title: "City under attack", cyberSense: true, defence: { type: "F", prompt: "Order", alert: "Many attacks", timerSec: 300, secondsLeft: 300, steps: alerts } };
+  const step = (id, type) => ({ stepId: id, location: id, label: id, title: `Step ${id}`, story: "s", attackType: "x", defence: type === "M" ? { type: "M", gameId: "patch-rush", params: {} } : { type: "D", select: "one", options: [{ id: "ok" }] } });
+  const armedFinal = { id: "f1", staging: { trigger: "enter", delaySec: 0 } };
+  let bus;
+  let timers;
+  const setup = async (overrides) => {
+    for (const s of [useEncounterStore, usePlayerStore, useWorldStore, usePhoneStore, useSessionStore]) s.getState().reset();
+    useSessionStore.getState().setStatus(SESSION_STATUS.PLAYING);
+    bus = createEventBus();
+    timers = fakeTimers();
+    const api = fakeApi({ fetchNextEncounter: vi.fn(async () => ({ encounter: armedFinal })), beginEncounter: vi.fn(async () => final), ...overrides });
+    const runner = new ScenarioRunner({ api, bus, timers });
+    await runner.start();
+    bus.emit(EVENTS.LOCATION_CHANGED, { id: "plant" });
+    await flush();
+    timers.fireAll(); // the enter trigger
+    await flush();
+    return api;
+  };
+
+  it("opens on the order panel with every alert on the phone and a clock", async () => {
+    await setup();
+    const s = useEncounterStore.getState();
+    expect(s.active.defence.type).toBe("F");
+    expect(s.final.alerts.map((a) => a.id)).toEqual(["bank", "hospital"]);
+    expect(s.final.endsAt).toBeGreaterThan(Date.now() + 290_000);
+    const phone = usePhoneStore.getState().notifications.filter((n) => n.finalStep);
+    expect(phone).toHaveLength(2);
+    expect(phone.every((n) => !n.encounterId)).toBe(true);
+  });
+
+  it("sends the order, then each alert with its stepId, and finishes with the verdict", async () => {
+    const respondEncounter = vi
+      .fn()
+      .mockResolvedValueOnce({ done: false, step: step("hospital", "D") })
+      .mockResolvedValueOnce({ done: false, step: step("bank", "M") });
+    const submitMiniGameResult = vi.fn(async () => ({ done: true, result: { outcome: "blocked", stars: 3, meters: {}, debrief: {}, gameComplete: true } }));
+    const api = await setup({ respondEncounter, submitMiniGameResult });
+
+    bus.emit(EVENTS.ENCOUNTER_RESPOND, { order: ["hospital", "bank"] });
+    await flush();
+    expect(respondEncounter).toHaveBeenLastCalledWith("f1", { order: ["hospital", "bank"] });
+    expect(useEncounterStore.getState().active).toMatchObject({ stepId: "hospital", final: true, defence: { type: "D" } });
+
+    bus.emit(EVENTS.ENCOUNTER_RESPOND, { optionIds: ["ok"] });
+    await flush();
+    expect(respondEncounter).toHaveBeenLastCalledWith("f1", { optionIds: ["ok"], stepId: "hospital" });
+    const s = useEncounterStore.getState();
+    expect(s.active.stepId).toBe("bank");
+    expect(s.final.alerts.find((a) => a.id === "hospital").done).toBe(true);
+    expect(usePhoneStore.getState().notifications.find((n) => n.finalStep === "hospital").handled).toBe(true);
+
+    bus.emit(EVENTS.MINIGAME_RESULT, { gameId: "patch-rush", score: 900, durationMs: 30000, events: [] });
+    await flush();
+    expect(api.submitMiniGameResult).toHaveBeenCalledWith("f1", expect.objectContaining({ stepId: "bank" }));
+    expect(useEncounterStore.getState().phase).toBe(P.DEBRIEF);
+    expect(useEncounterStore.getState().final).toBeNull();
+    expect(timers.pending.size).toBe(0); // the clock was cleared
+
+    const ending = vi.fn();
+    bus.on(EVENTS.GAME_ENDING, ending);
+    bus.emit(EVENTS.ENCOUNTER_CLOSE);
+    expect(ending).toHaveBeenCalled();
+    expect(useEncounterStore.getState().ending).toBe(true);
+    expect(useSessionStore.getState().status).toBe(SESSION_STATUS.ENCOUNTER); // still frozen under the ending
+    bus.emit(EVENTS.ENDING_CLOSE);
+    expect(useEncounterStore.getState().ending).toBe(false);
+  });
+
+  it("when the clock runs out it closes any mini-game and reports the timeout", async () => {
+    const respondEncounter = vi.fn(async () => ({ done: true, result: { outcome: "breach", stars: 0, meters: {}, debrief: {} } }));
+    await setup({ respondEncounter });
+    const abort = vi.fn();
+    bus.on(EVENTS.MINIGAME_ABORT, abort);
+    expect([...timers.pending.values()][0].ms).toBeGreaterThan(299_000);
+    timers.fireAll();
+    await flush();
+    expect(abort).toHaveBeenCalled();
+    expect(respondEncounter).toHaveBeenCalledWith("f1", { timeout: true });
+    expect(useEncounterStore.getState().phase).toBe(P.DEBRIEF);
+  });
+
+  it("the city-wide alert can't be put off", async () => {
+    await setup();
+    bus.emit(EVENTS.ENCOUNTER_DEFER);
+    expect(useEncounterStore.getState().phase).toBe(P.DEFENCE);
+  });
+
+  it("a reload mid-event resumes the alert in progress", async () => {
+    await setup({ beginEncounter: vi.fn(async () => ({ ...final, defence: { ...final.defence, secondsLeft: 120, current: step("bank", "D") } })) });
+    const s = useEncounterStore.getState();
+    expect(s.active.stepId).toBe("bank");
+    expect(s.final.endsAt).toBeLessThan(Date.now() + 121_000);
+  });
+});

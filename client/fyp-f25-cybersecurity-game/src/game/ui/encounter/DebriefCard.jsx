@@ -152,6 +152,55 @@ function Reveal({ reveal }) {
   return null;
 }
 
+const OUTCOME = { blocked: ["✅", "Blocked", "text-emerald-300"], breach: ["❌", "Breach", "text-red-300"], missed: ["⏱", "Not reached in time", "text-amber-300"] };
+
+/** Final event (#28): each alert's outcome and your order against the best one. */
+function FinalReveal({ final }) {
+  const byId = Object.fromEntries(final.steps.map((s) => [s.id, s]));
+  const label = (id) => byId[id]?.label ?? id;
+  return (
+    <section className="mt-4 rounded-xl bg-slate-800/60 p-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">The city-wide alert</h3>
+      {final.late && <p className="mt-1 text-sm text-amber-300">The clock ran out before every alert was handled.</p>}
+      <ul className="mt-2 space-y-1.5 text-sm">
+        {final.steps.map((s) => {
+          const [icon, word, tone] = OUTCOME[s.outcome] ?? OUTCOME.missed;
+          return (
+            <li key={s.id} className="flex gap-2">
+              <span aria-hidden>{icon}</span>
+              <span>
+                {s.label} <span className={`text-xs ${tone}`}>({word})</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {final.yourOrder?.length > 0 && (
+        <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <p className="font-semibold text-slate-300">Your order</p>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-slate-300">{final.yourOrder.map((id) => <li key={id}>{label(id)}</li>)}</ol>
+          </div>
+          <div>
+            <p className="font-semibold text-emerald-300">Best order</p>
+            <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-slate-300">{final.bestOrder.map((id) => <li key={id}>{label(id)}</li>)}</ol>
+          </div>
+        </div>
+      )}
+      <ul className="mt-3 space-y-1 text-xs text-slate-400">
+        {[...final.steps].sort((a, b) => a.priority - b.priority).map((s) => (
+          <li key={s.id}>
+            <strong className="text-slate-300">{s.priority}. {s.label}:</strong> {s.why}
+          </li>
+        ))}
+      </ul>
+      {typeof final.priorityScore === "number" && (
+        <p className="mt-2 text-xs text-slate-400">Priority score: {Math.round(final.priorityScore * 100)}%.</p>
+      )}
+    </section>
+  );
+}
+
 export default function DebriefCard({ result }) {
   const blocked = result.outcome === "blocked";
   const contained = result.outcome === "contained";
@@ -183,6 +232,7 @@ export default function DebriefCard({ result }) {
         ))}
       </div>
 
+      {d.reveal?.final && <FinalReveal final={d.reveal.final} />}
       <section className="mt-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Lesson</h3>
         <p className="mt-1 text-sm leading-relaxed">{d.lesson}</p>
@@ -206,7 +256,7 @@ export default function DebriefCard({ result }) {
         </div>
       </details>
 
-      <PrimaryButton onClick={close}>Continue</PrimaryButton>
+      <PrimaryButton onClick={close}>{result.gameComplete ? "See the ending" : "Continue"}</PrimaryButton>
     </Card>
   );
 }

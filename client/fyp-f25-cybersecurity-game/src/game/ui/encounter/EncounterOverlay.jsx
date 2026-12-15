@@ -12,21 +12,25 @@ import InvestigationPanel from "./InvestigationPanel";
 import MiniGamePanel from "./MiniGamePanel";
 import DebriefCard from "./DebriefCard";
 import CyberSense from "./CyberSense";
+import FinalAlertPanel from "./FinalAlertPanel";
 
 function Defence() {
   const active = useEncounterStore((s) => s.active);
   const talk = useEncounterStore((s) => s.talk);
   const [launchedFor, setLaunchedFor] = useState(null);
   if (!active) return null;
+  const key = active.stepId ?? active.id; // final-event alerts share one encounter id
   switch (active.defence.type) {
+    case "F":
+      return <FinalAlertPanel key={active.id} active={active} />;
     case "D":
-      return <DecisionPanel key={active.id} active={active} />;
+      return <DecisionPanel key={key} active={active} />;
     case "T":
       return talk ? <DialogueOverlay active={active} talk={talk} /> : null;
     case "I":
       return <InvestigationPanel key={active.id} active={active} />;
     case "M":
-      return <MiniGamePanel active={active} launched={launchedFor === active.id} onLaunch={() => setLaunchedFor(active.id)} />;
+      return <MiniGamePanel active={active} launched={launchedFor === key} onLaunch={() => setLaunchedFor(key)} />;
     default:
       return null;
   }
