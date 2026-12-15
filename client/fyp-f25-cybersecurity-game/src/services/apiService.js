@@ -134,4 +134,7 @@ export const buyUpgrade = (upgradeId) => post("/api/shop/buy", { upgradeId });
 // ─── Mission attempt history (profile; retired missions included) ─
 export const fetchAttemptHistory = () => apiRequest("/api/attempts/history");
 
+// ─── Leaderboard (public fields only) ───────────────────────
+export const fetchLeaderboard = () => apiRequest("/api/leaderboard");
+
 export { API_BASE_URL };

@@ -25,8 +25,9 @@ service cloud.firestore {
 
     match /users/{uid} {
       // Owner and admins can read a single profile. Authenticated players
-      // can list profiles for the current leaderboard query. A dedicated
-      // public leaderboard projection should replace this in a later sprint.
+      // can still list profiles: the mobile leaderboard queries Firestore.
+      // The web uses GET /api/leaderboard (public fields only); change this
+      // to isAdmin() once mobile moves to the API (Phase 9).
       allow get: if isOwner(uid) || isAdmin();
       allow list: if signedIn();
 

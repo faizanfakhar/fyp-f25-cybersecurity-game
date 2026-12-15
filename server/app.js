@@ -17,6 +17,7 @@ const attemptRoutes = require("./routes/attemptRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const contentRoutes = require("./routes/contentRoutes");
 const missionRoutes = require("./routes/missionRoutes");
+const leaderboardRoutes = require("./routes/leaderboardRoutes");
 const badgeRoutes = require("./routes/badgeRoutes");
 const { worldRouter, directorRouter, encounterRouter, shopRouter } = require("./routes/worldRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
@@ -73,6 +74,7 @@ app.use("/api/world", worldRouter);
 app.use("/api/director", directorRouter);
 app.use("/api/encounters", encounterRouter);
 app.use("/api/shop", shopRouter);
+app.use("/api/leaderboard", leaderboardRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

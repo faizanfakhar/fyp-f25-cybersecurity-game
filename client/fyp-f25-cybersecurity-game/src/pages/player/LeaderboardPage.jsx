@@ -5,8 +5,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { signOut } from "firebase/auth";
-import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
-import { auth, db } from "../../services/firebase";
+import { auth } from "../../services/firebase";
+import { fetchLeaderboard } from "../../services/apiService";
 import { useAuth } from "../../hooks/useAuth";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
@@ -30,7 +30,7 @@ const RANK_COLORS = {
 
 export default function LeaderboardPage() {
   const navigate = useNavigate();
-  const { user, role } = useAuth();
+  const { role } = useAuth();
   const [players, setPlayers]   = useState([]);
   const [loading, setLoading]   = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -38,13 +38,8 @@ export default function LeaderboardPage() {
   useEffect(() => {
     const fetchPlayers = async () => {
       try {
-        const q = query(collection(db, "users"), orderBy("totalScore", "desc"), limit(20));
-        const snapshot = await getDocs(q);
-        const data = snapshot.docs.map((doc, idx) => ({
-          rank: idx + 1,
-          ...doc.data(),
-        }));
-        setPlayers(data);
+        const { players: rows } = await fetchLeaderboard();
+        setPlayers(rows);
       } catch (err) {
         console.error("Leaderboard fetch error:", err);
       } finally {
@@ -64,7 +59,7 @@ export default function LeaderboardPage() {
     }
   };
 
-  const myRank = players.findIndex(p => p.uid === user?.uid) + 1;
+  const myRank = players.findIndex((p) => p.me) + 1;
 
   return (
     <div className="min-h-screen bg-[#0D1117] flex">
@@ -216,7 +211,7 @@ export default function LeaderboardPage() {
               <div className="divide-y divide-[#30363D]">
                 {players.map((player) => {
                   const rankStyle = RANK_COLORS[player.rank];
-                  const isMe = player.uid === user?.uid;
+                  const isMe = player.me;
                   return (
                     <div
                       key={player.uid}
@@ -246,7 +241,7 @@ export default function LeaderboardPage() {
                           {player.displayName} {isMe && "(You)"}
                         </p>
                         <p className="text-[#8B949E] text-xs">
-                          Level {player.level || 1} • {player.missionsCompleted || 0} missions
+                          Level {player.level || 1} • {player.cleared || 0} attacks stopped
                         </p>
                       </div>
 
