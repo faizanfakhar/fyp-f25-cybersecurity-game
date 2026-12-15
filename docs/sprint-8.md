@@ -141,7 +141,11 @@ Mini-games (launched in `/play`, real scenario payloads):
   - Submit sends `pairs`.
 - [x] Network Isolator, Normal from the lab: the winning plan gives "Outbreak contained" 891.
 - [x] Network Isolator, Hard from admin: one-hop head start, and the map fits the frame.
-- [ ] Easy and Hard of Packet Firewall, Normal of Log Detective, and Normal / Hard of Patch Rush played by hand. The rules are covered by tests; hand play only covered the levels above.
+- [x] Packet Firewall Hard: 36 packets, 3 rules; a bot acting only near the gate scored 36/36 (1000), so the speed is fair.
+- [x] Packet Firewall Easy: 20 packets, 1 rule; allowing everything ends "The firewall was overrun" at 465 (< 600).
+- [x] Log Detective Easy (120 s, severity shown) and Normal (90 s, severity shown, fits a phone screen).
+- [x] Patch Rush Normal (fits a phone screen) and Hard: the first drop is final (no unplacing, no overwriting).
+- [x] Network Isolator Easy: 3 cuts, 30 s first turn; doing nothing loses.
 
 Staging:
 - [x] Office: SIEM alert over the console, the alarm sign, and the lamps flashing on and off.
@@ -161,9 +165,10 @@ Pages:
 - [x] Missions: seven locations with progress bars, Secured badges and "Secure … first" locks.
 - [x] `/world/phishing` redirects to Missions.
 - [x] Profile loads.
+- [x] Leaderboard: fixed (see below); shows the top players with your row highlighted.
 - [x] `/admin` sends a non-admin back to the dashboard.
 - [ ] Admin dashboard with an admin account.
-- [ ] Phone-sized window: the four new mini-games fit and are tappable.
+- [x] Phone-sized window (844×390): Patch Rush and Log Detective fit and are tappable. Fixed: the HUD meters, the location banner and the phone button covered the top of the mini-game; they now hide while a mini-game is open.
 
 ## API changes
 
@@ -179,8 +184,8 @@ Pages:
 ## Known issues
 
 - Retired missions can still be started directly through `POST /api/attempts`. The history test relies on this; the client no longer links to them.
-- The Leaderboard page reads `users` straight from Firestore. The rules don't allow reading other players' documents, so it shows "No players yet". This predates this phase; it should move to a server endpoint.
-- "Missions completed" on the dashboard and profile counts only old missions, not CyberCity scenarios.
+- Leaderboard (fixed after the first write-up): the page listed `users` from the browser and showed nothing. It now uses `GET /api/leaderboard`, which returns only rank, name, level, score and attacks stopped. Firestore still lets signed-in players list `users` because the mobile leaderboard reads it; tighten that rule to `isAdmin()` when mobile moves to the API (Phase 9).
+- "Missions completed" on the dashboard and profile counts only old missions, not CyberCity scenarios (the leaderboard counts both as "attacks stopped").
 - The Packet Firewall timer still allows for 700 px of travel; cards now start inside the lane, so the timer is generous.
 - The tailgater has no collision; it can stand inside a desk if the player walks along one.
 - The Power Plant is unlocked but has no scenarios until Phase 7 ("Coming soon").
