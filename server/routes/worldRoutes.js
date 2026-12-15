@@ -25,6 +25,9 @@ const respondSchema = z
     choiceId: id.optional(), // T
     flagged: z.array(id).max(8).optional(), // I
     decisionId: id.optional(), // I
+    order: z.array(id).min(2).max(6).optional(), // F: the alerts in priority order
+    stepId: id.optional(), // F: which alert this answer is for
+    timeout: z.literal(true).optional(), // F: the timer ran out on the client
   })
   .strict();
 
@@ -39,6 +42,7 @@ const miniGameSchema = z
       .default([]),
     picks: z.array(id).max(20).optional(), // Red-Flag Hunt: segments marked (scored on the server)
     pairs: z.array(z.object({ flaw: id, fix: id }).strict()).max(12).optional(), // Patch Rush: flaw → fix (scored on the server)
+    stepId: id.optional(), // F: the final event's alert this game belongs to
   })
   .strict();
 
@@ -47,6 +51,17 @@ worldRouter.get(
   "/state",
   verifyToken,
   asyncHandler(async (req, res) => res.json(await world.getWorldState(req.user.uid)))
+);
+
+worldRouter.get(
+  "/results",
+  verifyToken,
+  asyncHandler(async (req, res) => res.json(await world.getResults(req.user.uid)))
+);
+worldRouter.post(
+  "/new-game-plus",
+  verifyToken,
+  asyncHandler(async (req, res) => res.json(await world.startNewGamePlus(req.user.uid)))
 );
 
 const directorRouter = express.Router();

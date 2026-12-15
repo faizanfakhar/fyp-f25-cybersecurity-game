@@ -123,8 +123,11 @@ test("unlocks follow the location chain", () => {
   const upToOffice = [...upToBank, ...SCENARIOS.filter((s) => s.location === "office").map((s) => s.id)];
   assert.deepEqual(r.unlockedLocations(SCENARIOS, upToOffice), ["home", "street", "mail", "bank", "office", "hospital"]);
   assert.deepEqual(r.unlockedLocations(SCENARIOS, all), ["home", "street", "mail", "bank", "office", "hospital", "plant"]);
-  // A location with no scenarios yet (the Power Plant until Phase 7) is never complete.
-  assert.equal(r.isLocationComplete("plant", SCENARIOS, all), false);
+  // The Power Plant is complete only once the final event (#28) is blocked too.
+  assert.equal(r.isLocationComplete("plant", SCENARIOS, all), true);
+  assert.equal(r.isLocationComplete("plant", SCENARIOS, all.filter((id) => id !== "plant-final-event")), false);
+  // A location with no scenarios is never complete.
+  assert.equal(r.isLocationComplete("plant", [], all), false);
 });
 
 test("a mini-game run of 90%+ counts as full accuracy", () => {

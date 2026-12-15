@@ -50,7 +50,9 @@ const weightedPick = (items, weights, rng) => {
  * @returns {object|null} the scenario, or null when the location has none
  */
 const pickScenario = (scenarios, world, location, rng = Math.random) => {
-  const pool = scenarios.filter((s) => s.location === location);
+  // A scenario with `after` waits until those are blocked (#28 after #27).
+  const done = world.completed || [];
+  const pool = scenarios.filter((s) => s.location === location && (s.after || []).every((id) => done.includes(id)));
   if (pool.length === 0) return null;
 
   const replayId = world.replay?.[location];

@@ -29,6 +29,11 @@ const defaultWorldState = () => ({
   replay: {}, // location → scenarioId to serve next (after a knockout)
   open: {}, // location → open encounter id
   xp: 0,
+  playMs: 0, // time spent in encounters (begin → verdict)
+  gameComplete: false, // the final coordinated attack was blocked
+  finishedAt: null,
+  ngPlus: 0, // New Game+ runs started
+  hard: false, // New Game+: mini-games on Hard, Cyber Sense off
 });
 
 /** Fill in anything missing from a stored world state. */
@@ -106,6 +111,15 @@ const publicDefence = (rendered) => {
       };
     case "T":
       return { type: "T", caller: d.caller, node: publicTalkNode(d, d.start) };
+    case "F":
+      // Final event: the alerts in a neutral order, without priorities or reasons.
+      return {
+        type: "F",
+        prompt: d.prompt,
+        alert: d.alert,
+        timerSec: d.timerSec,
+        steps: [...d.steps].sort((a, b) => a.id.localeCompare(b.id)).map(({ id, location, label }) => ({ id, location, label })),
+      };
     case "I":
       return {
         type: "I",

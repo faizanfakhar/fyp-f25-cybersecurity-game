@@ -152,11 +152,11 @@ module.exports = {
 // ============================================================
 
 const LOCATION_IDS = ["home", "street", "mail", "bank", "office", "hospital", "plant"];
-const DEFENCE_TYPES = ["D", "T", "I", "M"];
+const DEFENCE_TYPES = ["D", "T", "I", "M", "F"];
 const CITY_ATTACK_TYPES = [
   "phishing", "smishing", "vishing", "malware", "wifi", "physical", "skimming", "qr",
   "ransomware", "mfa-fatigue", "social-engineering", "bec", "deepfake", "insider",
-  "iot", "ics", "brute-force", "password", "privacy",
+  "iot", "ics", "brute-force", "password", "privacy", "coordinated",
 ];
 const PHONE_APPS = ["messages", "calls", "authenticator", "mail"];
 const UPGRADES = ["password-manager", "vpn", "security-key", "antivirus"];
@@ -299,6 +299,32 @@ const miniGameDefence = z.object({
     .optional(),
 });
 
+// Final event (#28): earlier attacks return at once. The player puts the
+// alerts in priority order, then handles each one with its own defence
+// (D, T or M from the named scenario + variant) under one timer.
+// `priority` (1 = first) and `why` stay on the server. Which scenarios
+// a step may name is checked by the loader (content/scenarios/index.js).
+const finalDefence = z.object({
+  type: z.literal("F"),
+  prompt: text(300),
+  alert: text(200), // the city-wide alert banner
+  timerSec: z.number().int().min(60).max(900),
+  steps: z
+    .array(
+      z.object({
+        id: slug,
+        scenario: z.string().trim().min(1).max(60), // may be a {{var}}
+        variant: z.string().trim().min(1).max(60),
+        location: z.enum(LOCATION_IDS),
+        label: text(120),
+        priority: z.number().int().min(1).max(6),
+        why: text(240),
+      })
+    )
+    .min(2)
+    .max(4),
+});
+
 /** Mini-games whose answer key stays on the server, and the content each needs. */
 const SERVER_SCORED = { "red-flag-hunt": "hunt", "log-detective": "hunt", "patch-rush": "match" };
 
@@ -337,12 +363,13 @@ const cityScenarioSchema = z
     difficulty: z.number().int().min(1).max(3),
     required: z.boolean().default(true),
     tutorial: z.boolean().default(false), // served first in its location to a new player
+    after: z.array(slug).max(6).default([]), // served only once these scenarios are blocked (#28 after #27)
     story: text(800),
     hint: text(160), // Cyber Sense line
     parTimeSec: z.number().int().min(10).max(600),
     staging: stagingSchema,
     variants: z.array(z.object({ id: slug, vars: z.record(z.string(), z.string().max(200)) })).min(3),
-    defence: z.discriminatedUnion("type", [decisionDefence, talkDefence, investigationDefence, miniGameDefence]),
+    defence: z.discriminatedUnion("type", [decisionDefence, talkDefence, investigationDefence, miniGameDefence, finalDefence]),
     consequences: z.object({
       success: z.object({ xp: z.number().int().min(0).max(1000), meters: meterDeltaSchema.default({}) }),
       failure: z.object({ meters: meterDeltaSchema, flags: z.array(slug).max(4).default([]) }),
@@ -423,6 +450,11 @@ const cityScenarioSchema = z
       if (evidence === 0) issue(["defence", "hotspots"], "Needs at least one evidence hotspot.");
       if (d.minEvidence && d.minEvidence > evidence) issue(["defence", "minEvidence"], "More than the evidence available.");
       checkOptions(d.decision.options, ["defence", "decision", "options"]);
+    }
+    if (d.type === "F") {
+      unique(d.steps.map((st) => st.id), ["defence", "steps"]);
+      const ranks = d.steps.map((st) => st.priority).sort((a, b) => a - b);
+      if (ranks.some((r, i) => r !== i + 1)) issue(["defence", "steps"], "Priorities must be 1..n, each once.");
     }
     if (d.type === "T") {
       if (!d.nodes[d.start]) issue(["defence", "start"], "Start node does not exist.");

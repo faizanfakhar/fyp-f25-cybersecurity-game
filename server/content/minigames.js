@@ -22,7 +22,8 @@ const MINIGAMES = Object.freeze({
   "packet-firewall": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
   "network-isolator": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
   "patch-rush": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 150000, maxEvents: 300 },
-  "segment-the-plant": { ...DEFAULT_LIMITS },
+  // Phase 7: placements and the attack test happen in the browser; a win is 600+.
+  "segment-the-plant": { maxScore: 1000, minDurationMs: 6000, maxDurationMs: 200000, maxEvents: 300 },
 });
 
 module.exports = { MINIGAMES, DEFAULT_LIMITS };

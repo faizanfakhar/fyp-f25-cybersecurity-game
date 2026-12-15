@@ -9,7 +9,8 @@ require.cache[path.resolve(__dirname, "../services/firebaseAdmin.js")] = {
   id: "fake", filename: "fake", loaded: true, exports: { db, auth: {} },
 };
 const svc = require("../services/worldService");
-const { SCENARIOS } = require("../content/scenarios");
+const { SCENARIOS, SCENARIO_BY_ID } = require("../content/scenarios");
+const rules = require("../services/encounterRules");
 
 const UID = "u1";
 const user = () => store.get(`users/${UID}`);
@@ -53,6 +54,7 @@ async function play(location, win = true, ms = 5000) {
       decisionId: d.decision.options.find((o) => o.safe === win).id,
     });
   }
+  if (defence.type === "F") return playFinal(encounter.id, scenario, win);
   // Talk: take the first choice that ends the way we want, or move on.
   let node = defence.node;
   for (;;) {
@@ -324,4 +326,117 @@ test("Log Detective is scored on the server from the marked log lines", async ()
   assert.equal(out.result.outcome, "blocked");
   assert.equal(out.result.debrief.reveal.score, 1000);
   assert.equal(out.result.debrief.reveal.hunt.kind, "logs");
+});
+
+/** The final event (#28): best order, then each step with its own defence. */
+async function playFinal(encounterId, scenario, win, order = ["hospital", "bank", "phone"]) {
+  const d = rules.renderScenario(scenario, enc(encounterId).variantId).defence;
+  let out = await svc.respond(UID, encounterId, { order });
+  for (let guard = 0; guard < 30; guard += 1) {
+    if (out.done) return out;
+    const stepId = enc(encounterId).final.order[enc(encounterId).final.index];
+    const st = d.steps.find((x) => x.id === stepId);
+    const sub = rules.renderScenario(SCENARIO_BY_ID[st.scenario], st.variant).defence;
+    if (sub.type === "D") {
+      const ids = sub.options.filter((o) => o.safe === win).map((o) => o.id);
+      out = await svc.respond(UID, encounterId, { stepId, optionIds: sub.select === "one" ? ids.slice(0, 1) : ids });
+    } else if (sub.type === "T") {
+      const nodeId = enc(encounterId).final.talk.nodeId;
+      const choices = sub.nodes[nodeId].choices;
+      const pick = choices.find((c) => c.end === (win ? "blocked" : "breach")) || choices.find((c) => c.next);
+      out = await svc.respond(UID, encounterId, { stepId, nodeId, choiceId: pick.id });
+    } else {
+      enc(encounterId).final.stepStartedMs = Date.now() - 30000;
+      out = await svc.submitMiniGame(UID, encounterId, {
+        stepId, gameId: sub.gameId, score: win ? 900 : 100, durationMs: 25000, events: [{ t: 1000, type: "cut" }],
+      });
+    }
+  }
+  throw new Error("final event did not finish");
+}
+
+test("the Power Plant opens after the hospital; the final event waits for #25-27", async () => {
+  for (const loc of ["home", "street", "mail", "bank", "office", "hospital"]) {
+    for (let i = 0; i < 8 && (await svc.getWorldState(UID)).locations.find((l) => l.id === loc).completed < SCENARIOS.filter((s) => s.location === loc).length; i += 1) {
+      await play(loc);
+    }
+  }
+  const w = await svc.getWorldState(UID);
+  assert.ok(w.unlockedLocations.includes("plant"));
+  const served = [];
+  for (let i = 0; i < 3; i += 1) {
+    const { encounter } = await svc.nextEncounter(UID, "plant");
+    served.push(encounter.scenarioId);
+    assert.notEqual(encounter.scenarioId, "plant-final-event", "#28 before #25-27");
+    await play("plant");
+  }
+  assert.deepEqual(served.sort(), ["plant-hmi-tamper", "plant-it-ot-pivot", "plant-spear-phish"]);
+  const { encounter } = await svc.nextEncounter(UID, "plant");
+  assert.equal(encounter.scenarioId, "plant-final-event");
+  assert.equal(encounter.staging.trigger, "enter");
+});
+
+test("start to finish: every location, the final event, results and New Game+", async () => {
+  const order = ["home", "street", "mail", "bank", "office", "hospital", "plant"];
+  let finalResult = null;
+  for (const loc of order) {
+    for (let i = 0; i < 10; i += 1) {
+      const progress = (await svc.getWorldState(UID)).locations.find((l) => l.id === loc);
+      if (progress.completed === progress.total) break;
+      const out = await play(loc);
+      if (out.result.scenarioId === "plant-final-event") finalResult = out.result;
+    }
+  }
+  assert.ok(finalResult, "the final event was played");
+  assert.equal(finalResult.outcome, "blocked");
+  assert.equal(finalResult.gameComplete, true);
+  assert.deepEqual(finalResult.debrief.reveal.final.steps.map((s) => s.outcome), ["blocked", "blocked", "blocked"]);
+
+  const results = await svc.getResults(UID);
+  assert.equal(results.gameComplete, true);
+  assert.ok(results.finishedAt);
+  assert.equal(results.locations.length, 7);
+  assert.ok(results.locations.every((l) => l.blocked === l.total && l.total > 0));
+  assert.equal(results.attacksBlocked, 28);
+  assert.ok(results.playMs > 0);
+  assert.deepEqual(results.meters, user().worldState.meters);
+
+  // New Game+: locked again, Hard mini-games, no Cyber Sense; upgrades and XP stay.
+  const xp = user().worldState.xp;
+  const ng = await svc.startNewGamePlus(UID);
+  assert.deepEqual(ng.unlockedLocations, ["home", "street"]);
+  assert.equal(ng.ngPlus, 1);
+  assert.equal(ng.hard, true);
+  assert.equal(ng.gameComplete, false);
+  assert.equal(user().worldState.xp, xp);
+  const { encounter } = await svc.nextEncounter(UID, "home");
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  assert.equal(begun.cyberSense, false);
+  if (begun.defence.type === "M") assert.equal(begun.defence.params.level, 3);
+});
+
+test("New Game+ needs a finished story", async () => {
+  await assert.rejects(svc.startNewGamePlus(UID), { status: 409 });
+});
+
+test("final event: a late answer turns the rest into breaches", async () => {
+  const w = rules.defaultWorldState();
+  w.completed = SCENARIOS.filter((s) => s.id !== "plant-final-event").map((s) => s.id);
+  w.played = Object.fromEntries(w.completed.map((id) => [id, 1]));
+  store.set(`users/${UID}`, { totalScore: 0, level: 1, worldState: w });
+  const { encounter } = await svc.nextEncounter(UID, "plant");
+  assert.equal(encounter.scenarioId, "plant-final-event");
+  const begun = await svc.beginEncounter(UID, encounter.id);
+  assert.equal(begun.defence.type, "F");
+  assert.ok(!JSON.stringify(begun).includes("priority"));
+  await assert.rejects(svc.respond(UID, encounter.id, { timeout: true }), { status: 400 }); // clock still running
+  const first = await svc.respond(UID, encounter.id, { order: ["hospital", "bank", "phone"] });
+  assert.equal(first.done, false);
+  assert.equal(first.step.stepId, "hospital");
+  age(encounter.id, 400000); // past 300 s + grace
+  const out = await svc.respond(UID, encounter.id, { stepId: "bank", optionIds: ["deny"] });
+  assert.equal(out.done, true);
+  assert.equal(out.result.outcome, "breach");
+  assert.equal(out.result.gameComplete, false);
+  assert.equal(out.result.debrief.reveal.final.late, true);
 });

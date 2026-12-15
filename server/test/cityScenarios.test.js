@@ -117,3 +117,44 @@ test("Patch Rush content: every flaw needs a known fix, distinct ids, and enough
   s.defence.match = byId("hospital-pump-firmware").defence.match;
   assert.ok(issues(s).some((m) => m.includes("Only matching games")));
 });
+
+const plantSource = () => require("../content/scenarios/plant").map((s) => JSON.parse(JSON.stringify(s)));
+const shipped = () => {
+  const sources = {};
+  for (const f of ["home", "street", "mail", "bank", "office", "hospital"]) sources[f] = require(`../content/scenarios/${f}`);
+  return sources;
+};
+
+test("the Power Plant holds 25–28: hard Red-Flag Hunt, Segment the Plant, the HMI check and the final event", () => {
+  const plant = SCENARIOS.filter((s) => s.location === "plant").sort((a, b) => a.number - b.number);
+  assert.deepEqual(plant.map((s) => s.number), [25, 26, 27, 28]);
+  const [phish, pivot, hmi, finale] = plant;
+  assert.equal(phish.defence.gameId, "red-flag-hunt");
+  assert.equal(phish.defence.params.level, 3); // played on Hard
+  assert.equal(pivot.defence.gameId, "segment-the-plant");
+  assert.equal(hmi.defence.type, "I");
+  // Mismatched pairs are evidence on both sides; matching pairs are not.
+  const ev = Object.fromEntries(hmi.defence.hotspots.map((h) => [h.id, h.evidence]));
+  assert.equal(ev["hmi-speed"] && ev["gauge-speed"] && ev["hmi-flow"] && ev["gauge-flow"], true);
+  assert.equal(ev["hmi-pressure"] || ev["gauge-pressure"] || ev["hmi-temp"] || ev["gauge-temp"], false);
+  assert.equal(hmi.defence.decision.options.find((o) => o.safe).id, "trip");
+  assert.equal(finale.defence.type, "F");
+  assert.deepEqual(finale.after, ["plant-spear-phish", "plant-it-ot-pivot", "plant-hmi-tamper"]);
+  for (const s of plant) assert.ok(s.variants.length >= 3);
+  // Non-operational: no real controller brands or protocol names.
+  const json = JSON.stringify(plant);
+  for (const word of ["Siemens", "Modbus", "DNP3", "Schneider", "Rockwell", "S7"]) assert.ok(!json.includes(word), word);
+});
+
+test("final event steps must name a D, T or M scenario and one of its variants", () => {
+  const bad = (mutate, pattern) => {
+    const plant = plantSource();
+    mutate(plant.find((s) => s.id === "plant-final-event"));
+    assert.throws(() => loadScenarios({ ...shipped(), plant }), pattern);
+  };
+  bad((s) => { s.variants[0].vars.bs = "no-such-scenario"; }, /unknown scenario "no-such-scenario"/);
+  bad((s) => { s.variants[0].vars.ps = "street-atm-skimmer"; }, /steps must be D, T or M/);
+  bad((s) => { s.variants[0].vars.hv = "basement"; }, /no variant "basement"/);
+  bad((s) => { s.defence.steps[1].priority = 1; }, /Priorities must be 1..n/);
+  bad((s) => { s.after = ["plant-nope"]; }, /waits for unknown scenario/);
+});
