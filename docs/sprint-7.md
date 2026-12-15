@@ -128,9 +128,11 @@ Account with Home and the Street blocked, desktop Chrome:
 - [x] #16: email arrives in the phone's Mail app (toast "✉️ New email…"); Open email → email viewer → blocked.
 - [x] #13: "🌐 Internet banking login" over the guest PC; E → cloned portal in the web page viewer ("Not Secure", look-alike URL), camera framed on the PC → blocked.
 - [x] #14: Authenticator shows the push with a climbing count and Approve / Deny.
-- [ ] #14: Approve with the security key → breach with **no** meter loss and the key's note; replay → Deny → panel opens with Deny ticked → add change password + report → blocked.
-- [ ] Without a security key, Approve → Balance −Rs 20,000, Privacy −20, Security −15.
-- [ ] Dashboard: no Phishing or Banking missions; Profile → Mission history still lists old phishing/banking attempts (tagged "retired").
+- [x] #14: tap Deny on the push → panel opens with Deny ticked → add change password + report → blocked ★★★, no meter loss.
+- [ ] #14: Approve with the security key → breach with **no** meter loss and the key's note (covered by server tests; not yet tapped in the browser).
+- [x] Without a security key, tapping Approve on the push → straight to the breach debrief: Balance −Rs 20,000, Privacy −20, Security −15, HUD updated.
+- [x] Dashboard: no Phishing or Banking missions (the dashboard had its own hard-coded list; fixed). Missions page lists only Corporate and Healthcare.
+- [ ] Profile → Mission history still lists old phishing/banking attempts (tagged "retired"): to recheck on an account that has old attempts.
 - [ ] Phone-sized window: both new mini-games fit and are tappable.
 
 Checked in Chrome against the real API and Firestore: every ticked line.

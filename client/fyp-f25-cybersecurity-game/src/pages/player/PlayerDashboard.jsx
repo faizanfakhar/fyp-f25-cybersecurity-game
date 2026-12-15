@@ -25,27 +25,9 @@ const NAV_ITEMS = [
 ];
 
 // ─── Mission catalogue shown on the dashboard ────────────────
+// Phishing and Fake Banking Portal were retired in Phase 5: they now live in
+// CyberCity as scenarios #10 and #13 (their old attempts stay on the Profile).
 const MISSIONS = [
-  {
-    id: 1,
-    title: "Phishing Email Detection",
-    sector: "Banking",
-    difficulty: "Medium",
-    points: 400,
-    icon: "🎯",
-    available: true,
-    route: "/world/phishing",
-  },
-  {
-    id: 2,
-    title: "Fake Banking Portal",
-    sector: "Banking",
-    difficulty: "Medium",
-    points: 500,
-    icon: "🏦",
-    available: true,
-    route: "/world/banking",
-  },
   {
     id: 3,
     title: "Corporate Network Breach",
@@ -266,7 +248,7 @@ export default function PlayerDashboard() {
               </div>
               <p className="text-3xl font-bold text-white">{missionsCompleted}</p>
               <p className="text-[#8B949E] text-xs mt-2">
-                {availableMissions} missions available
+                {availableMissions > 0 ? `${availableMissions} missions available` : "New attacks wait in CyberCity"}
               </p>
             </div>
 
@@ -285,7 +267,7 @@ export default function PlayerDashboard() {
             <div className="flex-1">
               <p className="text-white font-semibold">Enter CyberCity</p>
               <p className="text-[#8B949E] text-sm">
-                Preview of the 3D open world: walk the street (more locations coming soon).
+                Walk the 3D city and stop real-world attacks at Home, the Street, the Mail Centre and SecureBank.
               </p>
             </div>
             <ChevronRight className="text-sky-300" size={20} />
