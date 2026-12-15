@@ -48,7 +48,7 @@ names: whatever should change between plays.
 | `trigger` | Fields | Starts when |
 |---|---|---|
 | `interact` | `target`: an interactable id, e.g. `street:atm`, `home:laptop` (see `scenes/interiors/layouts.js` and `CityScene.js`) | the player presses E on it |
-| `phone` | `app` (`messages`, `calls`, `authenticator`), `delaySec`, `from`, `preview` | after the delay a notification arrives; opening it starts the encounter |
+| `phone` | `app` (`messages`, `calls`, `authenticator`, `mail`), `delaySec`, `from`, `preview` | after the delay a notification arrives; opening it starts the encounter. In the Authenticator the push has Approve / Deny: Approve answers with the option id `approve` at once, Deny opens the Decision with `deny` ticked, so a push Decision must offer options with those ids (#14) |
 | `enter` | `delaySec` | the delay after entering the location |
 
 Every trigger also takes `show`: up to 4 staging prop names the scene reveals
@@ -63,11 +63,21 @@ encounter is armed and tapping one starts it.
 ## Defence types
 
 **D — Decision.** `prompt`, optional `artefact` (`kind`: sms, email, popup,
-note, web, call; `from`, `subject`, `url`, `body`), `select` (`one` or `many`),
+note, web, call, wifi, push; `from`, `subject`, `url`, `body`), `select` (`one` or `many`),
 2–6 `options` each with `safe` and `feedback`, `minSafe`. Blocked = no unsafe
 pick and at least `minSafe` safe picks. Accuracy = safe picks ÷ safe options.
 
-**T — Talk.** `caller { name, role }`, `start`, `nodes`. A node has `speaker`,
+- Optional `screen` `{ kind: email | webpage, view }` renders the shared
+  viewers (`src/game/viewers`) in the panel; with an `interact` trigger the
+  camera frames the target meanwhile. Vars are strings, so a web page's
+  `fields` is `"A|B|C"` and `ssl` is `"true"`/`"false"` (the client converts).
+- Optional `recovery` `{ gameId, prompt, params, passScore, failureScale }`:
+  an unsafe answer continues as that mini-game instead of ending (#11). It is
+  always a breach (0 stars); winning it makes the outcome `contained`,
+  multiplies the failure meters by `failureScale` and adds no flags.
+
+**T — Talk.** `caller { name, role, voiceNote? }` (`voiceNote: true` shows a
+waveform with Play and the lines as a transcript, #12), `start`, `nodes`. A node has `speaker`,
 `text`, optional `timerSec` + `timeoutChoice` (chosen for the player when time
 runs out) and 2–4 `choices`. A choice has a `rating` (`safe`, `risky`,
 `unsafe`), `feedback` and exactly one of `next` (another node) or `end`
@@ -93,13 +103,22 @@ rejects impossible results using the game's limits. The loader refuses a
 |---|---|---|
 | `router-setup` | `brand`, `device`, `ssid` | `minigames/RouterSetupGame.js` |
 | `password-forge` | `bank`, `mail` | `minigames/PasswordForgeGame.js` |
+| `red-flag-hunt` | `timeSec`; plus `hunt` (below) | `minigames/RedFlagHuntGame.js` |
+| `ransomware-recovery` | `file` (shown in the intro) | `minigames/RansomwareRecoveryGame.js` |
+
+**Red-Flag Hunt** needs `hunt: { kind, header, segments }`: 4–16 segments
+`{ id, text, flag, why }` (every flag needs a `why`; at least 2 flags, not all).
+The browser gets only `id` and `text`. The client sends the marked `picks`
+and the **server** scores them: (hits − ½ × false alarms) ÷ flags × 1000; the
+client's own score is ignored. Use `passScore: 700`.
 
 ## What the player sees, and when
 
 | Moment | Sent to the browser |
 |---|---|
 | armed (`POST /api/director/next`) | title, type, staging, hint |
-| begun (`POST /api/encounters/:id/begin`) | story, defence without `safe`, `evidence`, `rating`, `feedback`, `note`, `next`/`end` or `passScore` |
+| begun (`POST /api/encounters/:id/begin`) | story, defence without `safe`, `evidence`, `rating`, `feedback`, `note`, `next`/`end`, `passScore`, hunt `flag`/`why` or the recovery stage |
+| unsafe answer with `recovery` | the recovery game's `gameId`, `prompt`, `params` (no `passScore`) |
 | talk step | the next node only |
 | finished | the result and the debrief, now with the answers (`reveal`) |
 
@@ -113,7 +132,13 @@ carries an answer key.
 - **XP**: `success.xp × stars ÷ 3`, only the improvement over the player's best
   stars for that scenario (replays cannot farm XP). Added to `totalScore`.
 - **Meters**: on a breach `failure.meters` apply, scaled by the smallest
-  `failureScale` of any owned upgrade listed. Security Health at 0 is a
+  `failureScale` of any owned upgrade listed (and by `recovery.failureScale`
+  when contained). Upgrades are bought in the shop (`content/upgrades.js`:
+  price, `clearsFlags`); what one does to a scenario is written on the
+  scenario in `consequences.upgrades`, with a `note` the debrief shows.
+- **Director**: unplayed scenarios first, then ones not yet blocked, never the
+  one just finished; `flagWeights` multiplies a scenario's weight for each
+  flag the player carries (e.g. `weak-password: 3` on #14). Security Health at 0 is a
   knockout: it is restored to 50 and the same scenario is served next.
 - **Unlocks**: a location is complete when every `required` scenario in it was
   blocked once. Mail Centre needs Home and the Street; each later location
