@@ -55,7 +55,11 @@ Every trigger also takes `show`: up to 4 staging prop names the scene reveals
 while this encounter is armed (and hides again afterwards), e.g.
 `["atm-skimmer", "atm-loiterer"]`. The scene owns what each name looks like:
 `addStaging()` in `CityScene.buildStagingProps()`, or `api.stage()` in
-`scenes/interiors/layouts.js`. An interactable tied to a prop (`street:usb`)
+`scenes/interiors/layouts.js`. Interiors also have `api.stageCustom(name,
+build)` for meshes that animate while shown (alarm lamps, screens turning
+red one by one) and `api.stageFollower(name, …)` for a character who
+follows the player (#19). One name is one prop: group several objects
+under a single `stageCustom` name. An interactable tied to a prop (`street:usb`)
 only exists while the prop is shown. `interact` staging can also carry
 `networks` (`[{ ssid, secure }]`): the phone's Wi-Fi app lists them while the
 encounter is armed and tapping one starts it.
@@ -67,7 +71,7 @@ note, web, call, wifi, push; `from`, `subject`, `url`, `body`), `select` (`one` 
 2–6 `options` each with `safe` and `feedback`, `minSafe`. Blocked = no unsafe
 pick and at least `minSafe` safe picks. Accuracy = safe picks ÷ safe options.
 
-- Optional `screen` `{ kind: email | webpage, view }` renders the shared
+- Optional `screen` `{ kind: email | webpage | siem | access, view }` renders the shared
   viewers (`src/game/viewers`) in the panel; with an `interact` trigger the
   camera frames the target meanwhile. Vars are strings, so a web page's
   `fields` is `"A|B|C"` and `ssl` is `"true"`/`"false"` (the client converts).
@@ -76,8 +80,10 @@ pick and at least `minSafe` safe picks. Accuracy = safe picks ÷ safe options.
   always a breach (0 stars); winning it makes the outcome `contained`,
   multiplies the failure meters by `failureScale` and adds no flags.
 
-**T — Talk.** `caller { name, role, voiceNote? }` (`voiceNote: true` shows a
-waveform with Play and the lines as a transcript, #12), `start`, `nodes`. A node has `speaker`,
+**T — Talk.** `caller { name, role, voiceNote?, video? }` (`voiceNote: true` shows a
+waveform with Play and the lines as a transcript, #12; `video: true` shows a
+stylised video call whose glitches are the red flags: late lip-sync, no
+blinking, smeared edges, #20), `start`, `nodes`. A node has `speaker`,
 `text`, optional `timerSec` + `timeoutChoice` (chosen for the player when time
 runs out) and 2–4 `choices`. A choice has a `rating` (`safe`, `risky`,
 `unsafe`), `feedback` and exactly one of `next` (another node) or `end`
@@ -105,12 +111,35 @@ rejects impossible results using the game's limits. The loader refuses a
 | `password-forge` | `bank`, `mail` | `minigames/PasswordForgeGame.js` |
 | `red-flag-hunt` | `timeSec`; plus `hunt` (below) | `minigames/RedFlagHuntGame.js` |
 | `ransomware-recovery` | `file` (shown in the intro) | `minigames/RansomwareRecoveryGame.js` |
+| `log-detective` | plus `hunt` with `kind: "logs"` (below) | `minigames/LogDetectiveGame.js` |
+| `packet-firewall` | `service`, `attacker` (an IP prefix such as `"185.220."`), `port` | `minigames/PacketFirewallGame.js` |
+| `network-isolator` | `start`: reception, lab or admin | `minigames/NetworkIsolatorGame.js` |
+| `patch-rush` | plus `match` (below) | `minigames/PatchRushGame.js` |
+
+Every mini-game shows a how-to card (up to 15 s) the first time, offers
+Easy / Normal / Hard, and plays with mouse, touch or keyboard. Its rules
+live in a plain module next to the scene (`logDetective.js`, …) with tests.
+An M defence may also carry a `screen` (shown above the Start button, #18).
 
 **Red-Flag Hunt** needs `hunt: { kind, header, segments }`: 4–16 segments
 `{ id, text, flag, why }` (every flag needs a `why`; at least 2 flags, not all).
 The browser gets only `id` and `text`. The client sends the marked `picks`
 and the **server** scores them: (hits − ½ × false alarms) ÷ flags × 1000; the
 client's own score is ignored. Use `passScore: 700`.
+
+**Log Detective** uses the same `hunt`, with `kind: "logs"`: each segment's
+text is one log line, `time|level|source|user|event` (five parts, checked for
+every variant). The table is sorted by time on screen, so authored order
+does not give anything away. Add at least one line that looks scary but is
+a control working (a blocked login, a blocked scan) as a trap.
+
+**Patch Rush** needs `match: { flaws, fixes }`: 3–8 flaws
+`{ id, device, text, fix, why }` and 3–10 fixes `{ id, text }`, at least as
+many fixes as flaws, every `flaw.fix` naming a fix. The browser gets flaws
+without `fix`/`why` and the fixes sorted by id, so **give fix ids neutral
+names** (`unplug-pumps`, not `decoy-unplug`). The client sends `pairs`
+`[{ flaw, fix }]`; the server scores (right − ½ × wrong) ÷ flaws × 1000.
+Use `passScore: 700`.
 
 ## What the player sees, and when
 
