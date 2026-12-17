@@ -31,6 +31,7 @@ FIXED_TIPS: dict[str, str] = {
     "deepfake": "Verify urgent money requests through a second channel, even when the face and voice look right.",
     "brute-force": "Long unique passwords, MFA and lock-outs stop password guessing.",
     "physical": "Let secure doors close behind you; visitors and deliveries go through reception.",
+    "insider": "Give each person only the access their job needs, and report colleagues who ask for more.",
     "privacy": "Only open the records your job needs, and report anyone asking for more.",
     "ransomware": "Isolate infected machines fast, protect critical systems first and keep offline backups.",
     "iot": "Change default passwords, update firmware and keep devices on their own network.",

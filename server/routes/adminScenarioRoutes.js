@@ -1,91 +1,77 @@
 // ============================================================
-// routes/adminScenarioRoutes.js — Scenario authoring and review
-// GET    /api/admin/scenarios
-// POST   /api/admin/scenarios
-// POST   /api/admin/scenarios/generate
-// GET    /api/admin/scenarios/:id
-// PATCH  /api/admin/scenarios/:id
-// PATCH  /api/admin/scenarios/:id/status
-// DELETE /api/admin/scenarios/:id
+// routes/adminScenarioRoutes.js — AI variant pool review (Phase 8)
+// GET    /api/admin/scenarios                   scenarios + pool counts
+// POST   /api/admin/scenarios/generate          AI drafts → scenarioPool
+// GET    /api/admin/scenarios/pool              ?status=&scenarioId=
+// PATCH  /api/admin/scenarios/pool/:id          edit slot values
+// POST   /api/admin/scenarios/pool/:id/approve
+// POST   /api/admin/scenarios/pool/:id/reject   { reason? }
+//
+// Admin only; every change is written to adminAuditLogs. The legacy
+// mission scenario bank that used these paths went with the missions
+// (retired in Phase 6).
 // ============================================================
 
 const express = require("express");
+const rateLimit = require("express-rate-limit");
 const { verifyToken, requireAdmin } = require("../middleware/authMiddleware");
 const { asyncHandler } = require("../lib/asyncHandler");
-const {
-  createScenario,
-  deleteScenario,
-  generateScenarioDrafts,
-  getAdminScenario,
-  listAdminScenarios,
-  updateScenario,
-  updateScenarioStatus,
-} = require("../services/scenarioService");
+const pool = require("../services/variantPool");
 
 const router = express.Router();
+
+// Generation spends provider quota: a handful a minute is plenty for review.
+const generateLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 6,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: "Too many generation requests. Wait a minute and try again." },
+});
 
 router.use(verifyToken, requireAdmin);
 
 router.get(
   "/",
   asyncHandler(async (req, res) => {
-    const scenarios = await listAdminScenarios({
-      status: req.query.status,
-      module: req.query.module,
-    });
-    res.json({ scenarios, total: scenarios.length });
-  })
-);
-
-router.post(
-  "/",
-  asyncHandler(async (req, res) => {
-    const scenario = await createScenario(req.body, req.user.uid);
-    res.status(201).json({ scenario });
+    res.json({ scenarios: await pool.scenarioSummaries() });
   })
 );
 
 router.post(
   "/generate",
+  generateLimiter,
   asyncHandler(async (req, res) => {
-    const result = await generateScenarioDrafts(req.body, req.user.uid);
-    res.status(201).json(result);
+    res.status(201).json(await pool.generate(req.user.uid, req.body));
   })
 );
 
 router.get(
-  "/:scenarioId",
+  "/pool",
   asyncHandler(async (req, res) => {
-    const scenario = await getAdminScenario(req.params.scenarioId);
-    res.json({ scenario });
+    const entries = await pool.list({ status: req.query.status || undefined, scenarioId: req.query.scenarioId || undefined });
+    res.json({ entries, total: entries.length });
   })
 );
 
 router.patch(
-  "/:scenarioId",
+  "/pool/:id",
   asyncHandler(async (req, res) => {
-    const scenario = await updateScenario(req.params.scenarioId, req.body, req.user.uid);
-    res.json({ scenario });
+    res.json({ entry: await pool.edit(req.user.uid, req.params.id, req.body) });
   })
 );
 
-router.patch(
-  "/:scenarioId/status",
+router.post(
+  "/pool/:id/approve",
   asyncHandler(async (req, res) => {
-    const scenario = await updateScenarioStatus(
-      req.params.scenarioId,
-      req.body,
-      req.user.uid
-    );
-    res.json({ scenario });
+    res.json({ entry: await pool.approve(req.user.uid, req.params.id) });
   })
 );
 
-router.delete(
-  "/:scenarioId",
+router.post(
+  "/pool/:id/reject",
   asyncHandler(async (req, res) => {
-    const result = await deleteScenario(req.params.scenarioId);
-    res.json(result);
+    res.json({ entry: await pool.reject(req.user.uid, req.params.id, req.body) });
   })
 );
 

@@ -36,8 +36,32 @@ const docRef = (col, id) => ({
   },
 });
 
+// where("field", "==", value) / orderBy / limit, enough for the pool and caches.
+const query = (col, filters = [], order = null, max = Infinity) => ({
+  where: (field, op, value) => {
+    if (op !== "==") throw new Error(`fakeFirestore: unsupported operator ${op}`);
+    return query(col, [...filters, [field, value]], order, max);
+  },
+  orderBy: (field, dir = "asc") => query(col, filters, [field, dir], max),
+  limit: (n) => query(col, filters, order, n),
+  get: async () => {
+    const prefix = `${col}/`;
+    let docs = [...store.entries()]
+      .filter(([key]) => key.startsWith(prefix) && !key.slice(prefix.length).includes("/"))
+      .map(([key, data]) => ({ id: key.slice(prefix.length), data }))
+      .filter(({ data }) => filters.every(([field, value]) => data[field] === value));
+    if (order) {
+      const [field, dir] = order;
+      const val = (d) => (d.data[field]?.toMillis ? d.data[field].toMillis() : d.data[field]);
+      docs.sort((x, y) => (val(x) > val(y) ? 1 : val(x) < val(y) ? -1 : 0) * (dir === "desc" ? -1 : 1));
+    }
+    docs = docs.slice(0, max).map(({ id }) => snap(col, id));
+    return { docs, empty: docs.length === 0, size: docs.length };
+  },
+});
+
 const db = {
-  collection: (col) => ({ doc: (id = `auto${(autoId += 1)}`) => docRef(col, id) }),
+  collection: (col) => ({ doc: (id = `auto${(autoId += 1)}`) => docRef(col, id), ...query(col) }),
   async runTransaction(fn) {
     const writes = [];
     const out = await fn({

@@ -22,8 +22,20 @@ const { pickScenario, pickVariant } = require("./director");
 const rules = require("./encounterRules");
 const finalEvent = require("./finalEvent");
 const gameEnd = require("./gameEnd");
+const variantPool = require("./variantPool");
 
 const lookup = (id) => SCENARIO_BY_ID[id];
+
+/**
+ * Render an encounter's scenario. An approved AI variant is stored on the
+ * encounter when it is armed, so later approval changes or edits never
+ * alter an attack already in progress.
+ */
+const renderEncounter = (scenario, encounter) =>
+  rules.renderScenario(
+    encounter.poolVariant ? { ...scenario, variants: [...scenario.variants, encounter.poolVariant] } : scenario,
+    encounter.variantId
+  );
 
 /** New Game+ plays every mini-game on Hard (MiniGameScene offers only params.level). */
 const hardParams = (defence, world) => {
@@ -61,7 +73,7 @@ const readEncounter = async (tx, uid, encounterId) => {
   if (encounter.uid !== uid) throw httpError(403, "This encounter belongs to another player.");
   const scenario = SCENARIO_BY_ID[encounter.scenarioId];
   if (!scenario) throw httpError(410, "This scenario no longer exists.");
-  return { ref, encounter, scenario, rendered: rules.renderScenario(scenario, encounter.variantId) };
+  return { ref, encounter, scenario, rendered: renderEncounter(scenario, encounter) };
 };
 
 /** The player's view of their world state. */
@@ -107,14 +119,17 @@ const nextEncounter = async (uid, location, rng = Math.random) =>
       const snap = await tx.get(db.collection(ENCOUNTERS).doc(openId));
       const open = snap.exists ? snap.data() : null;
       if (open && open.status !== "done" && SCENARIO_BY_ID[open.scenarioId]) {
-        const rendered = rules.renderScenario(SCENARIO_BY_ID[open.scenarioId], open.variantId);
+        const rendered = renderEncounter(SCENARIO_BY_ID[open.scenarioId], open);
         return { encounter: armedPayload(openId, open, rendered) };
       }
     }
 
     const scenario = pickScenario(SCENARIOS, world, location, rng);
     if (!scenario) return { encounter: null };
-    const variantId = pickVariant(scenario, world, rng);
+    // Content-file variants plus any admin-approved AI variants.
+    const pool = scenario.defence.type === "F" ? [] : await variantPool.approvedVariants(scenario.id);
+    const variantId = pickVariant({ ...scenario, variants: [...scenario.variants, ...pool] }, world, rng);
+    const poolVariant = pool.find((v) => v.id === variantId);
 
     const ref = db.collection(ENCOUNTERS).doc();
     const now = Timestamp.now();
@@ -123,6 +138,7 @@ const nextEncounter = async (uid, location, rng = Math.random) =>
       location,
       scenarioId: scenario.id,
       variantId,
+      ...(poolVariant ? { poolVariant: { id: poolVariant.id, vars: poolVariant.vars } } : {}),
       status: "armed",
       talk: scenario.defence.type === "T" ? { nodeId: scenario.defence.start, path: [] } : null,
       final: scenario.defence.type === "F" ? finalEvent.emptyFinal() : null,
@@ -133,7 +149,7 @@ const nextEncounter = async (uid, location, rng = Math.random) =>
     };
     tx.set(ref, encounter);
     tx.update(userRef, { worldState: { ...world, open: { ...world.open, [location]: ref.id } } });
-    return { encounter: armedPayload(ref.id, encounter, rules.renderScenario(scenario, variantId)) };
+    return { encounter: armedPayload(ref.id, encounter, renderEncounter(scenario, encounter)) };
   });
 
 // ── POST /api/encounters/:id/begin ───────────────────────────

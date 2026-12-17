@@ -60,4 +60,12 @@ const validateScenario = (payload) =>
 
 const chat = (payload) => request("/v1/chat", payload, 8000);
 
-module.exports = { chat, generateScenarios, validateScenario };
+// Variant drafts can wait out a few 429 backoffs and one retry.
+const generateVariants = (payload) => request("/v1/scenarios/variants", payload, 90000);
+
+const buddy = (payload) => request("/v1/buddy", payload, 10000);
+
+// A debrief tip must not hold up the debrief: short timeout, fixed tip on failure.
+const tip = (payload) => request("/v1/tips", payload, 5000);
+
+module.exports = { buddy, chat, generateScenarios, generateVariants, tip, validateScenario };

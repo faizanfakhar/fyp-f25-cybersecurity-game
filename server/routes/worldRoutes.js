@@ -12,6 +12,7 @@ const { asyncHandler } = require("../lib/asyncHandler");
 const { LOCATION_IDS } = require("../content/scenarioSchema");
 const shop = require("../services/shopService");
 const world = require("../services/worldService");
+const buddy = require("../services/buddyService");
 
 const id = z.string().trim().min(1).max(60);
 
@@ -89,6 +90,13 @@ encounterRouter.post(
   verifyToken,
   validateBody(miniGameSchema),
   asyncHandler(async (req, res) => res.json(await world.submitMiniGame(req.user.uid, req.params.encounterId, req.body)))
+);
+
+// One short tip for the debrief (after the verdict only; cached, fixed-tip fallback).
+encounterRouter.get(
+  "/:encounterId/tip",
+  verifyToken,
+  asyncHandler(async (req, res) => res.json(await buddy.debriefTip(req.user.uid, req.params.encounterId)))
 );
 
 // ── Upgrades shop (SecureBank counter) ───────────────────────

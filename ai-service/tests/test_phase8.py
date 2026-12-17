@@ -440,7 +440,7 @@ def test_every_city_attack_type_has_a_fixed_tip() -> None:
     types = [
         "phishing", "smishing", "vishing", "skimming", "qr", "wifi", "malware", "password",
         "mfa-fatigue", "social-engineering", "bec", "deepfake", "brute-force", "physical",
-        "privacy", "ransomware", "iot", "ics", "coordinated",
+        "privacy", "ransomware", "iot", "ics", "coordinated", "insider",
     ]
     for attack in types:
         assert fixed_tip(attack) != fixed_tip("unknown"), attack
