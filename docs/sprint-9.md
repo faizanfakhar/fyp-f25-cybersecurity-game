@@ -92,7 +92,7 @@ results screen, credits and New Game+.
     - New Game+ refused before the end;
     - late final answers.
   - Plant content and final-event reference errors in `cityScenarios.test.js`.
-- **Client: 175 tests.**
+- **Client: 178 tests.**
   - `segmentPlant.test.js`: rules, scoring, solutions, and a brute-force check that every Easy/Normal win uses the DMZ.
   - `plant.test.js`:
     - needle angles, hum loudness, gauge-board readings;
@@ -103,6 +103,8 @@ results screen, credits and New Game+.
     - can't defer;
     - reload resumes.
   - Forced-level policy.
+  - `tutorial.test.js`: the intro is remembered per account, not per device.
+  - `minigames.test.js`: the reported duration always covers the last event.
 - Lint clean. Build passes. CI already runs both suites (new files are picked up automatically).
 
 ## How to run
@@ -146,12 +148,27 @@ Power Plant, in `/play`, through the real panels:
 - [x] Missions page: all seven locations Secured, the "Story complete" banner and the New Game+ button.
 - [x] New Game+ (server tests): locations re-lock, `cyberSense: false`, mini-games forced to level 3, upgrades, XP and stars kept, refused before the story ends. It was not pressed on the shared test account because it resets that account's progress.
 - [ ] Clock running out in the browser (5 minutes idle). Covered by runner and server tests only.
-- [ ] **Full game start to finish on a fresh account.** Not done yet. Creating the account sends a password to Firebase Auth, so a person has to sign up. Once an account exists, play Home → Street → Mail Centre → SecureBank → Nexus Corp → City Hospital → Power Plant → finale, and record the wall-clock time below.
-- [ ] Walking to each staged object and pressing E in the 3D world. The automated browser can't take pointer lock; interactions were sent as the same `INTERACT` events E sends.
+- [x] **Full game start to finish on a fresh account** (`abc`, created by the team on 17 Dec 2026; agent-driven run, see "Total play time"):
+  - Intro and the 5-step tutorial played (they were skipped before the per-account fix, `67e4828`).
+  - Home → Street → Mail Centre → SecureBank → Nexus Corp → City Hospital → Power Plant, each unlocking the next; then the finale and the ending.
+  - Every attack arrived through its real trigger: walking to the object and pressing E, phone messages / calls / mail / authenticator, and the finale on entering the plant.
+  - 28 of 29 attempts blocked. #22 Network Isolator was lost once (breach, Security −25, Privacy −15) and blocked on the replay the Director offered (2★).
+  - Finale: order hospital → bank → phone = best order, priority 100%, all three blocked, 2★.
+  - Results: **80/84★**, 28 of 29 blocked (97%), **14 min facing attacks**, meters 75 / Rs 50,000 / 85, "Practise next: Ransomware 3 of 4". Credits and "Back to the city" work.
+  - Missions page: seven Secured, "Story complete" banner. **New Game+ pressed on this account**: locations re-lock to Home + Street, banner "New Game+ 1: every attack on Hard, Cyber Sense off".
+  - Bug found and fixed on the way (`1515008`): about every other mini-game result was refused ("Events are out of order", the final event was logged 1 ms after the duration) and the panel stayed hidden, leaving the player stuck. The duration now covers the last event, and a refused result brings the panel back with "Play again".
+- [x] Walking and pressing E in the 3D world: the player was walked with real WASD key events and every staged object was used with E. The automated browser can't hold pointer lock, so after each debrief the pause was cleared through the session store instead of a click.
 
 ### Total play time
 
-**Not measured yet**: this needs the fresh-account run above. For scale:
+**Measured on the fresh-account run: about 38 minutes wall clock** (17 Dec 2026, 20:29:36 → 21:07:55 UTC, from "Start playing" after the intro to the results screen). The results screen reports **14 min facing attacks**.
+
+The run was driven by an agent through the browser, so it is not a human time:
+- reading is near-instant, but every click waits for a tool round trip (about 2-5 s each), and walking used the same speed as a player;
+- two real-time games (Packet Firewall, Network Isolator) were played by a script tapping through the scene's own Block/Allow and cut actions, because click latency is longer than a turn;
+- one mini-game was repeated after the bug above and one scenario (#22) was replayed.
+
+A first-time human playthrough should take longer: expect **45-60 minutes**. For scale:
 - The par times of the 28 required scenarios add up to 2,175 s (**36 min**) of time inside attacks: Home 5.5, Street 5.1, Mail 3.5, Bank 3.5, Office 4.9, Hospital 4.8, Plant 9 min.
 - Walking between locations, the intro, how-to cards and debriefs come on top, so a first playthrough will be longer than that.
 - The results screen reports only time inside attacks (`playMs`, begin → verdict), labelled "facing attacks".
@@ -177,7 +194,9 @@ Power Plant, in `/play`, through the real panels:
 
 ## Known issues
 
-- The total play time is not measured until someone plays a fresh account start to finish (see above).
+- The total play time was measured on an agent-driven run (about 38 min); a timed run by a first-time human player is still worth doing for the study in Phase 10.
+- How-to cards are remembered per device (`cybercity-howto-seen`), so a new account on a used browser skips them (the intro is per account since `67e4828`).
+- Network Isolator turns keep spreading while the player studies the map; new players can lose it on the first try (it happened on the fresh-account run).
 - Results show time inside attacks only; time walking the city is not tracked.
 - After New Game+ the player stays wherever they were (for example inside the now-locked plant) and walks out normally. A toast says to head Home.
 - The repeater's "3,000 rpm" row sits close to its "✓ OK" tag at small sizes.
