@@ -180,3 +180,12 @@ describe("Ransomware Recovery rules", () => {
     expect(rr.clock(75)).toBe("10:15");
   });
 });
+
+describe("reported mini-game duration", async () => {
+  const { reportedDuration } = await import("../minigames/resultTiming");
+  it("always covers the last event (the final win/lose is logged after the clock is read)", () => {
+    expect(reportedDuration(12345, [{ t: 100 }, { t: 12346 }], 1000)).toBe(12346);
+    expect(reportedDuration(12345.4, [{ t: 12000 }], 1000)).toBe(12345);
+    expect(reportedDuration(200, [], 1000)).toBe(1000);
+  });
+});

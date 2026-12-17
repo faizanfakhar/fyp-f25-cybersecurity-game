@@ -16,6 +16,7 @@
 
 import * as Phaser from "phaser";
 import EventBus from "../engine/EventBus";
+import { reportedDuration } from "./resultTiming";
 import { EVENTS } from "../engine/events";
 import { playSfx } from "./sfx";
 import { HOWTO_SEC, hasSeenHowTo, markHowToSeen, howToLabel } from "./howTo";
@@ -278,7 +279,7 @@ export default class MiniGameScene extends Phaser.Scene {
     EventBus.emit(EVENTS.MINIGAME_RESULT, {
       gameId: this.gameId,
       score: this.score,
-      durationMs: Math.max(MIN_REPORTED_MS, this.durationMs),
+      durationMs: reportedDuration(this.durationMs, this.trail, MIN_REPORTED_MS),
       events: this.trail.slice(),
       ...this.resultExtra?.(), // e.g. Red-Flag Hunt's marked segments
     });

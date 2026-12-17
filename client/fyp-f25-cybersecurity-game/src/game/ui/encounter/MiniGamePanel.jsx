@@ -11,12 +11,16 @@ import { hasMiniGame } from "../../minigames/registry";
 import { Card, Header, ErrorLine, PrimaryButton } from "./common";
 import { useSending } from "./actions";
 import { Screen } from "./DecisionPanel";
+import { useEncounterStore } from "../../store/encounterStore";
 
 export default function MiniGamePanel({ active, launched, onLaunch }) {
   const { gameId, prompt, params, hunt, match, screen } = active.defence;
   const sending = useSending();
+  const error = useEncounterStore((s) => s.error);
   const available = hasMiniGame(gameId);
-  if (launched && !sending) return null; // the Phaser scene is on screen
+  // The Phaser scene is on screen; if the server refused its result, come
+  // back with the error so the player can play again instead of being stuck.
+  if (launched && !sending && !error) return null;
 
   return (
     <Card label={active.title} wide={Boolean(screen)}>
@@ -34,7 +38,7 @@ export default function MiniGamePanel({ active, launched, onLaunch }) {
             EventBus.emit(EVENTS.MINIGAME_LAUNCH, { gameId, params: { ...params, ...(hunt ? { hunt } : {}), ...(match ? { match } : {}) } });
           }}
         >
-          {sending ? "Checking…" : "Start"}
+          {sending ? "Checking…" : launched ? "Play again" : "Start"}
         </PrimaryButton>
       ) : (
         <p className="mt-4 rounded-lg bg-slate-800 p-3 text-sm text-slate-300">This mini-game arrives in a later update.</p>
