@@ -1,4 +1,6 @@
-"""OpenAI calls with deterministic, validated fallbacks."""
+"""Legacy mission-scenario generation and chat, with deterministic fallbacks.
+
+Calls go through ``llm`` (Groq or OpenAI, limiter, 429 backoff)."""
 
 from __future__ import annotations
 
@@ -7,9 +9,7 @@ import re
 import time
 from typing import Any
 
-from openai import AsyncOpenAI
-
-from .config import settings
+from . import llm
 from .fallbacks import (
     GENERIC_CHAT_REPLY,
     build_fallback_chat,
@@ -74,16 +74,6 @@ DIRECT_ANSWER_PATTERNS = [
 ]
 
 
-def _client() -> AsyncOpenAI | None:
-    if not settings.openai_api_key:
-        return None
-    return AsyncOpenAI(
-        api_key=settings.openai_api_key,
-        timeout=7.0,
-        max_retries=0,
-    )
-
-
 def _extract_json(raw: str) -> dict[str, Any]:
     text = raw.strip()
     if text.startswith("```"):
@@ -137,15 +127,6 @@ def sanitize_chat_reply(reply: str, answer_labels: list[str]) -> tuple[str, bool
 
 async def generate_scenarios(request: ScenarioGenerateRequest) -> ScenarioGenerateResponse:
     started = time.perf_counter()
-    client = _client()
-    if client is None:
-        return ScenarioGenerateResponse(
-            scenarios=build_fallback_scenarios(request),
-            model="deterministic-fallback",
-            fallback=True,
-            latencyMs=int((time.perf_counter() - started) * 1000),
-        )
-
     user_prompt = {
         "module": request.module,
         "difficulty": request.difficulty,
@@ -157,24 +138,23 @@ async def generate_scenarios(request: ScenarioGenerateRequest) -> ScenarioGenera
     }
 
     try:
-        completion = await client.chat.completions.create(
-            model=settings.openai_model,
-            temperature=0.8,
-            response_format={"type": "json_object"},
-            messages=[
+        result = await llm.complete(
+            [
                 {"role": "system", "content": SCENARIO_SYSTEM_PROMPT},
                 {"role": "user", "content": json.dumps(user_prompt, ensure_ascii=True)},
             ],
+            temperature=0.8,
+            max_tokens=2000,
+            json_mode=True,
         )
-        raw = completion.choices[0].message.content or ""
-        scenarios = _parse_scenarios(_extract_json(raw), request.count)
+        scenarios = _parse_scenarios(_extract_json(result.text), request.count)
         return ScenarioGenerateResponse(
             scenarios=scenarios,
-            model=settings.openai_model,
+            model=result.model,
             fallback=False,
             latencyMs=int((time.perf_counter() - started) * 1000),
         )
-    except Exception:  # noqa: BLE001 - any provider failure must use the offline fallback
+    except Exception:  # noqa: BLE001 - any provider or parse failure uses the offline fallback
         return ScenarioGenerateResponse(
             scenarios=build_fallback_scenarios(request),
             model="deterministic-fallback",
@@ -184,18 +164,6 @@ async def generate_scenarios(request: ScenarioGenerateRequest) -> ScenarioGenera
 
 
 async def chat(request: ChatRequest) -> ChatResponse:
-    client = _client()
-    if client is None:
-        reply, filtered = sanitize_chat_reply(
-            build_fallback_chat(request), request.context.answerLabels
-        )
-        return ChatResponse(
-            reply=reply,
-            model="deterministic-fallback",
-            fallback=True,
-            filtered=filtered,
-        )
-
     context = context_line(request.context)
     scenario = request.context.scenarioText or "No scenario is currently open."
     system = f"{CHAT_SYSTEM_PROMPT}\nContext: {context or 'general platform use'}."
@@ -214,22 +182,20 @@ async def chat(request: ChatRequest) -> ChatResponse:
     )
 
     try:
-        completion = await client.chat.completions.create(
-            model=settings.openai_model,
+        result = await llm.complete(
+            [{"role": "system", "content": system}, *conversation],
             temperature=0.4,
             max_tokens=220,
-            messages=[{"role": "system", "content": system}, *conversation],
         )
-        raw = completion.choices[0].message.content or ""
-        reply, filtered = sanitize_chat_reply(raw, request.context.answerLabels)
+        reply, filtered = sanitize_chat_reply(result.text, request.context.answerLabels)
         return ChatResponse(
             reply=reply,
-            model=settings.openai_model,
+            model=result.model,
             fallback=False,
             filtered=filtered,
-            tokensUsed=completion.usage.total_tokens if completion.usage else 0,
+            tokensUsed=result.tokens,
         )
-    except Exception:  # noqa: BLE001 - any provider failure must use the offline fallback
+    except llm.ProviderUnavailable:
         reply, filtered = sanitize_chat_reply(
             build_fallback_chat(request), request.context.answerLabels
         )

@@ -10,7 +10,7 @@ def test_health_returns_ok() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["service"] == "Sentinel AI Service"
+    assert body["service"] == "CyberCity AI Service"
 
 
 def test_root_lists_docs_and_health() -> None:
