@@ -1,22 +1,25 @@
 // ============================================================
 // tutorialStore.js — intro and tutorial progress for this session
 // (rules in systems/tutorial.js). Whether it was finished or
-// skipped is remembered on this device; it is not a scored field.
+// skipped is remembered on this device, per account (setOwner); it is
+// not a scored field.
 // ============================================================
 
 import { create } from "zustand";
-import { STORAGE_KEY, STEPS, advance, needsTutorial } from "../systems/tutorial";
+import { storageKey, STEPS, advance, needsTutorial } from "../systems/tutorial";
+
+let owner = null; // uid of the signed-in player (setOwner)
 
 const read = () => {
   try {
-    return window.localStorage.getItem(STORAGE_KEY);
+    return window.localStorage.getItem(storageKey(owner));
   } catch {
     return null;
   }
 };
 const write = (value) => {
   try {
-    window.localStorage.setItem(STORAGE_KEY, value);
+    window.localStorage.setItem(storageKey(owner), value);
   } catch {
     /* private mode: it simply shows again next time */
   }
@@ -34,6 +37,10 @@ const initialState = () => ({
 export const useTutorialStore = create((set, get) => ({
   ...initialState(),
 
+  /** Whose progress this is (call before decide). */
+  setOwner: (uid) => {
+    owner = uid ?? null;
+  },
   /** Called once the server's world state is known. */
   decide: (stars) => {
     if (get().decided) return;

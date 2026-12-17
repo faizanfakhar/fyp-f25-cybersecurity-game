@@ -74,3 +74,33 @@ describe("tutorialStore", () => {
 afterAll(() => {
   delete globalThis.window;
 });
+
+describe("tutorial memory per account", async () => {
+  const { storageKey, STORAGE_KEY } = await import("../systems/tutorial");
+  const { useTutorialStore } = await import("../store/tutorialStore");
+
+  it("keys the memory by uid", () => {
+    expect(storageKey("u1")).toBe(`${STORAGE_KEY}:u1`);
+    expect(storageKey(null)).toBe(STORAGE_KEY);
+  });
+
+  it("a new account on a device that finished the intro still gets it", () => {
+    const store = new Map([[`${STORAGE_KEY}:old`, "done"]]);
+    globalThis.window = globalThis.window ?? {};
+    const saved = window.localStorage;
+    window.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+    try {
+      const t = useTutorialStore.getState();
+      t.setOwner("old");
+      t.reset();
+      useTutorialStore.getState().decide({});
+      expect(useTutorialStore.getState().wanted).toBe(false);
+      t.setOwner("new");
+      t.reset();
+      useTutorialStore.getState().decide({});
+      expect(useTutorialStore.getState().wanted).toBe(true);
+    } finally {
+      window.localStorage = saved;
+    }
+  });
+});

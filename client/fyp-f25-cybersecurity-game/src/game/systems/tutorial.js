@@ -14,6 +14,9 @@
 
 export const STORAGE_KEY = "cybercity.tutorial.v1";
 
+/** Where this player's "done / skipped" is kept: per account, so a new account on a shared device still gets the intro. */
+export const storageKey = (uid) => (uid ? `${STORAGE_KEY}:${uid}` : STORAGE_KEY);
+
 export const INTRO_CAPTIONS = Object.freeze([
   "Welcome to CyberCity: shops, a bank, a hospital, a power plant… and people who want what's yours.",
   "Here, attacks look like everyday life: a text, a phone call, a sticker on a meter, a USB stick on the pavement.",
