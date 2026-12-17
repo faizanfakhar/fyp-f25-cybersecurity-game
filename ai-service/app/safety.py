@@ -46,7 +46,7 @@ REAL_PEOPLE = [
 
 # Signs of operational attack content rather than awareness text.
 OPERATIONAL_PATTERNS = [
-    r"```", r"<script", r"\brm\s+-rf\b", r"\bsudo\b", r"\bpowershell\b", r"\bcmd(\.exe)?\s",
+    r"```", r"<script", r"\brm\s+-rf\b", r"\bsudo\b", r"\bpowershell(\.exe)?\s+-\w", r"\bcmd(\.exe)?\s+/[ck]\b",
     r"\bcurl\s+-", r"\bwget\s+http", r"\bnc\s+-[el]", r"\bmsfvenom\b", r"\bmetasploit\b",
     r"\bmimikatz\b", r"\bsqlmap\b", r"\bhydra\b", r"\bnmap\b", r"\bburp\s*suite\b",
     r"\breverse\s+shell\b", r"\bkeylogger\b", r"\bransomware\s+(builder|kit|source)\b",

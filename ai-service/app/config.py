@@ -20,7 +20,7 @@ DEFAULT_BASE_URLS: dict[str, str | None] = {
 
 # Starting points only: set AI_MODEL in .env when a provider renames models.
 DEFAULT_MODELS: dict[str, str] = {
-    "groq": "llama-3.3-70b-versatile",
+    "groq": "openai/gpt-oss-120b",
     "openai": "gpt-4o-mini",
     "none": "none",
 }

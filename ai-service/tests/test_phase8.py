@@ -452,3 +452,26 @@ def test_buddy_and_tip_endpoints(no_provider) -> None:
     tip = client.post("/v1/tips", json={"attackType": "bec", "outcome": "blocked"})
     assert tip.status_code == 200 and tip.json()["tip"] == fixed_tip("bec")
     assert client.post("/v1/tips", json={"attackType": "bec", "outcome": "maybe"}).status_code == 422
+
+
+def test_reasoning_models_get_low_effort_and_token_headroom() -> None:
+    assert llm.is_reasoning_model("openai/gpt-oss-120b")
+    assert not llm.is_reasoning_model("llama-3.1-8b-instant")
+    assert Settings(_env_file=None, groq_api_key="gsk_test").provider_model() == "openai/gpt-oss-120b"
+
+
+def test_column_shaped_replies_are_split_into_variants() -> None:
+    from app.variants import _extract_items
+
+    raw = '{"variants": [{"a": ["1", "2", "3"], "b": ["x", "y", "z"]}]}'
+    assert _extract_items(raw) == [{"a": "1", "b": "x"}, {"a": "2", "b": "y"}, {"a": "3", "b": "z"}]
+    # Uneven columns are left for validation to reject.
+    assert _extract_items('{"variants": [{"a": ["1"], "b": ["x", "y"]}]}') == [{"a": ["1"], "b": ["x", "y"]}]
+
+
+def test_a_log_line_may_name_a_tool_but_not_show_a_command() -> None:
+    from app.safety import is_safe
+
+    assert is_safe("11:24:55|critical|10.0.5.24|j.ahmad|docs.exe started a hidden PowerShell script")
+    assert not is_safe("Run powershell -enc SQBFAFgA to update")
+    assert not is_safe("cmd.exe /c del backups")

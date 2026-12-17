@@ -93,6 +93,14 @@ def _retry_after(error: openai.APIStatusError) -> float | None:
         return None
 
 
+REASONING_HEADROOM = 600
+
+
+def is_reasoning_model(model: str) -> bool:
+    """Groq's gpt-oss models reason before answering."""
+    return model.startswith("openai/gpt-oss")
+
+
 async def complete(
     messages: list[dict[str, str]],
     *,
@@ -105,7 +113,12 @@ async def complete(
         raise ProviderUnavailable("No AI provider is configured.")
 
     model = settings.provider_model()
-    extra = {"response_format": {"type": "json_object"}} if json_mode else {}
+    extra: dict = {"response_format": {"type": "json_object"}} if json_mode else {}
+    if is_reasoning_model(model):
+        # Reasoning tokens count against max_tokens: think briefly, and leave
+        # room so the visible answer is never cut off (callers cap its length).
+        extra["extra_body"] = {"reasoning_effort": "low"}
+        max_tokens += REASONING_HEADROOM
     attempts = settings.ai_max_retries + 1
     last_error: Exception | None = None
 

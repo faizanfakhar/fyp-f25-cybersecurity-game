@@ -31,7 +31,7 @@ All provider settings live in `ai-service/.env` (copy `.env.example`). The API k
 | `OPENAI_API_KEY` | — | Used when `AI_PROVIDER=openai` |
 | `AI_API_KEY` | — | Optional. If set, it overrides either key above. |
 | `AI_BASE_URL` | Groq: `https://api.groq.com/openai/v1` | Any OpenAI-compatible endpoint |
-| `AI_MODEL` | Groq: `llama-3.3-70b-versatile`. OpenAI: `gpt-4o-mini`. | Model name |
+| `AI_MODEL` | Groq: `openai/gpt-oss-120b`. OpenAI: `gpt-4o-mini`. | Model name |
 | `AI_REQUESTS_PER_MINUTE` | 25 | Our own limiter, kept below Groq's free-tier limit |
 | `AI_MAX_RETRIES` / `AI_BACKOFF_BASE_SEC` | 3 / 1.0 | Retries for 429, timeouts and 5xx. Honours `Retry-After`. |
 | `AI_TIMEOUT_SEC` | 20 | Per provider call |

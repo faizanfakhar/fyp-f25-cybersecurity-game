@@ -57,7 +57,7 @@ Admin-reviewed AI variants for the scenarios, a Cyber Buddy chat on the phone, a
 
 | Suite | Count | New |
 |---|---|---|
-| ai-service (pytest) | 43 | 35 in `test_phase8.py` (mocked provider: valid, invalid → retry → drop, 429 backoff, unsafe outputs, provider unavailable, Buddy, tips) |
+| ai-service (pytest) | 46 | 38 in `test_phase8.py` (mocked provider: valid, invalid → retry → drop, 429 backoff, unsafe outputs, provider unavailable, Buddy, tips) |
 | server (`node --test`) | 147 | 25 in `variantPool.test.js` and `buddy.test.js` |
 | client (vitest) | 187 | 9 in `game/__tests__/buddy.test.js` |
 
@@ -82,9 +82,32 @@ cd client/fyp-f25-cybersecurity-game && npm run dev
 
 Admin → Scenarios needs an admin account (`npm run set-admin -- <uid-or-email>` in `server/`).
 
-## Generated variants playtest
+## Generated variants (real Groq run)
 
-Still to do: generate and approve 3 variants for at least 5 scenarios with a real Groq key, then play them. This needs the Groq key in `ai-service/.env` and an admin account.
+**Model:** Groq retired `llama-3.3-70b-versatile` for this key, so the default is now `openai/gpt-oss-120b`. It is a reasoning model, so calls ask for `reasoning_effort: low` and add 600 tokens of headroom.
+
+I ran the server's own request builder and schema check, with no Firestore writes, for 5 scenarios × 3 drafts:
+
+| # | Scenario | Defence | Kept | Time |
+|---|---|---|---|---|
+| 2 | The parcel that never was | Decision | 3/3 | ~1 s |
+| 6 | Scan to pay | Investigation | 3/3 | <1 s |
+| 10 | Spot the hook | Red-Flag Hunt (email) | 3/3 | ~1 s |
+| 16 | New account for the rent | Decision | 3/3 | ~1 s |
+| 17 | Needle in the logs | Red-Flag Hunt (SIEM, 17 slots) | 3/3 after fixes | ~27–55 s |
+
+**First run of #17:** 0 of 3 kept, for two reasons, both now fixed with tests:
+
+- For many slots the model sometimes answers in columns (`{"l1": [v1, v2, v3], …}`). These replies are now transposed into one variant each.
+- The safety pattern for a bare "PowerShell" rejected log lines that only *observe* a script. It now blocks command lines only (`powershell -enc`, `cmd.exe /c`).
+
+**Review notes** (what the admin review is for):
+
+- #16 v2 "Bahria Bank" is too close to a real brand: rename or reject.
+- #17 v2 names `excel.exe`, uses a real-looking `.com` domain, and a domain called "ransomware-update.net" gives the answer away: reject.
+- #10 v2 uses "PKR" instead of "Rs": edit.
+
+Still to do: save these through *Admin → Scenarios* (needs an admin account), approve 3 per scenario, and play them in the city.
 
 ## API changes
 

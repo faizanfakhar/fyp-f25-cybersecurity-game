@@ -149,7 +149,22 @@ def _extract_items(raw: str) -> list[Any]:
     items = payload.get("variants") if isinstance(payload, dict) else None
     if not isinstance(items, list):
         raise TypeError('the reply has no "variants" list')
-    return items
+    return [variant for item in items for variant in _unstack(item)]
+
+
+def _unstack(item: Any) -> list[Any]:
+    """Models sometimes answer in columns ({"slot": [v1, v2, v3], ...}) when a
+    scenario has many slots. Turn such an item back into one dict per variant;
+    anything else is returned as it is for validation to judge."""
+    if not isinstance(item, dict) or not item:
+        return [item]
+    values = list(item.values())
+    if not all(isinstance(v, list) and v for v in values):
+        return [item]
+    size = len(values[0])
+    if any(len(v) != size for v in values):
+        return [item]
+    return [{key: column[i] for key, column in item.items()} for i in range(size)]
 
 
 # ── Prompting ────────────────────────────────────────────────
