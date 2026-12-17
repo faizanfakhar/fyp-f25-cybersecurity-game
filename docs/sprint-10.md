@@ -107,7 +107,30 @@ I ran the server's own request builder and schema check, with no Firestore write
 - #17 v2 names `excel.exe`, uses a real-looking `.com` domain, and a domain called "ransomware-update.net" gives the answer away: reject.
 - #10 v2 uses "PKR" instead of "Rs": edit.
 
-Still to do: save these through *Admin → Scenarios* (needs an admin account), approve 3 per scenario, and play them in the city.
+### Admin review on `abc` (now an admin through `npm run set-admin`)
+
+Drafts were generated through *Admin → Scenarios*: #2 from the form, the rest through the same endpoint with 4 drafts each. Each one was read before approval.
+
+| # | Approved | Rejected | Edited before approval |
+|---|---|---|---|
+| 2 | 3 | 0 | — |
+| 6 | 3 (1 spare draft left) | 0 | — |
+| 10 | 3 | 1 (job scam drifted from the template, "PKR") | — |
+| 16 | 3 | 1 (landlord name echoed a well-known political figure) | "Zara Housing" → "Zainab Housing" (global brand) |
+| 17 | 3 | 3 (l5 or l7 changed meaning, which would break the answer key) | Explanation w8 named the wrong share; a private IP and a real routable IP swapped for documentation addresses (203.0.113.x); an app name aligned with its explanation |
+
+The audit log shows 6 generates, 4 edits, 15 approvals and 5 rejections. The last approval was made with the page's own button, after checking the side-by-side SIEM preview.
+
+**Played in the city:**
+
+- On entering Home, the Director armed #2 with approved AI variant `1ZT5rLE…` ("LahoreLogistics", Rs 85, `lahorelogistics-claim.org`).
+- The SMS arrived on the phone, and the decision panel showed the AI text with the authored choices.
+- Blocking it gave 3★, judged by the authored answers.
+- The debrief showed an AI-generated Cyber Buddy tip.
+
+`abc` is on New Game+ with only Home and Street open. #6 waits behind the Street's other scenarios, and #10, #16 and #17 are behind locked locations, so those were checked through the admin preview and the Director test rather than played.
+
+**Lesson for the next prompt version (`variants.v2`):** in many-slot scenarios the model changes evidence lines without updating their explanation slots, or turns a harmless line into a suspicious one. The prompt should say which slots are evidence and which are harmless, without giving the answers to players: the prompt is server-side only.
 
 ## API changes
 
