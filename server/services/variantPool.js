@@ -109,6 +109,8 @@ const toAdmin = (id, data) => {
     edited: Boolean(data.edited),
     issues: scenario ? varsIssues(scenario, data.vars) : ["The scenario no longer exists."],
     preview: scenario ? previewOf(scenario, data.vars) : null,
+    // The first content variant, for a side-by-side comparison.
+    original: scenario ? { vars: scenario.variants[0].vars, preview: previewOf(scenario, scenario.variants[0].vars) } : null,
   };
 };
 

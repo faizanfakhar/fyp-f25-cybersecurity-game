@@ -2,9 +2,12 @@
 // DebriefCard.jsx — after every encounter (GAME_PLAN §6): blocked
 // or breached, stars, XP, meter changes, then the lesson, the red
 // flags, the real-life action and what the right answers were.
-// The AI tip line arrives with Phase 8.
+// Then one short personalised tip (Phase 8): cached or AI-written on
+// the server, a stored tip if the AI is unavailable.
 // ============================================================
 
+import { useEffect, useState } from "react";
+import { fetchDebriefTip } from "../../../services/apiService";
 import EventBus from "../../engine/EventBus";
 import { EVENTS } from "../../engine/events";
 import { Card, PrimaryButton } from "./common";
@@ -201,6 +204,32 @@ function FinalReveal({ final }) {
   );
 }
 
+/** One short tip; the debrief never waits for it and hides it on failure. */
+function DebriefTip({ encounterId }) {
+  const [tip, setTip] = useState(null);
+  useEffect(() => {
+    if (!encounterId) return undefined;
+    let live = true;
+    fetchDebriefTip(encounterId)
+      .then((out) => live && setTip(out))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [encounterId]);
+  if (!tip?.tip) return null;
+  return (
+    <section className="mt-4 flex gap-2 rounded-xl bg-violet-500/10 p-3 text-sm ring-1 ring-violet-500/30">
+      <span aria-hidden>🤖</span>
+      <div>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-violet-300">Cyber Buddy's tip</h3>
+        <p className="mt-0.5">{tip.tip}</p>
+        {tip.aiGenerated && <p className="mt-1 text-[10px] text-slate-400">AI-generated</p>}
+      </div>
+    </section>
+  );
+}
+
 export default function DebriefCard({ result }) {
   const blocked = result.outcome === "blocked";
   const contained = result.outcome === "contained";
@@ -249,6 +278,7 @@ export default function DebriefCard({ result }) {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-300">In real life</h3>
         <p className="mt-1 text-sm">{d.action}</p>
       </section>
+      <DebriefTip encounterId={result.encounterId} />
       <details className="mt-4 rounded-xl bg-slate-800/60 p-3">
         <summary className="cursor-pointer text-sm font-medium">What was right?</summary>
         <div className="mt-2">

@@ -2,7 +2,7 @@
 // Phone.jsx — the in-game phone (GAME_PLAN §5). App grid with
 // unread badges; Messages, Calls and Mail list notifications; the
 // Authenticator shows sign-in pushes with Approve / Deny (#14); Map
-// and Wi-Fi from Phase 2/4; Cyber Buddy in Phase 8.
+// and Wi-Fi from Phase 2/4; Cyber Buddy (AI chat) from Phase 8.
 // Closing (P, Esc or the button) re-locks the pointer.
 // ============================================================
 
@@ -13,6 +13,7 @@ import { usePhoneStore, PHONE_APPS, unreadCount } from "../store/phoneStore";
 import { useWorldStore } from "../store/worldStore";
 import { usePlayerStore } from "../store/playerStore";
 import { useEncounterStore } from "../store/encounterStore";
+import BuddyApp from "./BuddyApp";
 
 const close = () => EventBus.emit(EVENTS.PHONE_TOGGLE);
 
@@ -183,7 +184,7 @@ const APP_BODY = {
   mail: <Feed app="mail" empty="Inbox empty." action="Open email" />,
   map: <MapApp />,
   wifi: <WifiApp />,
-  buddy: <Empty text="Cyber Buddy is coming soon: ask it anything about staying safe online." />,
+  buddy: <BuddyApp />,
 };
 
 export default function Phone() {
@@ -230,7 +231,7 @@ export default function Phone() {
                 {current.icon} {current.name}
               </span>
             </div>
-            <div className="flex-1 overflow-y-auto p-4">{APP_BODY[current.id]}</div>
+            <div className={`flex-1 p-4 ${current.id === "buddy" ? "min-h-0" : "overflow-y-auto"}`}>{APP_BODY[current.id]}</div>
           </>
         ) : (
           <div className="grid flex-1 grid-cols-3 content-start gap-4 p-5">

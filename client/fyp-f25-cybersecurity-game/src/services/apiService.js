@@ -21,10 +21,10 @@ const getIdToken = async () => {
 
 // ─── Generic API request ─────────────────────────────────────
 // Bearer token ke saath request bhejta hai, error par throw karta hai
-export const apiRequest = async (path, options = {}) => {
+export const apiRequest = async (path, { timeoutMs = TIMEOUT_MS, ...options } = {}) => {
   const token   = await getIdToken();
   const controller = new AbortController();
-  const timer   = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer   = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(`${API_BASE_URL}${path}`, {
@@ -44,7 +44,10 @@ export const apiRequest = async (path, options = {}) => {
       await signOut(auth);
     }
     if (!res.ok) {
-      throw new Error(data.error || `Request failed (${res.status})`);
+      const error = new Error(data.error || `Request failed (${res.status})`);
+      error.status = res.status;
+      if (data.details) error.details = data.details;
+      throw error;
     }
     return data;
   } finally {
@@ -64,50 +67,34 @@ export const deleteAdminUser = (uid) =>
   apiRequest(`/api/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
 export const fetchAdminAudit = () => apiRequest("/api/admin/audit");
 
-// ─── Admin scenario pipeline ─────────────────────────────────
-export const fetchAdminScenarios = (filters = {}) => {
+// ─── Admin: AI variant pool (Phase 8) ───────────────────────
+const poolPath = (id) => `/api/admin/scenarios/pool/${encodeURIComponent(id)}`;
+export const fetchPoolScenarios = () => apiRequest("/api/admin/scenarios");
+export const fetchPool = (filters = {}) => {
   const params = new URLSearchParams();
   if (filters.status) params.set("status", filters.status);
-  if (filters.module) params.set("module", filters.module);
+  if (filters.scenarioId) params.set("scenarioId", filters.scenarioId);
   const suffix = params.toString() ? `?${params.toString()}` : "";
-  return apiRequest(`/api/admin/scenarios${suffix}`);
+  return apiRequest(`/api/admin/scenarios/pool${suffix}`);
 };
-
-export const generateAdminScenarios = (input) =>
-  apiRequest("/api/admin/scenarios/generate", {
-    method: "POST",
-    body: JSON.stringify(input),
-  });
-
-export const createAdminScenario = (scenario) =>
-  apiRequest("/api/admin/scenarios", {
-    method: "POST",
-    body: JSON.stringify(scenario),
-  });
-
-export const updateAdminScenario = (scenarioId, scenario) =>
-  apiRequest(`/api/admin/scenarios/${scenarioId}`, {
-    method: "PATCH",
-    body: JSON.stringify(scenario),
-  });
-
-export const updateAdminScenarioStatus = (scenarioId, status) =>
-  apiRequest(`/api/admin/scenarios/${scenarioId}/status`, {
-    method: "PATCH",
-    body: JSON.stringify({ status }),
-  });
-
-export const deleteAdminScenario = (scenarioId) =>
-  apiRequest(`/api/admin/scenarios/${scenarioId}`, { method: "DELETE" });
+// The AI service may back off on rate limits and retry once: allow time.
+export const generatePoolVariants = (input) =>
+  apiRequest("/api/admin/scenarios/generate", { method: "POST", body: JSON.stringify(input), timeoutMs: 100000 });
+export const editPoolVariant = (id, vars) =>
+  apiRequest(poolPath(id), { method: "PATCH", body: JSON.stringify({ vars }) });
+export const approvePoolVariant = (id) => apiRequest(`${poolPath(id)}/approve`, { method: "POST", body: "{}" });
+export const rejectPoolVariant = (id, reason) =>
+  apiRequest(`${poolPath(id)}/reject`, { method: "POST", body: JSON.stringify(reason ? { reason } : {}) });
 
 // ─── Published content + AI assistant ────────────────────────
 export const fetchPublishedScenarios = (module) =>
   apiRequest(`/api/scenarios${module ? `?module=${encodeURIComponent(module)}` : ""}`);
 
-export const sendChatMessage = (message, { history = [], context = {} } = {}) =>
+// Cyber Buddy: the server works out the safe context from `location`.
+export const askCyberBuddy = (message, { history = [], location } = {}) =>
   apiRequest("/api/chat", {
     method: "POST",
-    body: JSON.stringify({ message, history, context }),
+    body: JSON.stringify({ message, history, ...(location ? { location } : {}) }),
   });
 
 // ─── Player endpoints ────────────────────────────────────────
@@ -123,6 +110,7 @@ export const fetchBadges = () => apiRequest("/api/badges");
 const post = (path, body) => apiRequest(path, { method: "POST", body: JSON.stringify(body ?? {}) });
 export const fetchWorldState = () => apiRequest("/api/world/state");
 export const fetchNextEncounter = (location) => post("/api/director/next", { location });
+export const fetchDebriefTip = (encounterId) => apiRequest(`/api/encounters/${encodeURIComponent(encounterId)}/tip`);
 export const beginEncounter = (id) => post(`/api/encounters/${encodeURIComponent(id)}/begin`);
 export const respondEncounter = (id, body) => post(`/api/encounters/${encodeURIComponent(id)}/respond`, body);
 export const submitMiniGameResult = (id, result) => post(`/api/encounters/${encodeURIComponent(id)}/minigame`, result);

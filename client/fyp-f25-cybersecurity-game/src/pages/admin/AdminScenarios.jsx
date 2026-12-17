@@ -1,701 +1,485 @@
 // ============================================================
-// AdminScenarios.jsx — AI scenario bank review and publishing
-// FR-05 generation, FR-11 authoring and publish control
+// AdminScenarios.jsx — AI variant pool review (Phase 8, docs/AI.md)
+//
+// Generate AI drafts for a CyberCity scenario, compare each draft with
+// the scenario's own content variant in an in-game preview, edit the
+// slot text, then approve (the Attack Director may serve it) or reject.
+// The AI only writes the {{slot}} text: answers and scoring stay in the
+// scenario, so approving can't change what the right response is.
 // ============================================================
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, Loader2, Pencil, RefreshCw, Sparkles, X } from "lucide-react";
 import {
-  Check,
-  FileText,
-  Loader2,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
-import {
-  createAdminScenario,
-  deleteAdminScenario,
-  fetchAdminScenarios,
-  generateAdminScenarios,
-  updateAdminScenario,
-  updateAdminScenarioStatus,
+  approvePoolVariant,
+  editPoolVariant,
+  fetchPool,
+  fetchPoolScenarios,
+  generatePoolVariants,
+  rejectPoolVariant,
 } from "../../services/apiService";
+import { Artefact } from "../../game/ui/encounter/common";
+import { Screen } from "../../game/ui/encounter/DecisionPanel";
+import { changedSlots, isLogLine, previewBlocks, slotLabel } from "./poolPreview";
 
-const MODULES = [
-  { value: "banking", label: "Banking" },
-  { value: "corporate", label: "Corporate" },
-  { value: "healthcare", label: "Healthcare" },
-  { value: "general", label: "General" },
-];
-
-const ATTACK_TYPES = [
-  { value: "phishing", label: "Phishing" },
-  { value: "ransomware", label: "Ransomware" },
-  { value: "socialEngineering", label: "Social engineering" },
-  { value: "insider", label: "Insider threat" },
-  { value: "scam", label: "Scam" },
-];
-
-const STATUS_STYLES = {
-  draft: "bg-yellow-500/10 text-yellow-400 border-yellow-500/30",
-  published: "bg-green-500/10 text-green-400 border-green-500/30",
-  rejected: "bg-red-500/10 text-red-400 border-red-500/30",
+const LOCATION_NAMES = {
+  home: "Home",
+  street: "The Street",
+  mail: "Mail Centre",
+  bank: "SecureBank",
+  office: "Nexus Corp",
+  hospital: "City Hospital",
+  plant: "Power Plant",
 };
 
-const labelFor = (items, value) => items.find((item) => item.value === value)?.label || value;
-
-const emptyForm = () => ({
-  title: "",
-  description: "",
-  module: "banking",
-  attackType: "phishing",
-  difficulty: 2,
-  choices: [
-    { id: "verify", text: "" },
-    { id: "ignore", text: "" },
-  ],
-  correctOptionId: "verify",
-  explanation: "",
-  clues: "",
-});
-
-const formFromScenario = (scenario) => ({
-  title: scenario.title || "",
-  description: scenario.description || "",
-  module: scenario.module || "banking",
-  attackType: scenario.attackType || "phishing",
-  difficulty: scenario.difficulty || 2,
-  choices: (scenario.content?.choices || []).map((choice) => ({ ...choice })),
-  correctOptionId: scenario.content?.correctOptionId || "",
-  explanation: scenario.content?.explanation || "",
-  clues: (scenario.content?.clues || []).join("\n"),
-});
-
-const payloadFromForm = (form) => ({
-  title: form.title,
-  description: form.description,
-  module: form.module,
-  attackType: form.attackType,
-  difficulty: Number(form.difficulty),
-  choices: form.choices.map((choice) => ({
-    id: choice.id.trim(),
-    text: choice.text.trim(),
-  })),
-  correctOptionId: form.correctOptionId,
-  explanation: form.explanation,
-  clues: form.clues
-    .split("\n")
-    .map((clue) => clue.trim())
-    .filter(Boolean),
-});
-
-const Field = ({ label, children }) => (
-  <label className="block">
-    <span className="block text-[#8B949E] text-xs font-medium mb-1.5">{label}</span>
-    {children}
-  </label>
-);
+const STATUS_STYLE = {
+  draft: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  approved: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  rejected: "bg-red-500/15 text-red-300 border-red-500/30",
+};
 
 const inputClass =
-  "w-full bg-[#0D1117] border border-[#30363D] rounded-lg px-3 py-2 text-sm " +
-  "text-[#E6EDF3] placeholder:text-[#8B949E] focus:outline-none focus:border-cyan-500/60";
+  "w-full bg-[#0D1117] border border-[#30363D] rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-500";
+
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className="block text-[#8B949E] text-xs mb-1">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+// ── In-game preview ──────────────────────────────────────────
+
+function Block({ block }) {
+  switch (block.kind) {
+    case "notification":
+      return (
+        <div className="rounded-xl bg-slate-800 p-3 ring-1 ring-slate-700">
+          <div className="text-[11px] uppercase tracking-wide text-slate-400">{block.app} notification</div>
+          <div className="text-xs font-semibold text-sky-300">{block.title}</div>
+          <p className="text-sm text-slate-100">{block.text}</p>
+        </div>
+      );
+    case "story":
+      return <p className="text-sm text-slate-300">{block.text}</p>;
+    case "prompt":
+      return <p className="text-sm font-medium text-slate-100">{block.text}</p>;
+    case "dialogue":
+      return (
+        <div className="rounded-xl bg-slate-800 p-3">
+          <div className="text-xs font-semibold text-sky-300">{block.title}</div>
+          <p className="text-sm text-slate-100">“{block.text}”</p>
+        </div>
+      );
+    case "segments":
+      return (
+        <div className="rounded-xl bg-slate-800 p-3">
+          <div className="mb-1 text-[11px] uppercase tracking-wide text-slate-400">{block.title}</div>
+          {block.items.map((line, i) => (
+            <p key={i} className={`text-sm text-slate-100 ${block.mono ? "font-mono text-xs" : ""}`}>
+              {line}
+            </p>
+          ))}
+        </div>
+      );
+    case "list":
+      return (
+        <div>
+          <div className="text-xs text-slate-400">{block.title}</div>
+          <ul className="mt-1 space-y-1">
+            {block.items.map((item, i) => (
+              <li key={i} className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-sm text-slate-100">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    default:
+      return <p className="text-xs text-slate-500">{block.text}</p>;
+  }
+}
+
+function GamePreview({ title, preview }) {
+  if (!preview) return <p className="text-sm text-red-400">No preview: the scenario no longer exists.</p>;
+  return (
+    <div className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-900 p-3 text-slate-100">
+      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-amber-400">{title}</div>
+      <div className="space-y-2.5">
+        <Artefact artefact={preview.defence?.artefact} />
+        <Screen screen={preview.defence?.screen} />
+        {previewBlocks(preview).map((block, i) => (
+          <Block key={i} block={block} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── One pool entry ───────────────────────────────────────────
+
+function SlotEditor({ vars, original, onChange }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {Object.entries(vars).map(([name, value]) => {
+        const changed = value !== original?.[name];
+        return (
+          <Field key={name} label={`${slotLabel(name)}${changed ? " · changed" : ""}`}>
+            <textarea
+              value={value}
+              maxLength={200}
+              rows={isLogLine(value) || value.length > 60 ? 2 : 1}
+              onChange={(e) => onChange({ ...vars, [name]: e.target.value })}
+              className={`${inputClass} ${isLogLine(value) ? "font-mono text-xs" : ""}`}
+            />
+          </Field>
+        );
+      })}
+    </div>
+  );
+}
+
+function PoolCard({ entry, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [vars, setVars] = useState(entry.vars);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const changed = changedSlots(entry.vars, entry.original?.vars);
+
+  const act = async (kind, fn) => {
+    setBusy(kind);
+    setError("");
+    try {
+      const { entry: next } = await fn();
+      setEditing(false);
+      setRejecting(false);
+      onChanged(next);
+    } catch (e) {
+      const details = Array.isArray(e.details) ? e.details.map((d) => (typeof d === "string" ? d : d.message)) : [];
+      setError([e.message, ...details].join(" "));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <article className="rounded-xl border border-[#30363D] bg-[#161B22] p-5">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-white">
+            #{entry.scenarioNumber} {entry.scenarioTitle}
+          </h3>
+          <p className="mt-0.5 text-xs text-[#8B949E]">
+            {LOCATION_NAMES[entry.location] ?? entry.location} · {entry.attackType} · {entry.provider} / {entry.model} ·{" "}
+            {entry.promptVersion} · {entry.createdAt ? new Date(entry.createdAt).toLocaleString() : ""}
+            {entry.edited ? " · edited" : ""}
+          </p>
+        </div>
+        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[entry.status]}`}>
+          {entry.status}
+        </span>
+      </header>
+
+      {entry.rejectReason && <p className="mt-2 text-xs text-red-300">Rejected: {entry.rejectReason}</p>}
+      {entry.issues?.length > 0 && (
+        <ul className="mt-2 list-disc pl-5 text-xs text-red-300">
+          {entry.issues.map((issue) => (
+            <li key={issue}>{issue}</li>
+          ))}
+        </ul>
+      )}
+
+      {editing ? (
+        <div className="mt-4">
+          <SlotEditor vars={vars} original={entry.original?.vars} onChange={setVars} />
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-[#8B949E]">
+          Changed from the content variant: {changed.length ? changed.map(slotLabel).join(", ") : "nothing"}
+        </p>
+      )}
+
+      <div className="mt-4 flex flex-col gap-3 lg:flex-row">
+        <GamePreview title="Content variant (for comparison)" preview={entry.original?.preview} />
+        <GamePreview title={`AI ${entry.status} (as players would see it)`} preview={entry.preview} />
+      </div>
+
+      {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+
+      {rejecting && (
+        <div className="mt-3">
+          <Field label="Reason (optional, kept in the audit log)">
+            <input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className={inputClass} />
+          </Field>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {editing ? (
+          <>
+            <button
+              onClick={() => act("save", () => editPoolVariant(entry.id, vars))}
+              disabled={Boolean(busy)}
+              className="flex items-center gap-1.5 rounded-lg bg-cyan-500 px-3 py-2 text-sm font-semibold text-black hover:bg-cyan-400 disabled:opacity-60"
+            >
+              {busy === "save" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Save
+            </button>
+            <button
+              onClick={() => { setEditing(false); setVars(entry.vars); }}
+              className="rounded-lg border border-[#30363D] px-3 py-2 text-sm text-[#8B949E] hover:text-white"
+            >
+              Cancel
+            </button>
+          </>
+        ) : rejecting ? (
+          <>
+            <button
+              onClick={() => act("reject", () => rejectPoolVariant(entry.id, reason.trim()))}
+              disabled={Boolean(busy)}
+              className="flex items-center gap-1.5 rounded-lg bg-red-500 px-3 py-2 text-sm font-semibold text-white hover:bg-red-400 disabled:opacity-60"
+            >
+              {busy === "reject" ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />} Confirm reject
+            </button>
+            <button onClick={() => setRejecting(false)} className="rounded-lg border border-[#30363D] px-3 py-2 text-sm text-[#8B949E] hover:text-white">
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            {entry.status !== "approved" && (
+              <button
+                onClick={() => act("approve", () => approvePoolVariant(entry.id))}
+                disabled={Boolean(busy) || entry.issues?.length > 0}
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-60"
+              >
+                {busy === "approve" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Approve
+              </button>
+            )}
+            <button
+              onClick={() => { setVars(entry.vars); setEditing(true); }}
+              className="flex items-center gap-1.5 rounded-lg border border-[#30363D] px-3 py-2 text-sm text-white hover:border-cyan-500"
+            >
+              <Pencil size={14} /> Edit
+            </button>
+            {entry.status !== "rejected" && (
+              <button
+                onClick={() => setRejecting(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-red-500/40 px-3 py-2 text-sm text-red-300 hover:bg-red-500/10"
+              >
+                <X size={14} /> Reject
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {entry.status === "approved" && !editing && (
+        <p className="mt-2 text-xs text-[#8B949E]">Editing an approved variant sends it back to draft until approved again.</p>
+      )}
+    </article>
+  );
+}
+
+// ── Page ─────────────────────────────────────────────────────
 
 export default function AdminScenarios() {
   const [scenarios, setScenarios] = useState([]);
+  const [entries, setEntries] = useState([]);
+  const [filter, setFilter] = useState("draft");
+  const [scenarioFilter, setScenarioFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [form, setForm] = useState({ scenarioId: "", count: 3, difficulty: "", notes: "" });
   const [generating, setGenerating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [editing, setEditing] = useState(null); // null | { id?: string, form }
-  const [form, setForm] = useState(emptyForm);
-
-  const [generation, setGeneration] = useState({
-    module: "banking",
-    attackType: "phishing",
-    difficulty: 2,
-    count: 1,
-    notes: "",
-  });
+  const [notice, setNotice] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchAdminScenarios();
-      setScenarios(data.scenarios || []);
-    } catch (err) {
-      setError(err.message || "Could not load scenarios.");
+      const [s, p] = await Promise.all([
+        fetchPoolScenarios(),
+        fetchPool({ status: filter === "all" ? "" : filter, scenarioId: scenarioFilter }),
+      ]);
+      setScenarios(s.scenarios);
+      setEntries(p.entries);
+      setForm((f) => (f.scenarioId || !s.scenarios.length ? f : { ...f, scenarioId: s.scenarios[0].id }));
+    } catch (e) {
+      setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filter, scenarioFilter]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const handleGenerate = async (event) => {
-    event.preventDefault();
+  const selected = useMemo(() => scenarios.find((s) => s.id === form.scenarioId), [scenarios, form.scenarioId]);
+
+  const generate = async (e) => {
+    e.preventDefault();
     setGenerating(true);
     setError("");
     setNotice("");
     try {
-      const result = await generateAdminScenarios({
-        ...generation,
-        difficulty: Number(generation.difficulty),
-        count: Number(generation.count),
+      const out = await generatePoolVariants({
+        scenarioId: form.scenarioId,
+        count: Number(form.count),
+        ...(form.difficulty ? { difficulty: Number(form.difficulty) } : {}),
+        ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
       });
-      setNotice(
-        `Created ${result.scenarios.length} draft${result.scenarios.length === 1 ? "" : "s"} ` +
-          (result.fallback
-            ? "using the offline fallback — review carefully."
-            : `with ${result.model}.`)
-      );
+      if (out.fallback) {
+        setError(`No drafts: ${out.error || "the AI provider is unavailable."} The game keeps using its content variants.`);
+      } else {
+        setNotice(
+          `${out.drafts.length} draft${out.drafts.length === 1 ? "" : "s"} saved` +
+            (out.dropped.length ? `, ${out.dropped.length} dropped by the checks` : "") +
+            ` (${out.provider} / ${out.model}, ${out.promptVersion}).`
+        );
+      }
+      setFilter("draft");
+      setScenarioFilter(form.scenarioId);
       await load();
     } catch (err) {
-      setError(err.message || "Scenario generation failed.");
+      setError(err.message);
     } finally {
       setGenerating(false);
     }
   };
 
-  const handleStatus = async (scenario, status) => {
-    setError("");
-    setNotice("");
-    try {
-      await updateAdminScenarioStatus(scenario.id, status);
-      setNotice(`Scenario ${status}.`);
-      await load();
-    } catch (err) {
-      setError(err.message || "Could not update the scenario.");
-    }
+  const replace = (next) => {
+    setEntries((list) =>
+      list
+        .map((x) => (x.id === next.id ? next : x))
+        .filter((x) => filter === "all" || x.status === filter)
+    );
   };
-
-  const handleDelete = async (scenario) => {
-    if (!window.confirm(`Delete "${scenario.title}"? This cannot be undone.`)) return;
-    setError("");
-    try {
-      await deleteAdminScenario(scenario.id);
-      setNotice("Scenario deleted.");
-      await load();
-    } catch (err) {
-      setError(err.message || "Could not delete the scenario.");
-    }
-  };
-
-  const openCreate = () => {
-    setForm(emptyForm());
-    setEditing({ id: null });
-  };
-
-  const openEdit = (scenario) => {
-    setForm(formFromScenario(scenario));
-    setEditing({ id: scenario.id });
-  };
-
-  const updateForm = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-
-  const updateChoice = (index, value) => {
-    setForm((current) => ({
-      ...current,
-      choices: current.choices.map((choice, choiceIndex) =>
-        choiceIndex === index ? { ...choice, text: value } : choice
-      ),
-    }));
-  };
-
-  const addChoice = () => {
-    setForm((current) => {
-      if (current.choices.length >= 6) return current;
-      const ids = new Set(current.choices.map((choice) => choice.id));
-      let n = current.choices.length + 1;
-      while (ids.has(`choice${n}`)) n += 1;
-      return {
-        ...current,
-        choices: [...current.choices, { id: `choice${n}`, text: "" }],
-      };
-    });
-  };
-
-  const removeChoice = (index) => {
-    setForm((current) => {
-      if (current.choices.length <= 2) return current;
-      const choices = current.choices.filter((_, choiceIndex) => choiceIndex !== index);
-      return {
-        ...current,
-        choices,
-        correctOptionId: choices.some((choice) => choice.id === current.correctOptionId)
-          ? current.correctOptionId
-          : choices[0].id,
-      };
-    });
-  };
-
-  const handleSave = async (event) => {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const payload = payloadFromForm(form);
-      if (editing.id) {
-        await updateAdminScenario(editing.id, payload);
-        setNotice("Scenario updated. Publish it when the content is ready.");
-      } else {
-        await createAdminScenario(payload);
-        setNotice("Draft saved. Review and publish it when ready.");
-      }
-      setEditing(null);
-      await load();
-    } catch (err) {
-      setError(err.message || "Could not save the scenario.");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const filtered =
-    filter === "all" ? scenarios : scenarios.filter((scenario) => scenario.status === filter);
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-white">Scenario Bank</h1>
-          <p className="text-[#8B949E] text-sm mt-0.5">
-            Generate, review, edit, and publish AI-assisted training scenarios.
+          <h1 className="text-xl font-bold text-white">Scenario variants</h1>
+          <p className="mt-1 max-w-2xl text-sm text-[#8B949E]">
+            AI writes new text for a scenario's slots (names, messages, links). The answers and scoring stay as authored, and
+            nothing reaches players until you approve it.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={load}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg border border-[#30363D]
-                       text-[#8B949E] text-sm hover:text-white transition-colors"
-          >
-            <RefreshCw size={14} /> Refresh
-          </button>
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg bg-cyan-500
-                       hover:bg-cyan-400 text-black text-sm font-semibold transition-colors"
-          >
-            <Plus size={15} /> New scenario
-          </button>
-        </div>
+        <button
+          onClick={load}
+          className="flex items-center gap-1.5 rounded-lg border border-[#30363D] px-3 py-2 text-sm text-[#8B949E] hover:text-white"
+        >
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
+        </button>
       </div>
 
-      {notice && (
-        <div className="bg-green-500/10 border border-green-500/30 rounded-xl px-4 py-3
-                        text-green-400 text-sm">
-          {notice}
-        </div>
-      )}
-      {error && (
-        <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3
-                        text-red-400 text-sm">
-          {error}
-        </div>
-      )}
+      {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">{error}</div>}
+      {notice && <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</div>}
 
-      <form
-        onSubmit={handleGenerate}
-        className="bg-[#161B22] border border-[#30363D] rounded-xl p-5"
-      >
-        <div className="flex items-center gap-2 mb-4">
+      <form onSubmit={generate} className="rounded-xl border border-[#30363D] bg-[#161B22] p-5">
+        <div className="mb-4 flex items-center gap-2">
           <Sparkles size={18} className="text-cyan-400" />
-          <div>
-            <h2 className="text-white font-semibold text-sm">Generate AI drafts</h2>
-            <p className="text-[#8B949E] text-xs mt-0.5">
-              Drafts are saved with status Draft and are invisible to players until published.
-            </p>
-          </div>
+          <h2 className="text-sm font-semibold text-white">Generate drafts</h2>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <Field label="Module">
-            <select
-              value={generation.module}
-              onChange={(event) =>
-                setGeneration((current) => ({ ...current, module: event.target.value }))
-              }
-              className={inputClass}
-            >
-              {MODULES.map((module) => (
-                <option key={module.value} value={module.value}>
-                  {module.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Attack type">
-            <select
-              value={generation.attackType}
-              onChange={(event) =>
-                setGeneration((current) => ({ ...current, attackType: event.target.value }))
-              }
-              className={inputClass}
-            >
-              {ATTACK_TYPES.map((type) => (
-                <option key={type.value} value={type.value}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          <div className="sm:col-span-2">
+            <Field label="Scenario">
+              <select value={form.scenarioId} onChange={(e) => setForm({ ...form, scenarioId: e.target.value })} className={inputClass}>
+                {scenarios.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    #{s.number} {s.title} ({LOCATION_NAMES[s.location]}) · {s.pool.approved} approved
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
           <Field label="Difficulty">
-            <select
-              value={generation.difficulty}
-              onChange={(event) =>
-                setGeneration((current) => ({ ...current, difficulty: event.target.value }))
-              }
-              className={inputClass}
-            >
-              {[1, 2, 3, 4, 5].map((level) => (
-                <option key={level} value={level}>
-                  Level {level}
-                </option>
-              ))}
+            <select value={form.difficulty} onChange={(e) => setForm({ ...form, difficulty: e.target.value })} className={inputClass}>
+              <option value="">As authored</option>
+              <option value="1">1 · obvious</option>
+              <option value="2">2 · plausible</option>
+              <option value="3">3 · convincing</option>
             </select>
           </Field>
           <Field label="Drafts">
-            <select
-              value={generation.count}
-              onChange={(event) =>
-                setGeneration((current) => ({ ...current, count: event.target.value }))
-              }
-              className={inputClass}
-            >
-              {[1, 2, 3].map((count) => (
-                <option key={count} value={count}>
-                  {count}
+            <select value={form.count} onChange={(e) => setForm({ ...form, count: e.target.value })} className={inputClass}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  {n}
                 </option>
               ))}
             </select>
           </Field>
         </div>
-
+        {selected && (
+          <p className="mt-2 text-xs text-[#8B949E]">
+            Slots: {selected.slots.map(slotLabel).join(", ")} · {selected.contentVariants} content variants · pool: {selected.pool.draft} draft,{" "}
+            {selected.pool.approved} approved, {selected.pool.rejected} rejected
+          </p>
+        )}
         <div className="mt-3">
-          <Field label="Author notes (optional)">
+          <Field label="Notes for the writer (optional)">
             <input
-              value={generation.notes}
-              onChange={(event) =>
-                setGeneration((current) => ({ ...current, notes: event.target.value }))
-              }
+              value={form.notes}
               maxLength={500}
-              placeholder="e.g. focus on invoice fraud for a small finance team"
+              onChange={(e) => setForm({ ...form, notes: e.target.value })}
+              placeholder="e.g. set it during Eid shopping, use a courier name"
               className={inputClass}
             />
           </Field>
         </div>
-
         <button
           type="submit"
-          disabled={generating}
-          className="mt-4 flex items-center gap-2 bg-cyan-500 hover:bg-cyan-400
-                     disabled:opacity-60 text-black font-semibold px-4 py-2.5
-                     rounded-lg text-sm transition-colors"
+          disabled={generating || !form.scenarioId}
+          className="mt-4 flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-cyan-400 disabled:opacity-60"
         >
           {generating ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-          {generating ? "Generating…" : "Generate drafts"}
+          {generating ? "Generating… (can take up to a minute)" : "Generate drafts"}
         </button>
       </form>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        {["all", "draft", "published", "rejected"].map((status) => (
+      <div className="flex flex-wrap items-center gap-2">
+        {["draft", "approved", "rejected", "all"].map((status) => (
           <button
             key={status}
             onClick={() => setFilter(status)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium capitalize transition-colors ${
-              filter === status
-                ? "bg-cyan-500 text-black"
-                : "bg-[#161B22] border border-[#30363D] text-[#8B949E] hover:text-white"
+            className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize ${
+              filter === status ? "bg-cyan-500 text-black" : "border border-[#30363D] bg-[#161B22] text-[#8B949E] hover:text-white"
             }`}
           >
             {status}
           </button>
         ))}
-        <span className="text-[#8B949E] text-xs ml-auto">
-          {filtered.length} scenario{filtered.length === 1 ? "" : "s"}
-        </span>
+        <select
+          value={scenarioFilter}
+          onChange={(e) => setScenarioFilter(e.target.value)}
+          className="ml-auto rounded-lg border border-[#30363D] bg-[#0D1117] px-2 py-1.5 text-xs text-white"
+          aria-label="Filter by scenario"
+        >
+          <option value="">All scenarios</option>
+          {scenarios.map((s) => (
+            <option key={s.id} value={s.id}>
+              #{s.number} {s.title}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <div className="bg-[#161B22] border border-[#30363D] rounded-xl overflow-hidden">
-        {loading ? (
-          <div className="p-10 text-center">
-            <Loader2 className="text-cyan-400 animate-spin mx-auto mb-2" size={20} />
-            <p className="text-[#8B949E] text-sm">Loading scenarios…</p>
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="p-10 text-center">
-            <FileText className="text-[#8B949E] mx-auto mb-2" size={24} />
-            <p className="text-[#8B949E] text-sm">No scenarios in this view.</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-[#30363D]">
-            {filtered.map((scenario) => (
-              <div key={scenario.id} className="p-4 sm:p-5 hover:bg-[#0D1117]/60 transition-colors">
-                <div className="flex flex-col lg:flex-row lg:items-start gap-4">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="text-white font-semibold text-sm">{scenario.title}</h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-full border text-xs capitalize ${
-                          STATUS_STYLES[scenario.status] || STATUS_STYLES.draft
-                        }`}
-                      >
-                        {scenario.status}
-                      </span>
-                      {scenario.source === "ai" && (
-                        <span className="px-2 py-0.5 rounded-full bg-cyan-500/10
-                                         text-cyan-400 border border-cyan-500/30 text-xs">
-                          AI
-                        </span>
-                      )}
-                      {scenario.fallback && (
-                        <span className="px-2 py-0.5 rounded-full bg-yellow-500/10
-                                         text-yellow-400 border border-yellow-500/30 text-xs">
-                          Offline fallback
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[#8B949E] text-xs mt-1 line-clamp-2">
-                      {scenario.description}
-                    </p>
-                    <div className="flex items-center gap-3 mt-2 text-[#8B949E] text-xs flex-wrap">
-                      <span>{labelFor(MODULES, scenario.module)}</span>
-                      <span>·</span>
-                      <span>{labelFor(ATTACK_TYPES, scenario.attackType)}</span>
-                      <span>·</span>
-                      <span>Difficulty {scenario.difficulty}</span>
-                      <span>·</span>
-                      <span>{scenario.content?.choices?.length || 0} choices</span>
-                      {scenario.aiModel && <span>· {scenario.aiModel}</span>}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap lg:justify-end">
-                    <button
-                      onClick={() => openEdit(scenario)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg
-                                 border border-[#30363D] text-[#8B949E] text-xs
-                                 hover:text-white transition-colors"
-                    >
-                      <Pencil size={13} /> Edit
-                    </button>
-                    {scenario.status !== "published" ? (
-                      <button
-                        onClick={() => handleStatus(scenario, "published")}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg
-                                   bg-green-500/10 border border-green-500/30 text-green-400
-                                   text-xs hover:bg-green-500/20 transition-colors"
-                      >
-                        <Check size={13} /> Publish
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => handleStatus(scenario, "rejected")}
-                        className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg
-                                   bg-yellow-500/10 border border-yellow-500/30 text-yellow-400
-                                   text-xs hover:bg-yellow-500/20 transition-colors"
-                      >
-                        <X size={13} /> Unpublish
-                      </button>
-                    )}
-                    <button
-                      onClick={() => handleDelete(scenario)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg
-                                 border border-red-500/30 text-red-400 text-xs
-                                 hover:bg-red-500/10 transition-colors"
-                    >
-                      <Trash2 size={13} /> Delete
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {editing && (
-        <div className="fixed inset-0 z-50 bg-black/70 overflow-y-auto p-4 sm:p-8">
-          <form
-            onSubmit={handleSave}
-            className="max-w-3xl mx-auto bg-[#161B22] border border-[#30363D]
-                       rounded-2xl p-5 sm:p-6 space-y-4"
-          >
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-white font-bold text-lg">
-                  {editing.id ? "Edit scenario" : "New scenario"}
-                </h2>
-                <p className="text-[#8B949E] text-xs mt-0.5">
-                  Answer-key fields are stored server-side and never sent to players.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="text-[#8B949E] hover:text-white"
-                aria-label="Close editor"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <Field label="Title">
-              <input
-                value={form.title}
-                onChange={(event) => updateForm("title", event.target.value)}
-                maxLength={150}
-                className={inputClass}
-              />
-            </Field>
-
-            <Field label="Description / narrative">
-              <textarea
-                value={form.description}
-                onChange={(event) => updateForm("description", event.target.value)}
-                rows={4}
-                maxLength={2000}
-                className={inputClass}
-              />
-            </Field>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Field label="Module">
-                <select
-                  value={form.module}
-                  onChange={(event) => updateForm("module", event.target.value)}
-                  className={inputClass}
-                >
-                  {MODULES.map((module) => (
-                    <option key={module.value} value={module.value}>
-                      {module.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Attack type">
-                <select
-                  value={form.attackType}
-                  onChange={(event) => updateForm("attackType", event.target.value)}
-                  className={inputClass}
-                >
-                  {ATTACK_TYPES.map((type) => (
-                    <option key={type.value} value={type.value}>
-                      {type.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Difficulty">
-                <select
-                  value={form.difficulty}
-                  onChange={(event) => updateForm("difficulty", event.target.value)}
-                  className={inputClass}
-                >
-                  {[1, 2, 3, 4, 5].map((level) => (
-                    <option key={level} value={level}>
-                      Level {level}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-[#8B949E] text-xs font-medium">
-                  Choices (select the safe action)
-                </span>
-                <button
-                  type="button"
-                  onClick={addChoice}
-                  disabled={form.choices.length >= 6}
-                  className="text-cyan-400 text-xs hover:text-cyan-300 disabled:opacity-40"
-                >
-                  + Add choice
-                </button>
-              </div>
-              <div className="space-y-2">
-                {form.choices.map((choice, index) => (
-                  <div key={`${choice.id}-${index}`} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="correctOptionId"
-                      checked={form.correctOptionId === choice.id}
-                      onChange={() => updateForm("correctOptionId", choice.id)}
-                      aria-label={`Mark choice ${index + 1} correct`}
-                      className="accent-cyan-500"
-                    />
-                    <span className="text-[#8B949E] text-xs w-14 shrink-0">{choice.id}</span>
-                    <input
-                      value={choice.text}
-                      onChange={(event) => updateChoice(index, event.target.value)}
-                      maxLength={300}
-                      placeholder="Action the player can choose"
-                      className={inputClass}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeChoice(index)}
-                      disabled={form.choices.length <= 2}
-                      className="text-[#8B949E] hover:text-red-400 disabled:opacity-30"
-                      aria-label="Remove choice"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <Field label="Explanation (shown after a player answers)">
-              <textarea
-                value={form.explanation}
-                onChange={(event) => updateForm("explanation", event.target.value)}
-                rows={3}
-                maxLength={1200}
-                className={inputClass}
-              />
-            </Field>
-
-            <Field label="Clues (one per line)">
-              <textarea
-                value={form.clues}
-                onChange={(event) => updateForm("clues", event.target.value)}
-                rows={4}
-                className={inputClass}
-              />
-            </Field>
-
-            <div className="flex items-center justify-end gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="px-4 py-2.5 rounded-lg border border-[#30363D]
-                           text-[#8B949E] text-sm hover:text-white transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-cyan-500
-                           hover:bg-cyan-400 disabled:opacity-60 text-black text-sm
-                           font-semibold transition-colors"
-              >
-                {saving && <Loader2 size={15} className="animate-spin" />}
-                {editing.id ? "Save changes" : "Save draft"}
-              </button>
-            </div>
-          </form>
+      {loading ? (
+        <div className="flex justify-center py-10">
+          <Loader2 className="animate-spin text-cyan-400" />
+        </div>
+      ) : entries.length === 0 ? (
+        <p className="py-10 text-center text-sm text-[#8B949E]">No {filter === "all" ? "" : filter} variants here yet.</p>
+      ) : (
+        <div className="space-y-4">
+          {entries.map((entry) => (
+            <PoolCard key={`${entry.id}-${entry.status}-${entry.edited}`} entry={entry} onChanged={replace} />
+          ))}
         </div>
       )}
     </div>
