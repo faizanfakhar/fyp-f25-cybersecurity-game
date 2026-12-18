@@ -19,6 +19,7 @@ const chatRoutes = require("./routes/chatRoutes");
 const contentRoutes = require("./routes/contentRoutes");
 const missionRoutes = require("./routes/missionRoutes");
 const leaderboardRoutes = require("./routes/leaderboardRoutes");
+const { studyRouter, adminStudyRouter } = require("./routes/studyRoutes");
 const badgeRoutes = require("./routes/badgeRoutes");
 const { worldRouter, directorRouter, encounterRouter, shopRouter } = require("./routes/worldRoutes");
 const { notFound, errorHandler } = require("./middleware/errorHandler");
@@ -72,6 +73,7 @@ app.get("/api/health", (req, res) => {
 app.use("/api/users", userRoutes);
 app.use("/api", userRoutes); // also exposes /api/me
 app.use("/api/admin/analytics", adminAnalyticsRoutes);
+app.use("/api/admin/study", adminStudyRouter);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin/scenarios", adminScenarioRoutes);
 app.use("/api/missions", missionRoutes);
@@ -84,6 +86,7 @@ app.use("/api/director", directorRouter);
 app.use("/api/encounters", encounterRouter);
 app.use("/api/shop", shopRouter);
 app.use("/api/leaderboard", leaderboardRoutes);
+app.use("/api/study", studyRouter);
 
 app.use(notFound);
 app.use(errorHandler);
