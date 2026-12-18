@@ -13,6 +13,7 @@ const rateLimit = require("express-rate-limit");
 const userRoutes = require("./routes/userRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const adminScenarioRoutes = require("./routes/adminScenarioRoutes");
+const adminAnalyticsRoutes = require("./routes/adminAnalyticsRoutes");
 const attemptRoutes = require("./routes/attemptRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const contentRoutes = require("./routes/contentRoutes");
@@ -35,9 +36,16 @@ const chatLimiter = rateLimit({
 app.disable("x-powered-by");
 app.set("trust proxy", 1);
 app.use(helmet());
+// CLIENT_URL may list several origins, comma-separated: the web app,
+// plus the dev server as the Android emulator or a phone on the LAN sees
+// it (the Expo app loads the game from there in a WebView).
+const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((o) => o.trim().replace(/\/$/, ""))
+  .filter(Boolean);
 app.use(
   cors({
-    origin: process.env.CLIENT_URL || "http://localhost:5173",
+    origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
     credentials: true,
   })
 );
@@ -63,6 +71,7 @@ app.get("/api/health", (req, res) => {
 
 app.use("/api/users", userRoutes);
 app.use("/api", userRoutes); // also exposes /api/me
+app.use("/api/admin/analytics", adminAnalyticsRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/admin/scenarios", adminScenarioRoutes);
 app.use("/api/missions", missionRoutes);

@@ -18,6 +18,10 @@ const id = z.string().trim().min(1).max(60);
 
 const nextSchema = z.object({ location: z.enum(LOCATION_IDS) });
 
+// The Expo app's WebView sends X-Client-Platform: mobile; anything else is web.
+// Stored on the encounter for the admin analytics' platform groups only.
+const platformOf = (req) => (req.get("x-client-platform") === "mobile" ? "mobile" : "web");
+
 // One body for D, T and I; the service checks it against the defence type.
 const respondSchema = z
   .object({
@@ -70,7 +74,7 @@ directorRouter.post(
   "/next",
   verifyToken,
   validateBody(nextSchema),
-  asyncHandler(async (req, res) => res.json(await world.nextEncounter(req.user.uid, req.body.location)))
+  asyncHandler(async (req, res) => res.json(await world.nextEncounter(req.user.uid, req.body.location, { platform: platformOf(req) })))
 );
 
 const encounterRouter = express.Router();

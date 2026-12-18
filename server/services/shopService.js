@@ -4,6 +4,7 @@
 // and written in one transaction; the client only names the upgrade.
 // ============================================================
 
+const { Timestamp } = require("firebase-admin/firestore");
 const { db } = require("./firebaseAdmin");
 const { SCENARIOS } = require("../content/scenarios");
 const { UPGRADE_CATALOGUE, UPGRADE_BY_ID } = require("../content/upgrades");
@@ -69,6 +70,8 @@ const buy = (uid, upgradeId) =>
     const out = purchase(world, upgradeId);
     if (out.error) throw httpError(out.status, out.error);
     tx.update(ref, { worldState: out.world });
+    // One row per purchase, for the admin analytics' date range.
+    tx.set(db.collection("purchases").doc(), { uid, upgradeId, price: UPGRADE_BY_ID[upgradeId].price, at: Timestamp.now() });
     return { bought: upgradeId, clearedFlags: out.clearedFlags, meters: out.world.meters, ...catalogue(out.world) };
   });
 

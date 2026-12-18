@@ -106,8 +106,11 @@ const getWorldState = async (uid) =>
   });
 
 // ── POST /api/director/next ──────────────────────────────────
-/** The location's open encounter, or a new one from the Director. */
-const nextEncounter = async (uid, location, rng = Math.random) =>
+/**
+ * The location's open encounter, or a new one from the Director.
+ * @param {{ platform?: "web"|"mobile", rng?: () => number }} [opts]
+ */
+const nextEncounter = async (uid, location, { platform = "web", rng = Math.random } = {}) =>
   db.runTransaction(async (tx) => {
     const { ref: userRef, world } = await readUser(tx, uid);
     if (!world.unlockedLocations.includes(location)) {
@@ -140,6 +143,7 @@ const nextEncounter = async (uid, location, rng = Math.random) =>
       variantId,
       ...(poolVariant ? { poolVariant: { id: poolVariant.id, vars: poolVariant.vars } } : {}),
       status: "armed",
+      platform: platform === "mobile" ? "mobile" : "web",
       talk: scenario.defence.type === "T" ? { nodeId: scenario.defence.start, path: [] } : null,
       final: scenario.defence.type === "F" ? finalEvent.emptyFinal() : null,
       createdAt: now,

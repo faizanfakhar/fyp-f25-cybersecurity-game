@@ -192,7 +192,7 @@ test("the Director can serve an approved AI variant and the encounter keeps it",
   setupMailPlayer();
 
   // rng 0.999 picks the last candidate: the pool variant comes after the content ones.
-  const { encounter } = await world.nextEncounter(UID, "mail", () => 0.999);
+  const { encounter } = await world.nextEncounter(UID, "mail", { rng: () => 0.999 });
   assert.equal(encounter.scenarioId, MAIL.id);
   const stored = store.get(`encounters/${encounter.id}`);
   assert.equal(stored.variantId, `pool-${drafts[0].id}`);
@@ -208,7 +208,7 @@ test("without approved variants the Director uses the content variants", async (
   ai.next = aiReply([mailVars(8)]);
   await pool.generate(ADMIN, { scenarioId: MAIL.id, count: 1 }); // a draft only
   setupMailPlayer();
-  const { encounter } = await world.nextEncounter(UID, "mail", () => 0.999);
+  const { encounter } = await world.nextEncounter(UID, "mail", { rng: () => 0.999 });
   const stored = store.get(`encounters/${encounter.id}`);
   assert.ok(MAIL.variants.some((v) => v.id === stored.variantId));
   assert.equal(stored.poolVariant, undefined);

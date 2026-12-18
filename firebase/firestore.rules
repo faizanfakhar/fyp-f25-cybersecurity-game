@@ -24,12 +24,11 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      // Owner and admins can read a single profile. Authenticated players
-      // can still list profiles: the mobile leaderboard queries Firestore.
-      // The web uses GET /api/leaderboard (public fields only); change this
-      // to isAdmin() once mobile moves to the API (Phase 9).
+      // Owner and admins can read a single profile. Only admins may list
+      // profiles: the web and mobile leaderboards use GET /api/leaderboard,
+      // which returns public fields only (Phase 9).
       allow get: if isOwner(uid) || isAdmin();
-      allow list: if signedIn();
+      allow list: if isAdmin();
 
       // Registration may only create a normal player with zero progress.
       allow create: if isOwner(uid)
@@ -86,6 +85,12 @@ service cloud.firestore {
     // the Talk path so far and the judged result. The API is the only
     // reader and writer, so nothing about an open encounter leaks early.
     match /encounters/{encounterId} {
+      allow read, write: if false;
+    }
+
+    // One row per upgrade bought (uid, upgradeId, price, at), for the admin
+    // analytics. Written by the shop on the server; read via the API only.
+    match /purchases/{purchaseId} {
       allow read, write: if false;
     }
 
