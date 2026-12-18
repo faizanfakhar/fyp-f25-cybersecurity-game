@@ -140,6 +140,15 @@ export const TREE = [
   cyl([0.11, 0.17, 3.2], [0, 1.6, 0], STREET_LOOK.bark, { segments: 7 }),
   cyl([0.05, 0.08, 1.6], [0.35, 3.1, 0.1], STREET_LOOK.bark, { segments: 5, rotZ: -0.6 }),
   cyl([0.05, 0.08, 1.4], [-0.3, 3.2, -0.15], STREET_LOOK.bark, { segments: 5, rotZ: 0.55 }),
+];
+
+/**
+ * The tree's leaves, instanced separately from TREE (same places) so
+ * CityScene can hide a canopy that blocks the camera's view of the
+ * player (player/occlusion.js). Same draw calls: leaves were their own
+ * meshes already.
+ */
+export const TREE_CANOPY = [
   { shape: "sphere", size: [0.95], at: [0, 4.55, 0], ...STREET_LOOK.leaves[0], detail: 1, scaleY: 0.82 },
   { shape: "sphere", size: [0.8], at: [0.85, 4.15, 0.3], ...STREET_LOOK.leaves[1], detail: 1, scaleY: 0.82 },
   { shape: "sphere", size: [0.78], at: [-0.8, 4.2, -0.25], ...STREET_LOOK.leaves[2], detail: 1, scaleY: 0.82 },

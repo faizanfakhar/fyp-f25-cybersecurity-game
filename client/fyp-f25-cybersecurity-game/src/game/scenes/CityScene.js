@@ -32,6 +32,7 @@ import { getUnlocked, subscribeUnlocked, setObjective } from "../store/bridge";
 import { resolveDoor } from "../systems/transitions";
 import { introShots } from "../systems/tutorial";
 import { createNpc, stepNpc, isCulled, pavementLoop } from "../systems/npc";
+import { occludingCanopies } from "../player/occlusion";
 import { cloneModel, getManifest, instancedModel } from "../assets/ModelLibrary";
 import { MODEL, splitByVariant } from "../assets/manifest";
 import CharacterAnimator from "../assets/CharacterAnimator";
@@ -40,7 +41,7 @@ import {
   FRONT_Z, BOUNDS, CROSSINGS, PARKED_CARS, CAR_KERB_Z, frontageLots, signalPoles, bodyCenter,
 } from "./city/cityPlan";
 import { buildFacade, bodyLook, LOCATION_STYLE, LOOK } from "./city/facades";
-import { groundParts, markingParts, drainParts, LAMP, SIGNAL_POLE, SIGNAL_LENSES, BOLLARD, TREE, SIGN_POST, lampPlaces, bollardPlaces, signposts } from "./city/street";
+import { groundParts, markingParts, drainParts, LAMP, SIGNAL_POLE, SIGNAL_LENSES, BOLLARD, TREE, TREE_CANOPY, SIGN_POST, lampPlaces, bollardPlaces, signposts } from "./city/street";
 import { registerBackgroundMaterials, backgroundParts } from "./city/background";
 import SignAtlas from "./city/signs";
 
@@ -225,6 +226,7 @@ export default class CityScene extends WorldScene {
     }
     this.third.scene.add(addInstanced(TREE, trees));
     for (const t of trees) this.addCollider(t.x, 1, t.z, 0.4, 2, 0.4);
+    this.buildCanopies(trees);
 
     // Benches facing the road.
     const benches = [-82, -58, -20, 8, 38, 64].map((x, i) => {
@@ -413,7 +415,37 @@ export default class CityScene extends WorldScene {
     return bodies;
   }
 
+  /** Tree canopies, hideable one by one when they block the view of the player. */
+  buildCanopies(trees) {
+    const group = addInstanced(TREE_CANOPY, trees);
+    this.third.scene.add(group);
+    const meshes = group.children.filter((m) => m.isInstancedMesh);
+    const base = meshes.map((m) =>
+      trees.map((_, i) => {
+        const matrix = new THREE.Matrix4();
+        m.getMatrixAt(i, matrix); // fills matrix, returns nothing
+        return matrix;
+      }),
+    );
+    this.canopies = { trees, meshes, base, hidden: new Set(), hide: new THREE.Matrix4().makeScale(0, 0, 0) };
+  }
+
+  updateCanopies(player) {
+    const c = this.canopies;
+    if (!c) return;
+    const eye = this.third.camera.position;
+    const next = occludingCanopies(c.trees, eye, { x: player.x, y: player.y + 1.5, z: player.z });
+    if (next.size === c.hidden.size && [...next].every((i) => c.hidden.has(i))) return;
+    c.meshes.forEach((mesh, k) => {
+      for (const i of c.hidden) if (!next.has(i)) mesh.setMatrixAt(i, c.base[k][i]);
+      for (const i of next) if (!c.hidden.has(i)) mesh.setMatrixAt(i, c.hide);
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+    c.hidden = next;
+  }
+
   updateWorld(dt, player) {
+    this.updateCanopies(player);
     if (!this.npcs) return;
     this.npcTime += dt;
     this.npcs = this.npcs.map((npc) => stepNpc(npc, dt));

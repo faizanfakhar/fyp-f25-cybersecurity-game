@@ -118,3 +118,39 @@ describe("cameraOffset", () => {
     close(o.z, -f.z);
   });
 });
+
+import { CANOPY, occludingCanopies, segmentNearPoint } from "../player/occlusion";
+
+describe("tree canopies blocking the camera", () => {
+  const head = { x: 0, y: 2.4, z: 7 };
+
+  it("segment-to-point distance clamps to the segment's ends", () => {
+    const a = { x: 0, y: 0, z: 0 };
+    const b = { x: 10, y: 0, z: 0 };
+    expect(segmentNearPoint(a, b, { x: 5, y: 1, z: 0 }, 1)).toBe(true);
+    expect(segmentNearPoint(a, b, { x: 5, y: 1.1, z: 0 }, 1)).toBe(false);
+    expect(segmentNearPoint(a, b, { x: 11.5, y: 0, z: 0 }, 1)).toBe(false); // past the end
+    expect(segmentNearPoint(a, a, { x: 0.5, y: 0, z: 0 }, 1)).toBe(true); // zero-length segment
+  });
+
+  it("hides the canopy between the camera and the player, not the others", () => {
+    const trees = [
+      { x: 0, z: 4, scale: 1 }, // on the view line, under a raised camera
+      { x: 12, z: 4, scale: 1 }, // further down the street
+      { x: 0, z: -6, scale: 1 }, // across the road, behind the player
+    ];
+    const eye = { x: 0, y: 5, z: 1 }; // camera behind and above, looking at the player
+    expect([...occludingCanopies(trees, eye, head)]).toEqual([0]);
+  });
+
+  it("hides a canopy the camera sits inside", () => {
+    const trees = [{ x: 3, z: 6, scale: 1 }];
+    const eye = { x: 3, y: CANOPY.y, z: 6 };
+    expect(occludingCanopies(trees, eye, head).has(0)).toBe(true);
+  });
+
+  it("a low camera passes under the leaves", () => {
+    const trees = [{ x: 0, z: 4, scale: 0.85 }];
+    expect(occludingCanopies(trees, { x: 0, y: 1.8, z: 1 }, { x: 0, y: 1.8, z: 7 }).size).toBe(0);
+  });
+});
