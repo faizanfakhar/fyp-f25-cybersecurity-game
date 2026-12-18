@@ -26,6 +26,14 @@ import ShopOverlay from "./ShopOverlay";
 import FinalTimer from "./FinalTimer";
 import { useEncounterStore } from "../store/encounterStore";
 import EndingOverlay from "./ending/EndingOverlay";
+import TouchControls from "./TouchControls";
+import { isTouchUi, IS_NATIVE_APP } from "../engine/device";
+import { exitToApp } from "../systems/nativeApp";
+
+const TOUCH = isTouchUi();
+// The frame counter: dev builds, or ?fps=1 for measuring a production build.
+const SHOW_FPS =
+  import.meta.env.DEV || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("fps") === "1");
 
 /** True while a Phaser mini-game covers the screen (launch → result). */
 function useMiniGameOpen() {
@@ -144,15 +152,17 @@ export default function GameOverlay() {
   const play = () => EventBus.emit(EVENTS.RESUME_REQUEST);
   // A new player's first click starts the intro instead (systems/tutorial.js).
   const wantsIntro = useTutorialStore((s) => s.wanted && s.intro === "off");
-  const quit = () => navigate("/dashboard");
+  // In the Expo app, "quit" closes the game screen instead.
+  const quit = () => (IS_NATIVE_APP ? exitToApp() : navigate("/dashboard"));
 
   return (
     <div className="pointer-events-none absolute inset-0 select-none">
-      {import.meta.env.DEV && <FpsCounter />}
+      {SHOW_FPS && <FpsCounter shifted={TOUCH} />}
 
       <SceneFade />
       {inWorld && !covered && <Hud />}
-      {status === SESSION_STATUS.PLAYING && (
+      {TOUCH && status === SESSION_STATUS.PLAYING && !covered && <TouchControls />}
+      {!TOUCH && status === SESSION_STATUS.PLAYING && (
         <div className="absolute bottom-3 left-3 rounded-md bg-black/45 px-3 py-1.5 text-xs text-slate-200">
           WASD move · Shift run · Space jump · E interact · P phone · Esc pause
         </div>
@@ -180,10 +190,10 @@ export default function GameOverlay() {
               autoFocus
               className="w-full rounded-lg bg-sky-500 py-2.5 font-semibold text-slate-950 hover:bg-sky-400"
             >
-              {wantsIntro ? "Start" : "Click to play"}
+              {wantsIntro ? "Start" : TOUCH ? "Tap to play" : "Click to play"}
             </button>
             <button onClick={quit} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
-              Back to dashboard
+              {IS_NATIVE_APP ? "Back to the app" : "Back to dashboard"}
             </button>
           </Panel>
         </div>
@@ -207,7 +217,7 @@ export default function GameOverlay() {
               Resume
             </button>
             <button onClick={quit} className="mt-2 w-full py-2 text-sm text-slate-400 hover:text-slate-200">
-              Quit to dashboard
+              {IS_NATIVE_APP ? "Quit to the app" : "Quit to dashboard"}
             </button>
             <SkipTutorialButton />
             {import.meta.env.DEV && <DevUnlock />}

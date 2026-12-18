@@ -1,16 +1,25 @@
 // ============================================================
-// quality.js — low / medium / high render presets and the
+// quality.js — phone / low / medium / high render presets and the
 // device-capability heuristic that picks one when the player's
 // setting is "auto". Pure functions: unit tested.
+//
+// "phone" (Phase 9) is for the Expo app's WebView and phone
+// browsers, aiming at 30 fps on a mid-range Android phone: no
+// shadows, pixel ratio capped at 1.5 (phones report 2.5–3), fewer
+// NPCs, model textures halved and a short draw distance.
 // ============================================================
 
-export const QUALITY_LEVELS = ["low", "medium", "high"];
+export const QUALITY_LEVELS = ["phone", "low", "medium", "high"];
 
 export const QUALITY_PRESETS = Object.freeze({
-  low: { id: "low", shadows: false, maxPixelRatio: 1, drawDistance: 90, antialias: false, npcCount: 5 },
-  medium: { id: "medium", shadows: false, maxPixelRatio: 1.5, drawDistance: 150, antialias: true, npcCount: 8 },
-  high: { id: "high", shadows: true, maxPixelRatio: 2, drawDistance: 240, antialias: true, npcCount: 8 },
+  phone: { id: "phone", shadows: false, maxPixelRatio: 1.5, drawDistance: 70, antialias: false, npcCount: 3, maxTextureSize: 256 },
+  low: { id: "low", shadows: false, maxPixelRatio: 1, drawDistance: 90, antialias: false, npcCount: 5, maxTextureSize: null },
+  medium: { id: "medium", shadows: false, maxPixelRatio: 1.5, drawDistance: 150, antialias: true, npcCount: 8, maxTextureSize: null },
+  high: { id: "high", shadows: true, maxPixelRatio: 2, drawDistance: 240, antialias: true, npcCount: 8, maxTextureSize: null },
 });
+
+/** A phone's shorter screen side is at most this many CSS pixels. */
+const PHONE_MAX_SHORT_SIDE = 540;
 
 /**
  * Integrated / mobile GPUs share memory bandwidth with the CPU. Measured
@@ -26,14 +35,16 @@ export function isIntegratedGpu(renderer) {
 /**
  * Pick a preset from what the browser tells us about the device.
  * Missing values are treated as "unknown", not as weak hardware.
- * @param {{ isTouch?: boolean, deviceMemory?: number, cores?: number,
- *   devicePixelRatio?: number, gpu?: string }} caps
+ * @param {{ isTouch?: boolean, nativeApp?: boolean, shortSide?: number,
+ *   deviceMemory?: number, cores?: number, devicePixelRatio?: number, gpu?: string }} caps
  */
 export function detectQuality(caps = {}) {
-  const { isTouch = false, deviceMemory, cores, gpu } = caps;
+  const { isTouch = false, nativeApp = false, shortSide, deviceMemory, cores, gpu } = caps;
 
-  // Phones and tablets: always low (30 fps target, see GAME_PLAN §2).
-  if (isTouch) return "low";
+  // The Expo app and phone browsers: the phone preset (30 fps target,
+  // GAME_PLAN §2). Tablets: low.
+  if (nativeApp) return "phone";
+  if (isTouch) return shortSide !== undefined && shortSide <= PHONE_MAX_SHORT_SIDE ? "phone" : "low";
   const integrated = isIntegratedGpu(gpu);
 
   const lowMemory = deviceMemory !== undefined && deviceMemory <= 4;
@@ -61,12 +72,30 @@ function readGpu() {
   return cachedGpu;
 }
 
+/**
+ * Size of a texture after the preset's cap, keeping the aspect ratio
+ * (both sides scaled by the same power of two). null: leave it alone.
+ */
+export function cappedTextureSize(width, height, maxSize) {
+  if (!maxSize || !(width > 0) || !(height > 0)) return null;
+  let w = width;
+  let h = height;
+  while (Math.max(w, h) > maxSize && Math.min(w, h) >= 2) {
+    w = Math.floor(w / 2);
+    h = Math.floor(h / 2);
+  }
+  return w === width && h === height ? null : { width: w, height: h };
+}
+
 /** Read capabilities from the real browser (not used in tests). */
 export function readDeviceCaps() {
   if (typeof window === "undefined") return {};
   const nav = window.navigator ?? {};
+  const screen = window.screen ?? {};
   return {
     isTouch: window.matchMedia?.("(pointer: coarse)").matches ?? false,
+    nativeApp: Boolean(window.ReactNativeWebView),
+    shortSide: screen.width && screen.height ? Math.min(screen.width, screen.height) : undefined,
     deviceMemory: nav.deviceMemory,
     cores: nav.hardwareConcurrency,
     devicePixelRatio: window.devicePixelRatio,

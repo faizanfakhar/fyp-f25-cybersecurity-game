@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { ExtendedObject3D } from "@enable3d/phaser-extension";
 import {
   moveVelocity,
+  stickVelocity,
   facingAngle,
   lerpAngle,
   damp,
@@ -123,7 +124,8 @@ export default class PlayerController {
 
   /**
    * @param {number} dt seconds
-   * @param {{ keys: object, jump: boolean, active: boolean }} input
+   * @param {{ keys: object, stick?: object, jump: boolean, active: boolean }} input
+   *   stick: the touch joystick (Phase 9); it wins while it is pushed
    * @param {number} cameraYaw
    */
   update(dt, input, cameraYaw) {
@@ -137,7 +139,7 @@ export default class PlayerController {
       return;
     }
 
-    const v = moveVelocity(input.keys, cameraYaw, input.keys.run);
+    const v = input.stick?.magnitude > 0 ? stickVelocity(input.stick, cameraYaw) : moveVelocity(input.keys, cameraYaw, input.keys.run);
     let nextVy = vy;
     if (input.jump && this.grounded) nextVy = JUMP_VELOCITY;
     body.setVelocity(v.x, nextVy, v.z);

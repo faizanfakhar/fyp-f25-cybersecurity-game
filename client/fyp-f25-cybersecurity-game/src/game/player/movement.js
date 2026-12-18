@@ -40,6 +40,26 @@ export function moveVelocity(keys, yaw, running) {
   return { x: dir.x * speed, z: dir.z * speed };
 }
 
+/**
+ * Touch stick → horizontal velocity (Phase 9). The stick's y is
+ * forward, x is right; walking speed grows with the push, and a push
+ * past runAt runs.
+ * @param {{ x: number, y: number, magnitude: number }} stick
+ * @param {number} runAt stick magnitude where running starts
+ */
+export function stickVelocity(stick, yaw, runAt = 0.85) {
+  if (!stick || !(stick.magnitude > 0)) return { x: 0, z: 0 };
+  const len = Math.hypot(stick.x, stick.y);
+  if (len === 0) return { x: 0, z: 0 };
+  const f = stick.y / len;
+  const r = stick.x / len;
+  const sin = Math.sin(yaw);
+  const cos = Math.cos(yaw);
+  const running = stick.magnitude >= runAt;
+  const speed = running ? RUN_SPEED : WALK_SPEED * Math.min(1, stick.magnitude / runAt);
+  return { x: (-sin * f + cos * r) * speed, z: (-cos * f - sin * r) * speed };
+}
+
 /** Rotation around Y that makes a model facing +Z look along dir. */
 export function facingAngle(dir) {
   return Math.atan2(dir.x, dir.z);

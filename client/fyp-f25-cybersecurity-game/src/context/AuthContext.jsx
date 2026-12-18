@@ -9,8 +9,58 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../services/firebase";
 import { AuthContext } from "./authContextValue";
+import { isNativeApp, startNativeBridge, useNativeAuthStore } from "../services/nativeBridge";
+import { fetchMyProfile } from "../services/apiService";
+
+/**
+ * Inside the Expo app the page never signs in to Firebase itself: the app
+ * posts its ID token over the bridge and the profile comes from the API.
+ */
+function useNativeAuth() {
+  const status = useNativeAuthStore((s) => s.status);
+  const bridgeUser = useNativeAuthStore((s) => s.user);
+  const [profile, setProfile] = useState(null);
+  const uid = bridgeUser?.uid ?? null;
+
+  useEffect(() => {
+    startNativeBridge();
+  }, []);
+
+  useEffect(() => {
+    if (!uid) return undefined;
+    let cancelled = false;
+    fetchMyProfile()
+      .then(({ user }) => !cancelled && setProfile({ uid, data: user }))
+      .catch(() => !cancelled && setProfile({ uid, data: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [uid]);
+
+  const signedIn = (status === "ready" || status === "refreshing") && uid;
+  const loaded = profile?.uid === uid;
+  return {
+    user: signedIn ? { ...bridgeUser, nativeApp: true } : null,
+    role: signedIn && loaded ? profile.data?.role || "player" : null,
+    userData: signedIn && loaded ? profile.data : null,
+    // Wait for the token, then for the profile; "signed-out" ends the wait.
+    loading: status === "waiting" || status === "idle" || Boolean(signedIn && !loaded),
+  };
+}
+
+const NATIVE = isNativeApp();
 
 export function AuthProvider({ children }) {
+  if (NATIVE) return <NativeAuthProvider>{children}</NativeAuthProvider>;
+  return <FirebaseAuthProvider>{children}</FirebaseAuthProvider>;
+}
+
+function NativeAuthProvider({ children }) {
+  const value = useNativeAuth();
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+function FirebaseAuthProvider({ children }) {
   const [user,     setUser]     = useState(null); // Firebase user object
   const [role,     setRole]     = useState(null); // "player" ya "admin"
   const [userData, setUserData] = useState(null); // Firestore se poora user doc

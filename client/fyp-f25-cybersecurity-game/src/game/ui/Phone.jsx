@@ -234,12 +234,13 @@ export default function Phone() {
             <div className={`flex-1 p-4 ${current.id === "buddy" ? "min-h-0" : "overflow-y-auto"}`}>{APP_BODY[current.id]}</div>
           </>
         ) : (
-          <div className="grid flex-1 grid-cols-3 content-start gap-4 p-5">
+          // Phones in landscape (360–412 px tall): 4 columns of smaller icons.
+          <div className="grid min-h-0 flex-1 grid-cols-3 content-start gap-4 overflow-y-auto p-5 [@media(max-height:480px)]:grid-cols-4 [@media(max-height:480px)]:gap-2 [@media(max-height:480px)]:p-3">
             {PHONE_APPS.map((a) => {
               const n = unreadCount(notifications, a.id);
               return (
                 <button key={a.id} onClick={() => openApp(a.id)} className="group flex flex-col items-center gap-1.5">
-                  <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-2xl group-hover:bg-slate-700">
+                  <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-2xl group-hover:bg-slate-700 [@media(max-height:480px)]:h-12 [@media(max-height:480px)]:w-12 [@media(max-height:480px)]:text-xl">
                     {a.icon}
                     {n > 0 && (
                       <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold">

@@ -1,14 +1,21 @@
 // ============================================================
-// InputController.js — keyboard + pointer-lock mouse input.
+// InputController.js — keyboard + pointer-lock mouse input, and
+// on touch devices the on-screen controls (touchInput.js).
 // Plain DOM listeners (not Phaser's input plugin) so the whole
 // thing is removed with one destroy() and never leaks between
-// game mounts. Touch controls arrive in Phase 9.
+// game mounts.
+//
+// Touch devices have no pointer lock: "lock" simply means play,
+// so every place that re-locks after the phone, an encounter or
+// the pause menu works the same on a phone.
 // ============================================================
 
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
 import { isInputActive, setPointerLocked, getSessionStatus } from "../store/bridge";
 import { SESSION_STATUS } from "../store/sessionStore";
+import { isTouchUi } from "../engine/device";
+import { readStick, consumeTouchLook, consumeTouchJump, resetTouchInput } from "./touchInput";
 
 const KEY_MAP = {
   KeyW: "forward",
@@ -32,8 +39,9 @@ function isTypingTarget(el) {
 
 export default class InputController {
   /** @param {HTMLElement} lockTarget element that receives pointer lock */
-  constructor(lockTarget) {
+  constructor(lockTarget, { touch = isTouchUi() } = {}) {
     this.lockTarget = lockTarget;
+    this.touch = touch;
     this.keys = { forward: false, back: false, left: false, right: false, run: false, jump: false };
     this.jumpQueued = false;
     this.interactQueued = false;
@@ -60,7 +68,18 @@ export default class InputController {
     return document.pointerLockElement === this.lockTarget;
   }
 
+  /** The touch stick: { x, y, magnitude, run } (zero on desktop). */
+  get stick() {
+    return this.touch && isInputActive() ? readStick() : null;
+  }
+
   requestLock() {
+    if (this.touch) {
+      // Nothing to lock on a touch screen: go straight to playing.
+      setPointerLocked(true);
+      EventBus.emit(EVENTS.POINTER_LOCK_CHANGE, true);
+      return;
+    }
     if (this.locked || !this.lockTarget.requestPointerLock) return;
     try {
       // Chrome returns a promise and rejects if the user exited the
@@ -127,6 +146,7 @@ export default class InputController {
   }
 
   releaseAll() {
+    if (this.touch) resetTouchInput();
     for (const k of Object.keys(this.keys)) this.keys[k] = false;
     this.jumpQueued = false;
     this.interactQueued = false;
@@ -137,6 +157,13 @@ export default class InputController {
   /** Mouse movement since the last call. */
   consumeLook() {
     const d = { dx: this.mouseDX, dy: this.mouseDY };
+    if (this.touch) {
+      const t = consumeTouchLook();
+      if (isInputActive()) {
+        d.dx += t.dx;
+        d.dy += t.dy;
+      }
+    }
     this.mouseDX = 0;
     this.mouseDY = 0;
     return d;
@@ -148,17 +175,24 @@ export default class InputController {
     return i;
   }
 
-  /** The touch "use" button calls this (Phase 9 adds touch controls). */
+  /** The touch action button (and the tap prompt) call this. */
   queueInteract() {
     if (isInputActive()) this.interactQueued = true;
   }
 
   /** Release the pointer without pausing (used by the phone). */
   releaseLock() {
+    if (this.touch) {
+      resetTouchInput();
+      setPointerLocked(false);
+      return;
+    }
     if (this.locked) document.exitPointerLock?.();
   }
 
   consumeJump() {
+    const touchJump = this.touch && consumeTouchJump() && isInputActive();
+    if (touchJump) this.jumpQueued = true;
     const j = this.jumpQueued;
     this.jumpQueued = false;
     return j;

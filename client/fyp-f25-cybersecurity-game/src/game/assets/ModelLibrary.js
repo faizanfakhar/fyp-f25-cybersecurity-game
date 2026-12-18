@@ -12,6 +12,8 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { resolveQuality, readDeviceCaps, cappedTextureSize } from "../engine/quality";
+import { useSettingsStore } from "../store/settingsStore";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { modelEntry, normalizeManifest, resolveUrl } from "./manifest";
@@ -54,6 +56,7 @@ export function loadModel(key) {
     const p = loader
       .loadAsync(resolveUrl(BASE, entry.url))
       .then((gltf) => {
+        capTextures(gltf.scene, currentTextureCap());
         const model = { scene: flatten(gltf.scene), animations: gltf.animations };
         loaded.set(key, model);
         return model;
@@ -66,6 +69,44 @@ export function loadModel(key) {
     pending.set(key, p);
   }
   return pending.get(key);
+}
+
+/** The quality preset's texture cap when a model loads (phone: 256 px). */
+function currentTextureCap() {
+  try {
+    return resolveQuality(useSettingsStore.getState().quality, readDeviceCaps()).maxTextureSize;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Downscale a loaded model's textures to the cap, once, on the CPU
+ * copy: cached models keep the smaller image for every later scene.
+ */
+function capTextures(root, maxSize) {
+  if (!maxSize || typeof document === "undefined") return;
+  const done = new Set();
+  root.traverse((o) => {
+    const materials = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of materials) {
+      for (const key of ["map", "emissiveMap", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) {
+        const tex = m[key];
+        const img = tex?.image;
+        if (!img || done.has(tex)) continue;
+        done.add(tex);
+        const size = cappedTextureSize(img.width, img.height, maxSize);
+        if (!size) continue;
+        const canvas = document.createElement("canvas");
+        canvas.width = size.width;
+        canvas.height = size.height;
+        canvas.getContext("2d")?.drawImage(img, 0, 0, size.width, size.height);
+        img.close?.(); // ImageBitmap: free the full-size copy
+        tex.image = canvas;
+        tex.needsUpdate = true;
+      }
+    }
+  });
 }
 
 /** Load several; never rejects. */

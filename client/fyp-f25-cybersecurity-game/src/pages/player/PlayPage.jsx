@@ -10,6 +10,7 @@ import ScenarioRunner from "../../game/systems/ScenarioRunner";
 import { useEncounterStore } from "../../game/store/encounterStore";
 import { useTutorialStore } from "../../game/store/tutorialStore";
 import { useAuth } from "../../hooks/useAuth";
+import { startNativeAppLink } from "../../game/systems/nativeApp";
 
 export default function PlayPage() {
   const uid = useAuth()?.user?.uid ?? null;
@@ -23,6 +24,8 @@ export default function PlayPage() {
     runner.start();
     return () => runner.stop();
   }, [uid]);
+  // Inside the Expo app: pause on background, the back button, fps logs.
+  useEffect(() => startNativeAppLink(), []);
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-slate-950">

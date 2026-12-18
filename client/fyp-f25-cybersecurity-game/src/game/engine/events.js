@@ -15,6 +15,11 @@ export const EVENTS = Object.freeze({
   RESUME_REQUEST: "game:resume-request", // overlay asks the game to re-lock the pointer
   POINTER_LOCK_CHANGE: "input:pointer-lock", // payload: boolean
 
+  // The Expo app went to the background / came back (Phase 9): the game
+  // loop and its sounds stop, and resume where they were
+  APP_BACKGROUND: "app:background",
+  APP_FOREGROUND: "app:foreground",
+
   // Phone (P key or HUD button)
   PHONE_TOGGLE: "phone:toggle", // overlay or input asks to open/close the phone
   PHONE_OPENED: "phone:opened",

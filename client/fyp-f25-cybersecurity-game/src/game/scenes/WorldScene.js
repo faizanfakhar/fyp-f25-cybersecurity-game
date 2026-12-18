@@ -52,6 +52,7 @@ import {
 } from "../systems/transitions";
 import { captureEnable3dSetup, releaseEnable3d } from "../engine/enable3dCleanup";
 import { preloadModels } from "../assets/ModelLibrary";
+import { STATS_ENABLED } from "../engine/device";
 import { modelsForScene } from "../assets/sceneModels";
 
 export const STATIC = { mass: 0, collisionFlags: 1 };
@@ -409,7 +410,7 @@ export default class WorldScene extends Scene3D {
 
     this.player.update(
       dt,
-      { keys: this.input3d.keys, jump: this.input3d.consumeJump(), active },
+      { keys: this.input3d.keys, stick: this.input3d.stick, jump: this.input3d.consumeJump(), active },
       this.followCam.yaw,
     );
     if (this.endingOrbit) this.followCam.yaw += dt * 0.15;
@@ -429,7 +430,7 @@ export default class WorldScene extends Scene3D {
       if (this.input3d.consumeInteract() && current && active) this.useInteractable(current);
     }
 
-    if (import.meta.env.DEV) this.reportStats(deltaMs);
+    if (STATS_ENABLED) this.reportStats(deltaMs);
   }
 
   reportStats(deltaMs) {
@@ -442,6 +443,7 @@ export default class WorldScene extends Scene3D {
       drawCalls: info.calls,
       triangles: info.triangles,
       scene: this.scene.key,
+      quality: this.quality.id,
     });
   }
 

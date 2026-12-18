@@ -14,6 +14,8 @@ import * as Phaser from "phaser";
 import { Canvas } from "@enable3d/phaser-extension";
 import { createGameConfig, GAME_CONTAINER_ID } from "./config";
 import { takeRenderers } from "./rendererRegistry";
+import EventBus from "./EventBus";
+import { EVENTS } from "./events";
 import BootScene from "../scenes/BootScene";
 import CityScene from "../scenes/CityScene";
 import { INTERIOR_SCENES } from "../scenes/interiors";
@@ -66,10 +68,17 @@ export function createGame(container) {
   // Dev builds only: a handle for profiling from the browser console.
   if (import.meta.env.DEV) window.__cybercityGame = game;
 
+  // In the Expo app: stop rendering while the app is in the background.
+  const offBackground = [
+    EventBus.on(EVENTS.APP_BACKGROUND, () => game.isRunning && !game.isPaused && game.pause()),
+    EventBus.on(EVENTS.APP_FOREGROUND, () => game.isPaused && game.resume()),
+  ];
+
   let destroyed = false;
   return function destroyGame() {
     if (destroyed) return;
     destroyed = true;
+    offBackground.forEach((off) => off());
     if (import.meta.env.DEV && window.__cybercityGame === game) delete window.__cybercityGame;
 
     const cleanupThree = () => {
