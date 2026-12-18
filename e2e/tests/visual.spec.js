@@ -5,6 +5,7 @@
 //
 //   SHOTS=../docs/img/visual/after npm test -- visual
 //   SHOTS_ONLY=street,HomeScene   only these parts (street, ui, or scene keys)
+//   SHOTS_QUALITY=phone           graphics preset (default high)
 //
 // Uses the dev build's game handle to switch scenes and to hold
 // the camera on a shot (the same focus() investigations use).
@@ -17,6 +18,7 @@ const { SCENARIOS } = require("../../server/content/scenarios");
 const { demoWorld } = require("../../server/services/demoWorld");
 
 const OUT = process.env.SHOTS;
+const QUALITY = process.env.SHOTS_QUALITY ?? "high"; // phone | low | medium | high
 const ONLY = process.env.SHOTS_ONLY ? new Set(process.env.SHOTS_ONLY.split(",")) : null;
 const want = (part) => !ONLY || ONLY.has(part);
 test.skip(!OUT, "set SHOTS=<folder> to take screenshots");
@@ -63,9 +65,9 @@ test("screenshots: app shell, street and interiors", async ({ page }) => {
   const account = await createAccount({ tag: "shots" });
   // Every location open, Power Plant unplayed: no "locked" arming errors.
   await db.collection("users").doc(account.uid).set({ worldState: demoWorld(SCENARIOS, "plant") }, { merge: true });
-  await page.addInitScript(() => {
-    window.localStorage.setItem("cybercity-settings", JSON.stringify({ state: { quality: "high" }, version: 2 }));
-  });
+  await page.addInitScript((quality) => {
+    window.localStorage.setItem("cybercity-settings", JSON.stringify({ state: { quality }, version: 2 }));
+  }, QUALITY);
   await page.goto("/login");
   if (want("ui")) await shot(page, "ui-login");
   await login(page, account);

@@ -14,10 +14,10 @@ import { TEXTURE } from "../../render/textures";
 /** Per-room materials and fittings. */
 export const INTERIOR_STYLE = {
   home: { floor: TEXTURE.woodFloor, floorTint: 0xd9c2a5, wainscot: null, ceiling: 0xf6f2ea, light: 0xffe0b8, windows: 2, panel: "round" },
-  mail: { floor: TEXTURE.floorTiles, floorTint: 0xe2ded8, wainscot: 0x1d4ed8, ceiling: 0xf1f3f5, light: 0xfff4e6, windows: 2, panel: "strip" },
+  mail: { floor: TEXTURE.floorTiles, floorTint: 0xe2ded8, wainscot: 0x2c4a7a, ceiling: 0xf1f3f5, light: 0xfff4e6, windows: 2, panel: "strip" },
   bank: { floor: TEXTURE.stoneTiles, floorTint: 0xf1ece4, wainscot: 0x5b3a23, ceiling: 0xfaf7f0, light: 0xffeccc, windows: 2, panel: "square" },
   office: { floor: TEXTURE.laminate, floorTint: 0xb7b3ad, wainscot: null, ceiling: 0xeef0f3, light: 0xf3f6ff, windows: 3, panel: "strip" },
-  hospital: { floor: TEXTURE.whiteTiles, floorTint: 0xe9eef1, wainscot: 0x0891b2, ceiling: 0xfafcfd, light: 0xf5fbff, windows: 2, panel: "square" },
+  hospital: { floor: TEXTURE.whiteTiles, floorTint: 0xe9eef1, wainscot: 0x4f8f9a, ceiling: 0xfafcfd, light: 0xf5fbff, windows: 2, panel: "square" },
   plant: { floor: TEXTURE.concrete, floorTint: 0x9d978e, wall: TEXTURE.concrete, wainscot: 0xca8a04, ceiling: null, light: 0xfff1d6, windows: 0, panel: "highbay" },
 };
 const DEFAULT_STYLE = { floor: TEXTURE.floorTiles, floorTint: 0xdddddd, wainscot: null, ceiling: 0xf4f4f4, light: 0xfff4e6, windows: 2, panel: "square" };
@@ -113,7 +113,9 @@ export function dressRoom(layout, { wallT = 0.3, doorW = 2.4 } = {}) {
   const cols = Math.max(2, Math.round(w / 5));
   const rows = Math.max(1, Math.round(d / 5));
   if (st.ceiling !== null) {
-    ceiling.push({ shape: "ceil", size: [w, d], at: [0, h - 0.001, 0], color: st.ceiling, rough: 0.9 });
+    // Faintly self-lit: stands in for light bounced off the floor (hemisphere
+    // light alone paints a downward face in its dim ground colour).
+    ceiling.push({ shape: "ceil", size: [w, d], at: [0, h - 0.001, 0], color: st.ceiling, emissive: st.ceiling, glow: 0.35, rough: 0.9 });
   }
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < rows; j++) {

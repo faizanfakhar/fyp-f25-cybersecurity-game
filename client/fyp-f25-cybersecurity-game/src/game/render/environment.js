@@ -25,7 +25,7 @@ export const SUN_DIRECTION = Object.freeze([-0.42, 0.78, 0.46]);
 export const LIGHTING = Object.freeze({
   outdoor: {
     pbr: { exposure: 0.62, hemi: 0.45, sun: 3.2, env: 1.0 },
-    lambert: { exposure: 0.9, hemi: 1.9, sun: 2.4 },
+    lambert: { exposure: 1.05, hemi: 2.0, sun: 2.4 },
     sunColor: 0xfff1dc,
     sky: 0xbfd6ea,
     ground: 0x6b5d4f,

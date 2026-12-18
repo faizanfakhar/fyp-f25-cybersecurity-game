@@ -46,17 +46,47 @@ export const CAR = [
   cyl([0.34, 0.34, 1.9], [0, 0.34, -1.3], C.black, { rotZ: Math.PI / 2 }),
 ];
 
+/**
+ * Free-standing SecureBank ATM. The skimmer overlay (CityScene) is
+ * built around three fixed spots: card slot (0, 1.2, 0.4), keypad
+ * shelf (0, 1.05, 0.42) and the camera strip under the hood (y 1.75).
+ */
 export const ATM = [
-  box([1.0, 2.0, 0.7], [0, 1.0, 0], 0x1e3a5f),
-  box([0.7, 0.45, 0.05], [0, 1.45, 0.36], C.screen, { emissive: 0x1d4ed8 }),
-  box([0.6, 0.12, 0.25], [0, 1.05, 0.42], C.darkMetal),
+  box([1.0, 0.12, 0.72], [0, 0.06, 0], 0x23272b, { rough: 0.7 }), // plinth
+  box([1.0, 1.9, 0.7], [0, 1.07, 0], 0x0b3b2e, { rough: 0.45, metal: 0.3 }), // cabinet in bank green
+  box([0.86, 1.2, 0.02], [0, 1.2, 0.355], 0xb9bec4, { rough: 0.3, metal: 0.8 }), // brushed steel fascia
+  box([0.9, 0.06, 0.24], [0, 1.78, 0.44], 0x1c2023, { rough: 0.5, metal: 0.5 }), // privacy hood
+  box([0.06, 0.4, 0.2], [-0.42, 1.57, 0.44], 0x1c2023, { rough: 0.5, metal: 0.5 }),
+  box([0.06, 0.4, 0.2], [0.42, 1.57, 0.44], 0x1c2023, { rough: 0.5, metal: 0.5 }),
+  box([0.62, 0.4, 0.02], [0, 1.5, 0.37], C.screen, { emissive: 0x2a6fb0, glow: 0.8 }),
+  box([0.6, 0.12, 0.25], [0, 1.05, 0.42], 0x2a2e33, { rough: 0.4, metal: 0.6 }), // keypad shelf
+  box([0.07, 0.02, 0.05], [-0.18, 1.115, 0.36], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [-0.09, 1.115, 0.36], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [0.00, 1.115, 0.36], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [0.09, 1.115, 0.36], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [-0.18, 1.115, 0.42], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [-0.09, 1.115, 0.42], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [0.00, 1.115, 0.42], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [0.09, 1.115, 0.42], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [-0.18, 1.115, 0.48], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [-0.09, 1.115, 0.48], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [0.00, 1.115, 0.48], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
+  box([0.07, 0.02, 0.05], [0.09, 1.115, 0.48], 0xc9ccd0, { rough: 0.4, metal: 0.6 }),
   box([0.3, 0.05, 0.12], [0, 1.2, 0.4], C.black), // card slot (skimmer scenario)
+  box([0.06, 0.02, 0.01], [0.17, 1.2, 0.465], 0x22c55e, { emissive: 0x22c55e, glow: 1.5 }), // slot light
+  box([0.24, 0.03, 0.04], [0.25, 1.3, 0.37], 0x15181c), // receipt slot
+  box([0.46, 0.05, 0.06], [0, 0.82, 0.37], 0x15181c), // cash dispenser
+  box([0.8, 0.14, 0.02], [0, 1.94, 0.36], 0x0b3b2e, { emissive: 0x1f6f55, glow: 0.6 }), // lit header
 ];
 
 export const PARKING_METER = [
-  cyl([0.05, 0.05, 1.1], [0, 0.55, 0], C.darkMetal),
-  box([0.28, 0.42, 0.22], [0, 1.3, 0], 0x0f766e),
-  box([0.2, 0.12, 0.02], [0, 1.38, 0.12], C.screen, { emissive: 0x0e7490 }),
+  cyl([0.12, 0.14, 0.05], [0, 0.025, 0], 0x2b2e31),
+  cyl([0.05, 0.05, 1.1], [0, 0.55, 0], 0x4b5157, { rough: 0.4, metal: 0.7 }),
+  box([0.28, 0.42, 0.22], [0, 1.3, 0], 0x22343c, { rough: 0.45, metal: 0.5 }),
+  box([0.3, 0.05, 0.24], [0, 1.53, 0], 0x1a2328, { rough: 0.5, metal: 0.5 }),
+  box([0.2, 0.12, 0.02], [0, 1.38, 0.12], C.screen, { emissive: 0x3aa0b8, glow: 0.7 }),
+  box([0.08, 0.02, 0.02], [0, 1.22, 0.115], 0x111111), // coin / card slot
+  box([0.2, 0.06, 0.01], [0, 1.13, 0.112], 0xf2b705, { rough: 0.6 }), // "Pay here" band
 ];
 
 export const CAFE_TABLE = [
