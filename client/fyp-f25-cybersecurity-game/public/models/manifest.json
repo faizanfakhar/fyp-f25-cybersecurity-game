@@ -3,243 +3,239 @@
   "models": {
     "char-player": {
       "url": "models/char-player.glb",
-      "scale": 2.5323,
+      "scale": 0.9257,
       "offset": [
         0,
-        0,
-        0.006
+        0.0013,
+        -0.0549
       ],
       "size": [
-        1.9427,
-        1.7,
-        0.861
+        1.551,
+        1.72,
+        0.4209
       ],
       "rotY": 0,
-      "triangles": 771,
+      "clipSpeed": {
+        "walk": 1.02,
+        "run": 2.97
+      },
+      "triangles": 5776,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
+        "interact-right",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 103128,
-      "source": "Mini Characters — character-male-a.glb"
+      "bytes": 212576,
+      "source": "Quaternius (Poly Pizza) — casual-character.glb"
     },
     "char-npc-1": {
       "url": "models/char-npc-1.glb",
-      "scale": 2.1921,
+      "scale": 0.9287,
       "offset": [
         0,
-        0,
-        0.0923
+        0.008,
+        -0.0796
       ],
       "size": [
-        2.4086,
-        1.7,
-        1.095
+        1.5325,
+        1.72,
+        0.3439
       ],
       "rotY": 0,
-      "triangles": 924,
+      "clipSpeed": {
+        "walk": 0.83,
+        "run": 2.42
+      },
+      "triangles": 6424,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
+        "interact-right",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 106888,
-      "source": "Mini Characters — character-female-a.glb"
+      "bytes": 218900,
+      "source": "Quaternius (Poly Pizza) — animated-woman-a.glb"
     },
     "char-npc-2": {
       "url": "models/char-npc-2.glb",
-      "scale": 2.5706,
+      "scale": 0.3553,
       "offset": [
         0,
-        0,
-        -0.0819
+        -0.0012,
+        -0.0256
       ],
       "size": [
-        1.9721,
-        1.7,
-        1.0012
+        1.8464,
+        1.72,
+        0.335
       ],
       "rotY": 0,
-      "triangles": 686,
+      "clipSpeed": {
+        "walk": 1.22,
+        "run": 2.8
+      },
+      "triangles": 1852,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 101988,
-      "source": "Mini Characters — character-male-b.glb"
+      "bytes": 83844,
+      "source": "Quaternius (Poly Pizza) — man.glb"
     },
     "char-npc-3": {
       "url": "models/char-npc-3.glb",
-      "scale": 2.1921,
+      "scale": 0.3696,
       "offset": [
         0,
-        0,
-        0.0923
+        0.0068,
+        -0.0268
       ],
       "size": [
-        1.6817,
-        1.7,
-        1.095
+        1.8577,
+        1.72,
+        0.3482
       ],
       "rotY": 0,
-      "triangles": 780,
+      "clipSpeed": {
+        "walk": 1.27,
+        "run": 2.9
+      },
+      "triangles": 2004,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 104232,
-      "source": "Mini Characters — character-female-c.glb"
+      "bytes": 87864,
+      "source": "Quaternius (Poly Pizza) — woman.glb"
     },
     "char-npc-4": {
       "url": "models/char-npc-4.glb",
-      "scale": 2.3553,
+      "scale": 0.3553,
       "offset": [
         0,
-        0,
-        0.0056
+        -0.0012,
+        -0.0061
       ],
       "size": [
-        1.8069,
-        1.7,
-        0.8008
+        1.8464,
+        1.72,
+        0.374
       ],
       "rotY": 0,
-      "triangles": 759,
+      "clipSpeed": {
+        "walk": 1.22,
+        "run": 2.8
+      },
+      "triangles": 2058,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 103360,
-      "source": "Mini Characters — character-male-d.glb"
+      "bytes": 91704,
+      "source": "Quaternius (Poly Pizza) — man-in-suit.glb"
     },
     "char-npc-5": {
       "url": "models/char-npc-5.glb",
-      "scale": 2.3727,
+      "scale": 0.3695,
       "offset": [
         0,
-        0,
-        0.1326
+        0.0068,
+        -0.021
       ],
       "size": [
-        1.8203,
-        1.7,
-        1.2506
+        1.857,
+        1.72,
+        0.3595
       ],
       "rotY": 0,
-      "triangles": 804,
+      "clipSpeed": {
+        "walk": 1.27,
+        "run": 2.9
+      },
+      "triangles": 2776,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 103560,
-      "source": "Mini Characters — character-female-e.glb"
+      "bytes": 99836,
+      "source": "Quaternius (Poly Pizza) — woman-casual.glb"
     },
     "char-npc-6": {
       "url": "models/char-npc-6.glb",
-      "scale": 2.5323,
+      "scale": 0.9335,
       "offset": [
         0,
-        0,
-        0.006
+        -0.001,
+        -0.0646
       ],
       "size": [
-        1.9427,
-        1.7,
-        0.861
+        1.5396,
+        1.72,
+        0.3477
       ],
       "rotY": 0,
-      "triangles": 749,
+      "clipSpeed": {
+        "walk": 0.83,
+        "run": 2.42
+      },
+      "triangles": 6108,
+      "drawCalls": 1,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
+        "interact-right",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 103776,
-      "source": "Mini Characters — character-male-f.glb"
+      "bytes": 211068,
+      "source": "Quaternius (Poly Pizza) — animated-woman-b.glb"
     },
     "char-staff": {
       "url": "models/char-staff.glb",
-      "scale": 2.0628,
+      "scale": 0.9263,
       "offset": [
         0,
-        0,
-        -0.0709
+        0.0012,
+        -0.0935
       ],
       "size": [
-        1.5825,
-        1.7,
-        0.9572
+        1.5519,
+        1.72,
+        0.3442
       ],
       "rotY": 0,
-      "triangles": 893,
+      "clipSpeed": {
+        "walk": 1.02,
+        "run": 2.97
+      },
+      "triangles": 6634,
+      "drawCalls": 2,
       "skinned": true,
       "animations": [
         "idle",
-        "walk",
+        "interact-right",
         "sprint",
-        "interact-right"
+        "walk"
       ],
-      "bytes": 105228,
-      "source": "Mini Characters — character-worker.glb"
-    },
-    "street-tree": {
-      "url": "models/street-tree.glb",
-      "scale": 5.4759,
-      "offset": [
-        0,
-        0,
-        0
-      ],
-      "size": [
-        1.1524,
-        4.2,
-        1.3306
-      ],
-      "rotY": 0,
-      "triangles": 42,
-      "skinned": false,
-      "animations": [],
-      "bytes": 15396,
-      "source": "City Kit (Suburban) — tree-large.glb"
-    },
-    "street-lamp": {
-      "url": "models/street-lamp.glb",
-      "scale": 9,
-      "offset": [
-        0,
-        0,
-        0
-      ],
-      "size": [
-        0.45,
-        5.4,
-        2.1375
-      ],
-      "rotY": 0,
-      "triangles": 60,
-      "skinned": false,
-      "animations": [],
-      "bytes": 14960,
-      "source": "City Kit (Roads) — light-square.glb"
+      "bytes": 234388,
+      "source": "Quaternius (Poly Pizza) — business-man.glb"
     },
     "street-bench": {
       "url": "models/street-bench.glb",
@@ -256,6 +252,7 @@
       ],
       "rotY": 0,
       "triangles": 170,
+      "drawCalls": 1,
       "skinned": false,
       "animations": [],
       "bytes": 3584,
@@ -276,6 +273,7 @@
       ],
       "rotY": 0,
       "triangles": 68,
+      "drawCalls": 2,
       "skinned": false,
       "animations": [],
       "bytes": 4128,
@@ -296,6 +294,7 @@
       ],
       "rotY": 0,
       "triangles": 96,
+      "drawCalls": 1,
       "skinned": false,
       "animations": [],
       "bytes": 15184,
@@ -316,6 +315,7 @@
       ],
       "rotY": 0,
       "triangles": 80,
+      "drawCalls": 1,
       "skinned": false,
       "animations": [],
       "bytes": 2888,
@@ -323,103 +323,112 @@
     },
     "car-sedan": {
       "url": "models/car-sedan.glb",
-      "scale": 1.6471,
+      "scale": 1.2992,
       "offset": [
         0,
-        0,
-        0.0412
+        0.0368,
+        -0.0072
       ],
       "size": [
-        2.4706,
-        2.1412,
-        4.2
+        2.1287,
+        1.4884,
+        4.3
       ],
       "rotY": 0,
-      "triangles": 1368,
+      "paint": "LightBlue",
+      "triangles": 3124,
+      "drawCalls": 2,
       "skinned": false,
       "animations": [],
-      "bytes": 38488,
-      "source": "Car Kit — sedan.glb"
+      "bytes": 52368,
+      "source": "Quaternius (Poly Pizza) — car.glb"
     },
     "car-suv": {
       "url": "models/car-suv.glb",
-      "scale": 1.6296,
+      "scale": 1.0928,
       "offset": [
         0,
-        0,
-        0
+        0.0198,
+        0.0002
       ],
       "size": [
-        2.4444,
-        2.1185,
-        4.4
-      ],
-      "rotY": 0,
-      "triangles": 1810,
-      "skinned": false,
-      "animations": [],
-      "bytes": 45032,
-      "source": "Car Kit — suv.glb"
-    },
-    "car-taxi": {
-      "url": "models/car-taxi.glb",
-      "scale": 1.5273,
-      "offset": [
-        0,
-        0,
-        0.0382
-      ],
-      "size": [
-        2.2909,
-        2.2909,
-        4.2
-      ],
-      "rotY": 0,
-      "triangles": 1408,
-      "skinned": false,
-      "animations": [],
-      "bytes": 37976,
-      "source": "Car Kit — taxi.glb"
-    },
-    "car-hatchback": {
-      "url": "models/car-hatchback.glb",
-      "scale": 1.3684,
-      "offset": [
-        0,
-        0,
-        0.0342
-      ],
-      "size": [
-        1.7789,
-        1.5053,
-        3.9
-      ],
-      "rotY": 0,
-      "triangles": 1424,
-      "skinned": false,
-      "animations": [],
-      "bytes": 39584,
-      "source": "Car Kit — hatchback-sports.glb"
-    },
-    "car-van": {
-      "url": "models/car-van.glb",
-      "scale": 1.6727,
-      "offset": [
-        0,
-        0,
-        0.0418
-      ],
-      "size": [
-        2.5091,
-        2.2582,
+        2.307,
+        1.6696,
         4.6
       ],
       "rotY": 0,
-      "triangles": 1418,
+      "paint": "White",
+      "triangles": 3294,
+      "drawCalls": 2,
       "skinned": false,
       "animations": [],
-      "bytes": 39148,
-      "source": "Car Kit — van.glb"
+      "bytes": 55052,
+      "source": "Quaternius (Poly Pizza) — suv.glb"
+    },
+    "car-taxi": {
+      "url": "models/car-taxi.glb",
+      "scale": 1.1206,
+      "offset": [
+        0,
+        0.0176,
+        0.0732
+      ],
+      "size": [
+        2.0973,
+        1.3481,
+        4.4
+      ],
+      "rotY": 0,
+      "paint": "White",
+      "triangles": 3148,
+      "drawCalls": 2,
+      "skinned": false,
+      "animations": [],
+      "bytes": 53436,
+      "source": "Quaternius (Poly Pizza) — sports-car.glb"
+    },
+    "car-hatchback": {
+      "url": "models/car-hatchback.glb",
+      "scale": 1.1784,
+      "offset": [
+        0,
+        0.0334,
+        -0.0065
+      ],
+      "size": [
+        1.9307,
+        1.35,
+        3.9
+      ],
+      "rotY": 0,
+      "paint": "LightBlue",
+      "triangles": 3124,
+      "drawCalls": 2,
+      "skinned": false,
+      "animations": [],
+      "bytes": 52368,
+      "source": "Quaternius (Poly Pizza) — car.glb"
+    },
+    "car-van": {
+      "url": "models/car-van.glb",
+      "scale": 0.9652,
+      "offset": [
+        0,
+        0.0057,
+        -0.0993
+      ],
+      "size": [
+        2.2317,
+        1.7841,
+        5
+      ],
+      "rotY": 0,
+      "triangles": 6432,
+      "drawCalls": 6,
+      "skinned": false,
+      "animations": [],
+      "bytes": 84280,
+      "source": "Quaternius (Poly Pizza) — pickup.glb"
     },
     "furn-desk": {
       "url": "models/furn-desk.glb",
@@ -436,6 +445,7 @@
       ],
       "rotY": 0,
       "triangles": 198,
+      "drawCalls": 3,
       "skinned": false,
       "animations": [],
       "bytes": 6332,
@@ -456,6 +466,7 @@
       ],
       "rotY": 0,
       "triangles": 588,
+      "drawCalls": 3,
       "skinned": false,
       "animations": [],
       "bytes": 11620,
@@ -476,6 +487,7 @@
       ],
       "rotY": 0,
       "triangles": 72,
+      "drawCalls": 2,
       "skinned": false,
       "animations": [],
       "bytes": 3952,
@@ -496,6 +508,7 @@
       ],
       "rotY": 0,
       "triangles": 68,
+      "drawCalls": 3,
       "skinned": false,
       "animations": [],
       "bytes": 4776,
@@ -516,6 +529,7 @@
       ],
       "rotY": 0,
       "triangles": 128,
+      "drawCalls": 2,
       "skinned": false,
       "animations": [],
       "bytes": 4588,
@@ -536,6 +550,7 @@
       ],
       "rotY": 0,
       "triangles": 214,
+      "drawCalls": 6,
       "skinned": false,
       "animations": [],
       "bytes": 10432,
@@ -556,6 +571,7 @@
       ],
       "rotY": 0,
       "triangles": 320,
+      "drawCalls": 1,
       "skinned": false,
       "animations": [],
       "bytes": 4512,
@@ -576,6 +592,7 @@
       ],
       "rotY": 0,
       "triangles": 60,
+      "drawCalls": 3,
       "skinned": false,
       "animations": [],
       "bytes": 5356,

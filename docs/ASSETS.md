@@ -1,16 +1,34 @@
 # Assets and credits
 
-All 3D models in CyberCity are **CC0 (public domain)** packs by **Kenney**
+All 3D models in CyberCity are **CC0 (public domain)**: people and cars by
+**Quaternius** (downloaded from Poly Pizza), props and furniture by **Kenney**
 (www.kenney.nl). Credit is not required by the licence; we give it anyway.
+
+### Quaternius (CC0, via https://poly.pizza/u/Quaternius)
+
+Saved as `assets-src/quaternius/<file>.glb`.
+
+| File | Used as | Notes |
+|---|---|---|
+| casual-character | player | skin and hair recoloured |
+| animated-woman-a, animated-woman-b, man, woman, man-in-suit, woman-casual | townspeople (`char-npc-1…6`) | South Asian skin tones, dark hair, everyday clothes |
+| business-man | bank / office / hospital staff | |
+| car (×2 sizes), suv, sports-car, pickup | parked cars | body paint tinted per car |
+
+The pipeline renames each rig's clips to the game's names (`idle`, `walk`,
+`sprint`, `interact-right`), keeps only those, records the walk / run speed
+measured from the foot bones (`clipSpeed`, so feet do not slide) and bakes
+material colours into vertex colours so a person is one draw call
+(`scripts/bakeColors.mjs`). The Kenney Mini Characters remain usable as a
+fallback through `character()` in `assets.config.mjs`.
+
+### Kenney
 
 | Pack | Version | Used for | Link |
 |---|---|---|---|
 | City Kit (Commercial) | 2.1 | café parasols | https://kenney.nl/assets/city-kit-commercial |
-| City Kit (Suburban) | 2.0 | street trees | https://kenney.nl/assets/city-kit-suburban |
-| City Kit (Roads) | — | street lamps | https://kenney.nl/assets/city-kit-roads |
-| Car Kit | 3.1 | 5 parked car types | https://kenney.nl/assets/car-kit |
 | Furniture Kit | — | bench, bin, café table, desk, chair, monitor, laptop, sofa, bed, shelf, plant | https://kenney.nl/assets/furniture-kit |
-| Mini Characters | — | player, 6 townspeople, staff (idle / walk / sprint clips) | https://kenney.nl/assets/mini-characters |
+| Mini Characters | — | fallback characters (not shipped) | https://kenney.nl/assets/mini-characters |
 
 ## Pipeline
 

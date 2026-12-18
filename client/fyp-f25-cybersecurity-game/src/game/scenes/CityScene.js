@@ -37,7 +37,7 @@ import { MODEL, splitByVariant } from "../assets/manifest";
 import CharacterAnimator from "../assets/CharacterAnimator";
 import { material as makeMaterial } from "../render/materials";
 import {
-  FRONT_Z, BOUNDS, CROSSINGS, PARKED_CARS, CAR_KERB_Z, frontageLots, signalPoles,
+  FRONT_Z, BOUNDS, CROSSINGS, PARKED_CARS, CAR_KERB_Z, frontageLots, signalPoles, bodyCenter,
 } from "./city/cityPlan";
 import { buildFacade, bodyLook, LOCATION_STYLE, LOOK } from "./city/facades";
 import { groundParts, markingParts, drainParts, LAMP, SIGNAL_POLE, SIGNAL_LENSES, BOLLARD, TREE, SIGN_POST, lampPlaces, bollardPlaces, signposts } from "./city/street";
@@ -108,7 +108,8 @@ export default class CityScene extends WorldScene {
       const f = buildFacade(spec);
       batch.add(f.parts, place);
       // Body collider (world axis-aligned: rotY is 0 or π).
-      this.addCollider(place.x, H / 2, place.z - Math.sign(place.z) * D / 2, W, H, D);
+      const c = bodyCenter(place.x, Math.sign(place.z), D);
+      this.addCollider(c.x, H / 2, c.z, W, H, D);
       for (const c of f.colliders) {
         const p = new THREE.Vector3(c.x, c.y, c.z).applyMatrix4(placeMatrix(place, [0, 0, 0]));
         this.addCollider(p.x, p.y, p.z, c.w, c.h, c.d);

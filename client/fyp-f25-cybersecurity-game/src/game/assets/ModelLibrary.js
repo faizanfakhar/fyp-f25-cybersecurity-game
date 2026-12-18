@@ -138,6 +138,7 @@ export function cloneModel(key, { castShadow = true } = {}) {
   holder.name = key;
   holder.add(pivot);
   holder.userData.animations = model.animations;
+  holder.userData.clipSpeed = entry.clipSpeed;
   holder.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = castShadow;
@@ -153,6 +154,7 @@ const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const Y = new THREE.Vector3(0, 1, 0);
+const _c = new THREE.Color();
 
 /**
  * One InstancedMesh per mesh of the model, one instance per place
@@ -177,7 +179,10 @@ export function instancedModel(key, places, { castShadow = true } = {}) {
   model.scene.traverse((mesh) => {
     if (!mesh.isMesh) return;
     const local = fitted.clone().multiply(mesh.matrixWorld);
-    const inst = new THREE.InstancedMesh(mesh.geometry, mesh.material, places.length);
+    const paint = entry.paint && mesh.material?.name === entry.paint;
+    const mat = paint ? mesh.material.clone() : mesh.material;
+    if (paint) mat.color.set(0xffffff);
+    const inst = new THREE.InstancedMesh(mesh.geometry, mat, places.length);
     places.forEach((place, i) => {
       _place.compose(
         _p.set(place.x ?? 0, place.y ?? 0, place.z ?? 0),
@@ -185,6 +190,7 @@ export function instancedModel(key, places, { castShadow = true } = {}) {
         _s.setScalar(place.scale ?? 1),
       );
       inst.setMatrixAt(i, _m.multiplyMatrices(_place, local));
+      if (paint) inst.setColorAt(i, _c.set(place.color ?? 0xd8d8d8));
     });
     inst.castShadow = castShadow;
     inst.receiveShadow = true;

@@ -75,6 +75,14 @@ test("screenshots: app shell, street and interiors", async ({ page }) => {
   await page.waitForFunction(() => window.__cybercityGame?.scene.getScene("CityScene")?.player);
   await page.waitForTimeout(3000);
   await shot(page, "ui-hud-street"); // the normal follow camera behind the player
+  if (process.env.SHOTS_DEBUG) {
+    console.log("DEBUG", await page.evaluate(() => {
+      const s = window.__cybercityGame.scene.getScene("CityScene");
+      const p = s.player.body?.position ?? s.player.object?.position ?? s.player.position;
+      const c = s.third.camera.position;
+      return JSON.stringify({ p: p && [p.x, p.y, p.z], c: [c.x, c.y, c.z], keys: Object.keys(s.player) });
+    }));
+  }
   for (const [name, pos, look] of want("street") ? STREET_SHOTS : []) {
     await frame(page, "CityScene", pos, look);
     await shot(page, name);

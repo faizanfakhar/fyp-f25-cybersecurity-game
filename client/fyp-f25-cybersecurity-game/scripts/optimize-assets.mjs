@@ -20,10 +20,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Logger, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions";
-import { dedup, getBounds, prune, quantize, reorder, weld } from "@gltf-transform/functions";
+import { dedup, getBounds, prune, quantize, reorder, resample, weld } from "@gltf-transform/functions";
 import { MeshoptEncoder } from "meshoptimizer";
 import CONFIG, { PACK_CREDITS } from "./assets.config.mjs";
 import { computeFit } from "../src/game/assets/fit.js";
+import { bakeColors } from "./bakeColors.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = join(ROOT, "assets-src");
@@ -59,18 +60,50 @@ for (const entry of CONFIG) {
   const doc = await io.read(src);
   const root = doc.getRoot();
 
+  if (entry.clips) {
+    for (const anim of root.listAnimations()) {
+      const to = entry.clips[anim.getName()];
+      if (to) anim.setName(to);
+    }
+  }
+  if (entry.recolor) {
+    for (const mat of root.listMaterials()) {
+      const hex = entry.recolor[mat.getName()];
+      if (!hex) continue;
+      const n = parseInt(hex.slice(1), 16);
+      // glTF base colours are linear.
+      const lin = [n >> 16, (n >> 8) & 255, n & 255].map((c) => ((c / 255) <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+      mat.setBaseColorFactor([...lin, 1]);
+    }
+  }
+  if (entry.paint) {
+    // The tinted material must not be merged with an identical one.
+    for (const mat of root.listMaterials()) if (mat.getName() === entry.paint) mat.setExtras({ paint: true });
+  }
+
   if (entry.animations) {
     const keep = new Set(entry.animations);
-    for (const anim of root.listAnimations()) if (!keep.has(anim.getName())) anim.dispose();
+    for (const anim of root.listAnimations()) {
+      if (keep.has(anim.getName())) continue;
+      // Dispose the keyframe data too: prune() leaves it behind.
+      for (const sampler of anim.listSamplers()) {
+        const data = [sampler.getInput(), sampler.getOutput()];
+        sampler.dispose();
+        for (const a of data) if (a && a.listParents().length <= 1) a.dispose();
+      }
+      anim.dispose();
+    }
   } else {
     for (const anim of root.listAnimations()) anim.dispose();
   }
+
+  if (entry.bake) bakeColors(doc, { keep: entry.paint ? [entry.paint] : [] });
 
   // Bounds before compression: quantize moves vertices into a scaled space.
   const scene = root.getDefaultScene() ?? root.listScenes()[0];
   const fit = computeFit(getBounds(scene), entry.fit, { lift: entry.lift, center: entry.center });
 
-  const transforms = [dedup(), weld(), prune(), reorder({ encoder: MeshoptEncoder }), quantize()];
+  const transforms = [resample({ tolerance: 1e-3 }), dedup(), weld(), prune(), reorder({ encoder: MeshoptEncoder }), quantize(), prune()];
   if (sharp) {
     const { textureCompress } = await import("@gltf-transform/functions");
     transforms.push(textureCompress({ encoder: sharp, targetFormat: "webp" }));
@@ -81,8 +114,10 @@ for (const entry of CONFIG) {
   });
 
   let triangles = 0;
+  let primitives = 0;
   for (const mesh of root.listMeshes()) {
     for (const prim of mesh.listPrimitives()) {
+      primitives++;
       triangles += (prim.getIndices()?.getCount() ?? prim.getAttribute("POSITION").getCount()) / 3;
     }
   }
@@ -98,14 +133,17 @@ for (const entry of CONFIG) {
     url: `models/${file}`,
     ...fit,
     rotY: entry.rotY ?? 0,
+    ...(entry.clipSpeed ? { clipSpeed: entry.clipSpeed } : {}),
+    ...(entry.paint ? { paint: entry.paint } : {}),
     triangles,
+    drawCalls: primitives,
     skinned: root.listSkins().length > 0,
     animations: root.listAnimations().map((a) => a.getName()),
     bytes: after,
     source: `${PACK_CREDITS[entry.pack]?.title ?? entry.pack} — ${entry.file.split("/").pop()}`,
   };
   console.log(
-    `${entry.key.padEnd(18)} ${String(triangles).padStart(5)} tris  ${kb(before).padStart(8)} → ${kb(after).padStart(8)}`,
+    `${entry.key.padEnd(18)} ${String(triangles).padStart(5)} tris ${String(primitives).padStart(2)} prims  ${kb(before).padStart(8)} → ${kb(after).padStart(8)}`,
   );
 }
 

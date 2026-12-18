@@ -132,3 +132,21 @@ describe("façades", () => {
     }
   });
 });
+
+import { bodyCenter, FRONT_Z as FZ } from "../scenes/city/cityPlan";
+import { SPAWN, LOCATIONS as LOCS } from "../scenes/cityLayout";
+
+describe("building colliders", () => {
+  it("sit behind the building line, never over the pavement or spawn", () => {
+    for (const side of [-1, 1]) {
+      const c = bodyCenter(0, side, 14);
+      expect(Math.abs(c.z) - 7).toBeCloseTo(FZ);
+    }
+    for (const loc of LOCS) {
+      const c = bodyCenter(loc.x, loc.side, loc.depth);
+      const nearZ = Math.abs(c.z) - loc.depth / 2;
+      expect(nearZ).toBeGreaterThanOrEqual(FZ - 1e-9);
+    }
+    expect(Math.abs(SPAWN.z)).toBeLessThan(FZ);
+  });
+});

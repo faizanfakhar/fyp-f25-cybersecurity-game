@@ -43,6 +43,8 @@ export function normalizeManifest(json) {
       rotY: Number.isFinite(e.rotY) ? e.rotY : 0,
       animations: Array.isArray(e.animations) ? e.animations : [],
       skinned: Boolean(e.skinned),
+      clipSpeed: e.clipSpeed && e.clipSpeed.walk > 0 && e.clipSpeed.run > 0 ? { walk: e.clipSpeed.walk, run: e.clipSpeed.run } : null,
+      paint: typeof e.paint === "string" ? e.paint : null,
     };
   }
   return { models };

@@ -173,3 +173,8 @@ export function allFootprints(lots = frontageLots()) {
 }
 
 export { footprintsOverlap };
+
+/** Centre (x, z) of a building body whose front stands on the building line, extending away from the road. */
+export function bodyCenter(x, side, depth) {
+  return { x, z: side * (FRONT_Z + depth / 2) };
+}

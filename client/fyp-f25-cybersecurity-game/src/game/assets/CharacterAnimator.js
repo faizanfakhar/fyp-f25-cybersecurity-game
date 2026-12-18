@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { locomotionWeights, playbackRate } from "../systems/animationBlend";
 
-/** Speeds (m/s, at the fitted 1.7 m height) the Kenney clips were made for. */
+/** Default speeds (m/s, at the fitted height) of the walk / run clips; the manifest can override per model. */
 export const CLIP_SPEED = { walk: 2.6, run: 6.2 };
 
 export default class CharacterAnimator {
@@ -18,6 +18,7 @@ export default class CharacterAnimator {
    */
   constructor(object, anchors) {
     this.anchors = anchors;
+    this.clipSpeed = object.userData.clipSpeed ?? CLIP_SPEED;
     this.mixer = new THREE.AnimationMixer(object);
     const clips = object.userData.animations ?? [];
     const action = (name) => {
@@ -52,8 +53,8 @@ export default class CharacterAnimator {
       this.walk?.setEffectiveWeight(w.walk);
       run?.setEffectiveWeight(w.run);
     }
-    this.walk?.setEffectiveTimeScale(playbackRate(speed, CLIP_SPEED.walk));
-    this.run?.setEffectiveTimeScale(playbackRate(speed, CLIP_SPEED.run));
+    this.walk?.setEffectiveTimeScale(playbackRate(speed, this.clipSpeed.walk));
+    this.run?.setEffectiveTimeScale(playbackRate(speed, this.clipSpeed.run));
     this.mixer.update(dt);
   }
 
