@@ -16,20 +16,13 @@ import { isInputActive, setPointerLocked, getSessionStatus } from "../store/brid
 import { SESSION_STATUS } from "../store/sessionStore";
 import { isTouchUi } from "../engine/device";
 import { readStick, consumeTouchLook, consumeTouchJump, resetTouchInput } from "./touchInput";
+import { actionForCode, DEFAULT_KEYS } from "./keyBindings";
+import { useSettingsStore } from "../store/settingsStore";
 
-const KEY_MAP = {
-  KeyW: "forward",
-  ArrowUp: "forward",
-  KeyS: "back",
-  ArrowDown: "back",
-  KeyA: "left",
-  ArrowLeft: "left",
-  KeyD: "right",
-  ArrowRight: "right",
-  ShiftLeft: "run",
-  ShiftRight: "run",
-  Space: "jump",
-};
+// Movement keys come from the player's bindings (settings → Controls);
+// arrows and right Shift always work too (keyBindings.js).
+const MOVE_ACTIONS = ["forward", "back", "left", "right", "run", "jump"];
+const currentKeys = () => useSettingsStore.getState().keys ?? DEFAULT_KEYS;
 
 function isTypingTarget(el) {
   if (!el) return false;
@@ -111,7 +104,8 @@ export default class InputController {
       if (isInputActive()) EventBus.emit(EVENTS.PAUSE);
       return;
     }
-    if (e.code === "KeyP" && !e.repeat) {
+    const bound = actionForCode(currentKeys(), e.code);
+    if (bound === "phone" && !e.repeat) {
       const status = getSessionStatus();
       if (status === SESSION_STATUS.PLAYING || status === SESSION_STATUS.PHONE) {
         e.preventDefault();
@@ -119,11 +113,11 @@ export default class InputController {
       }
       return;
     }
-    if (e.code === "KeyE" && !e.repeat) {
-      if (isInputActive()) this.interactQueued = true;
+    if (bound === "interact") {
+      if (!e.repeat && isInputActive()) this.interactQueued = true;
       return;
     }
-    const action = KEY_MAP[e.code];
+    const action = MOVE_ACTIONS.includes(bound) ? bound : null;
     if (!action || !isInputActive()) return;
     e.preventDefault(); // stop Space/arrows from scrolling the page
     if (action === "jump" && !this.keys.jump) this.jumpQueued = true;
@@ -131,8 +125,8 @@ export default class InputController {
   }
 
   onKeyUp(e) {
-    const action = KEY_MAP[e.code];
-    if (action) this.keys[action] = false;
+    const action = actionForCode(currentKeys(), e.code);
+    if (MOVE_ACTIONS.includes(action)) this.keys[action] = false;
   }
 
   onMouseMove(e) {

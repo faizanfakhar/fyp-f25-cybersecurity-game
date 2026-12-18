@@ -11,6 +11,9 @@ import MissionsPage     from "./pages/player/MissionsPage";
 import LeaderboardPage  from "./pages/player/LeaderboardPage";
 import ProfilePage      from "./pages/player/ProfilePage";
 import { LoadingScreen } from "./components/LoadingScreen";
+import SettingsSync     from "./components/SettingsSync";
+import { StudyGate }    from "./routes/StudyGate";
+import StudyPage        from "./pages/player/StudyPage";
 
 // Heavy routes load on demand so the login and dashboard stay small:
 // CyberCity pulls in Phaser + three + Enable3D, and the admin panel is
@@ -23,6 +26,7 @@ const lazyPage = (el) => <Suspense fallback={<LoadingScreen />}>{el}</Suspense>;
 export default function App() {
   return (
     <AuthProvider>
+      <SettingsSync />
       <BrowserRouter>
         <Routes>
           <Route path="/"            element={<Navigate to="/login" replace />} />
@@ -35,7 +39,8 @@ export default function App() {
           {/* The old mission player is retired (Phase 6): its links land on the locations page. */}
           <Route path="/mission/:missionId" element={<Navigate to="/missions" replace />} />
           <Route path="/world/:missionId" element={<Navigate to="/missions" replace />} />
-          <Route path="/play"        element={<ProtectedRoute>{lazyPage(<PlayPage />)}</ProtectedRoute>} />
+          <Route path="/study"       element={<ProtectedRoute><StudyPage /></ProtectedRoute>} />
+          <Route path="/play"        element={<ProtectedRoute><StudyGate>{lazyPage(<PlayPage />)}</StudyGate></ProtectedRoute>} />
           <Route path="/admin"       element={<AdminRoute>{lazyPage(<AdminDashboard />)}</AdminRoute>} />
           <Route path="*"            element={<Navigate to="/login" replace />} />
         </Routes>

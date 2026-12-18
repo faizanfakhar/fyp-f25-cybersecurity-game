@@ -11,12 +11,15 @@ import { useWorldStore } from "../store/worldStore";
 import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
 import { PHASE, FADE_MS } from "../systems/transitions";
 import { isTouchUi } from "../engine/device";
+import { useKeyLabel } from "./useKeys";
+import { TipLine } from "./LoadingCard";
 
 const TOAST_MS = 3800;
 
 export function InteractPrompt({ onTap }) {
   const prompt = useWorldStore((s) => s.prompt);
   const playing = useSessionStore((s) => s.status === SESSION_STATUS.PLAYING);
+  const key = useKeyLabel("interact");
   // On touch screens the action button shows the prompt (TouchControls).
   if (!prompt || !playing || isTouchUi()) return null;
   return (
@@ -26,7 +29,7 @@ export function InteractPrompt({ onTap }) {
         onClick={onTap}
         className="pointer-events-auto flex items-center gap-2 rounded-full bg-slate-950/75 px-4 py-2 text-sm text-white shadow-xl"
       >
-        <kbd className="rounded-md bg-white px-2 py-0.5 font-bold text-slate-900">E</kbd>
+        <kbd className="rounded-md bg-white px-2 py-0.5 font-bold text-slate-900">{key}</kbd>
         <span>{prompt.text}</span>
       </button>
     </div>
@@ -53,12 +56,15 @@ export function SceneFade() {
   const dark = phase === PHASE.FADING_OUT;
   return (
     <div
-      aria-hidden
-      className="absolute inset-0 bg-slate-950"
+      aria-hidden={!dark}
+      className="absolute inset-0 flex items-center justify-center bg-slate-950"
       style={{
         opacity: dark ? 1 : 0,
         transition: `opacity ${FADE_MS}ms ease`,
       }}
-    />
+    >
+      {/* A tip while the interior loads (Phase 10). */}
+      {dark && <TipLine />}
+    </div>
   );
 }

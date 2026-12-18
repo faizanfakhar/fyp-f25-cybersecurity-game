@@ -8,6 +8,7 @@
 
 import MiniGameScene, { W, COLOURS } from "./MiniGameScene";
 import { LEVELS, createRound, decide, isDone, scoreRound, isWin } from "./packetFirewall";
+import { shakeCamera, pulse01 } from "../systems/motion";
 
 const LANE_Y = 300;
 const CARD_W = 150;
@@ -123,7 +124,7 @@ export default class PacketFirewallGame extends MiniGameScene {
       this.sfx(packet.bad ? "alarm" : "bad");
       this.say(packet.bad ? (auto ? "⚠ It reached the server!" : "⚠ That was the attack!") : "✋ That was staff!", "#f87171");
       this.alarm = 0.5;
-      this.cameras.main.shake(120, 0.004);
+      shakeCamera(this.cameras.main, 120, 0.004);
     }
     // Blocked packets drop out of the lane; allowed ones slide through the gate.
     this.tweens.add({
@@ -164,7 +165,7 @@ export default class PacketFirewallGame extends MiniGameScene {
     // A packet at the wall is through: that's an "allow".
     if (t && t.card.x + CARD_W / 2 >= GATE_X) this.judge("allow", true);
     this.alarm = Math.max(0, this.alarm - dt);
-    this.flash.setFillStyle(COLOURS.bad, this.alarm > 0 ? 0.12 + 0.1 * Math.sin(this.clock * 30) : 0);
+    this.flash.setFillStyle(COLOURS.bad, this.alarm > 0 ? 0.12 + 0.2 * pulse01(this.clock, 2 * Math.PI) : 0);
   }
 
   timeUp() {

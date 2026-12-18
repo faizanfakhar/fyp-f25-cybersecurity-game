@@ -70,12 +70,33 @@ const send = async (path, options, timeoutMs, token) => {
 
 // ─── Generic API request ─────────────────────────────────────
 // Bearer token ke saath request bhejta hai, error par throw karta hai
+/** The API could not be reached at all (down, offline or timed out). */
+export const API_UNREACHABLE = "api_unreachable";
+export const isApiUnreachable = (err) => err?.code === API_UNREACHABLE;
+
+const unreachable = (cause) =>
+  Object.assign(new Error("The CyberCity server could not be reached. Check your connection, or try again in a minute."), {
+    code: API_UNREACHABLE,
+    cause,
+  });
+
+/** send() with network failures and timeouts turned into one recognisable error. */
+const sendOrUnreachable = async (...args) => {
+  try {
+    return await send(...args);
+  } catch (err) {
+    throw unreachable(err);
+  }
+};
+
 export const apiRequest = async (path, { timeoutMs = TIMEOUT_MS, ...options } = {}) => {
-  let { res, data } = await send(path, options, timeoutMs, await getIdToken());
+  let { res, data } = await sendOrUnreachable(path, options, timeoutMs, await getIdToken());
   // An expired or revoked token: get a fresh one once and try again.
   if (res.status === 401) {
-    ({ res, data } = await send(path, options, timeoutMs, await getIdToken({ forceRefresh: true })));
+    ({ res, data } = await sendOrUnreachable(path, options, timeoutMs, await getIdToken({ forceRefresh: true })));
   }
+  // A proxy or host answering for a stopped API.
+  if ([502, 503, 504].includes(res.status)) throw unreachable(new Error(`HTTP ${res.status}`));
 
   if (res.status === 403 && data.code === "account_suspended") {
     // Remember why, so the login screen can explain the sign-out.
@@ -174,3 +195,44 @@ export const fetchAttemptHistory = () => apiRequest("/api/attempts/history");
 export const fetchLeaderboard = () => apiRequest("/api/leaderboard");
 
 export { API_BASE_URL };
+
+// ─── Settings on the profile (Phase 10) ─────────────────────
+export const fetchMySettings = () => apiRequest("/api/me/settings");
+export const saveMySettings = (settings) => apiRequest("/api/me/settings", { method: "PUT", body: JSON.stringify(settings) });
+
+// ─── Awareness study (Phase 10) ─────────────────────────────
+export const fetchStudyStatus = () => apiRequest("/api/study");
+export const sendStudyConsent = (agree) => apiRequest("/api/study/consent", { method: "POST", body: JSON.stringify({ agree }) });
+export const withdrawFromStudy = () => apiRequest("/api/study/withdraw", { method: "POST", body: "{}" });
+export const fetchStudyQuiz = (phase) => apiRequest(`/api/study/quiz/${phase}`);
+export const submitStudyQuiz = (phase, answers, durationMs) =>
+  apiRequest(`/api/study/quiz/${phase}`, { method: "POST", body: JSON.stringify({ answers, durationMs }) });
+
+// ─── Admin: study results ───────────────────────────────────
+export const fetchStudySummary = () => apiRequest("/api/admin/study/summary");
+/** The anonymised CSV as text (the browser saves it as a file). */
+export const fetchStudyCsv = async () => {
+  const token = await getIdToken();
+  let res;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/admin/study/export.csv`, { headers: { Authorization: `Bearer ${token}` } });
+  } catch (err) {
+    throw unreachable(err);
+  }
+  if (!res.ok) throw Object.assign(new Error(`Export failed (${res.status})`), { status: res.status });
+  return res.text();
+};
+
+/** GET /api/health without a token: is the API up? */
+export const checkApiHealth = async (timeoutMs = 5000) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/health`, { signal: controller.signal });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+};

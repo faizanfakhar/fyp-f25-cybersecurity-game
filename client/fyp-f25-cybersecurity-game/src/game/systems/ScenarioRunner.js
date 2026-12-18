@@ -67,6 +67,7 @@ export default class ScenarioRunner {
     on(EVENTS.ENCOUNTER_CLOSE, () => this.close());
     on(EVENTS.ENDING_CLOSE, () => this.closeEnding());
     on(EVENTS.HOTSPOT_TOGGLE, ({ id }) => useEncounterStore.getState().toggleFlag(id));
+    on(EVENTS.RECONNECT, () => this.reconnect());
     return this.refreshWorld();
   }
 
@@ -89,6 +90,12 @@ export default class ScenarioRunner {
       useTutorialStore.getState().decide(undefined);
       this.goOffline(err);
     }
+  }
+
+  /** The offline banner's Retry: reload the world, then arm the current location again. */
+  async reconnect() {
+    await this.refreshWorld();
+    if (this.state.online && this.location && this.state.phase === P.IDLE && !this.state.armed) this.arm(this.location);
   }
 
   applyWorld(world) {

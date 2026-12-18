@@ -11,6 +11,8 @@ import { useEncounterStore } from "../../game/store/encounterStore";
 import { useTutorialStore } from "../../game/store/tutorialStore";
 import { useAuth } from "../../hooks/useAuth";
 import { startNativeAppLink } from "../../game/systems/nativeApp";
+import { startAudioDirector } from "../../game/audio/AudioDirector";
+import { useCaptionStore } from "../../game/store/captionStore";
 
 export default function PlayPage() {
   const uid = useAuth()?.user?.uid ?? null;
@@ -26,6 +28,14 @@ export default function PlayPage() {
   }, [uid]);
   // Inside the Expo app: pause on background, the back button, fps logs.
   useEffect(() => startNativeAppLink(), []);
+  // Music, ambience, stingers and UI sounds (Phase 10).
+  useEffect(() => {
+    const stop = startAudioDirector();
+    return () => {
+      stop();
+      useCaptionStore.getState().clear();
+    };
+  }, []);
 
   return (
     <div className="fixed inset-0 overflow-hidden bg-slate-950">

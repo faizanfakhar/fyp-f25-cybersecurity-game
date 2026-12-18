@@ -35,3 +35,52 @@
 @media (prefers-reduced-motion: reduce) {
   .intro-caption { animation: none; }
 }
+
+/* ── Accessibility (Phase 10): classes set on <html> by accessibility.js ── */
+
+/* Visible keyboard focus everywhere (keyboard-only play of the overlays). */
+:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Text size: Tailwind sizes are rem-based, so the whole UI scales. */
+html.text-large { font-size: 112.5%; }
+html.text-xlarge { font-size: 125%; }
+
+/* Reduce motion: no animations or transitions, except the ones that carry
+   a red flag the player must spot (marked .motion-essential). */
+html.reduce-motion *:not(.motion-essential),
+html.reduce-motion *:not(.motion-essential)::before,
+html.reduce-motion *:not(.motion-essential)::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+html.reduce-motion .cyber-sense-edge { animation: none; opacity: 0.7; }
+
+/* Colour-safe palette: the greens become blue and the reds become
+   orange-vermilion, so good/bad never rests on red vs green. Tailwind 4
+   utilities read these variables, so every class follows. */
+html.colour-safe {
+  --color-green-300: oklch(80.9% 0.105 251.813);
+  --color-green-400: oklch(70.7% 0.165 254.624);
+  --color-green-500: oklch(62.3% 0.214 259.815);
+  --color-green-600: oklch(54.6% 0.245 262.881);
+  --color-emerald-200: oklch(88.2% 0.059 254.128);
+  --color-emerald-300: oklch(80.9% 0.105 251.813);
+  --color-emerald-400: oklch(70.7% 0.165 254.624);
+  --color-emerald-500: oklch(62.3% 0.214 259.815);
+  --color-emerald-600: oklch(54.6% 0.245 262.881);
+  --color-emerald-700: oklch(48.8% 0.243 264.376);
+  --color-emerald-900: oklch(37.9% 0.146 265.522);
+  --color-red-300: oklch(83.7% 0.128 66.29);
+  --color-red-400: oklch(75% 0.183 55.934);
+  --color-red-500: oklch(70.5% 0.213 47.604);
+  --color-red-600: oklch(64.6% 0.222 41.116);
+  --color-red-700: oklch(55.3% 0.195 38.402);
+  --color-red-900: oklch(40.8% 0.123 38.172);
+  --color-rose-400: oklch(75% 0.183 55.934);
+  --color-rose-500: oklch(70.5% 0.213 47.604);
+}

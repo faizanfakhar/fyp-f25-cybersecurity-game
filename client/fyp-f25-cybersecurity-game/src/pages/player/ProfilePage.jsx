@@ -9,6 +9,8 @@ import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
 import { levelProgress } from "../../utils/level";
 import { fetchBadges, fetchAttemptHistory } from "../../services/apiService";
+import StudyBanner from "../../components/StudyBanner";
+import SettingsPanel from "../../game/ui/SettingsPanel";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, ChevronRight, Star,
@@ -244,6 +246,17 @@ export default function ProfilePage() {
               ))}
             </div>
           </div>
+
+          {/* Settings: saved to your profile, used on every device (Phase 10) */}
+          <section className="bg-[#161B22] border border-[#30363D] rounded-xl p-6" aria-labelledby="settings-title">
+            <h2 id="settings-title" className="text-white font-semibold">Game settings</h2>
+            <p className="text-[#8B949E] text-xs mt-0.5 mb-4">Saved to your account. The same panel is in the game's pause menu.</p>
+            <div className="max-w-md text-slate-100">
+              <SettingsPanel />
+            </div>
+          </section>
+
+          <StudyBanner withWithdraw />
 
         </main>
       </div>

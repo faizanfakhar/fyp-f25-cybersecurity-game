@@ -1,6 +1,8 @@
 // The controls, shown on the start card and pause menu: keyboard and
 // mouse, or the on-screen controls on touch devices (Phase 9).
 import { isTouchUi } from "../engine/device";
+import { useSettingsStore } from "../store/settingsStore";
+import { keyLabel, DEFAULT_KEYS } from "../player/keyBindings";
 
 const TOUCH_CONTROLS = [
   ["Left thumb", "Move (push far to run)"],
@@ -11,18 +13,24 @@ const TOUCH_CONTROLS = [
   ["❚❚", "Pause"],
 ];
 
-const KEYBOARD_CONTROLS = [
-  ["W A S D", "Move"],
-  ["Mouse", "Look around"],
-  ["Shift", "Run"],
-  ["Space", "Jump"],
-  ["E", "Interact"],
-  ["P", "Phone"],
-  ["Esc", "Pause / free the mouse"],
-];
+/** The keyboard list follows the player's bindings (Settings → Controls). */
+const keyboardControls = (keys) => {
+  const k = (a) => keyLabel(keys?.[a] ?? DEFAULT_KEYS[a]);
+  return [
+    [[k("forward"), k("left"), k("back"), k("right")].join(" "), "Move (arrows work too)"],
+    ["Mouse", "Look around"],
+    [k("run"), "Run"],
+    [k("jump"), "Jump"],
+    [k("interact"), "Interact"],
+    [k("phone"), "Phone"],
+    ["Esc", "Pause / free the mouse"],
+    ["Tab", "Move between buttons in menus"],
+  ];
+};
 
 export default function ControlsHelp({ compact = false }) {
-  const CONTROLS = isTouchUi() ? TOUCH_CONTROLS : KEYBOARD_CONTROLS;
+  const keys = useSettingsStore((s) => s.keys);
+  const CONTROLS = isTouchUi() ? TOUCH_CONTROLS : keyboardControls(keys);
   return (
     <ul className={compact ? "space-y-1 text-xs" : "space-y-2 text-sm"}>
       {CONTROLS.map(([key, action]) => (

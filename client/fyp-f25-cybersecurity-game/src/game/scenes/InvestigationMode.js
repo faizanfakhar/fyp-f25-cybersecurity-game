@@ -18,6 +18,7 @@ import { makeLabel, disposeTree } from "./kit/props";
 import { cloneModel } from "../assets/ModelLibrary";
 import { MODEL } from "../assets/manifest";
 import CharacterAnimator from "../assets/CharacterAnimator";
+import { pulse01 } from "../systems/motion";
 
 const IDLE = 0xfbbf24;
 const FLAGGED = 0xef4444;
@@ -122,7 +123,7 @@ export default class InvestigationMode {
 
   update(dt) {
     this.time += dt;
-    const s = 1 + Math.sin(this.time * 5) * 0.18;
+    const s = 1 + (pulse01(this.time, 5) - 0.5) * 0.36;
     for (const m of this.markers) m.scale.setScalar(s);
     this.animator?.update(dt, 0);
   }

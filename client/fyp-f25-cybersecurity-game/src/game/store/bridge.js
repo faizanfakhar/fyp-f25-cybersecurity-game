@@ -5,7 +5,7 @@
 // ============================================================
 
 import { usePlayerStore } from "./playerStore";
-import { useSettingsStore } from "./settingsStore";
+import { useSettingsStore, pickSettings } from "./settingsStore";
 import { useSessionStore, SESSION_STATUS } from "./sessionStore";
 import { useWorldStore } from "./worldStore";
 import { usePhoneStore } from "./phoneStore";
@@ -37,8 +37,7 @@ export function failSession(message) {
 }
 
 export function getSettings() {
-  const { quality, mouseSensitivity, invertY, volume } = useSettingsStore.getState();
-  return { quality, mouseSensitivity, invertY, volume };
+  return pickSettings(useSettingsStore.getState());
 }
 
 export function subscribeSettings(listener) {

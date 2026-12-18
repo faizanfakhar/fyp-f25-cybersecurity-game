@@ -5,20 +5,23 @@
 // a stop function. Pure maths (humGain) is tested.
 // ============================================================
 
-import { audio } from "../minigames/sfx";
-import { useSettingsStore } from "../store/settingsStore";
+import { getBuses, wake } from "../audio/context";
 
 /** Hum loudness for a volume setting: quiet, so it never covers speech. */
 export const humGain = (volume) => Math.max(0, Math.min(1, Number(volume) || 0)) * 0.05;
 
+// The ambience bus applies the player's volume; the hum itself is a fixed level.
+const HUM_LEVEL = humGain(1);
+
 /** Start the plant hum (two low tones with a slow wobble). Never throws. */
 export function startHum() {
-  const ac = audio();
-  if (!ac) return () => {};
+  const ac = wake();
+  const bus = getBuses()?.ambience;
+  if (!ac || !bus) return () => {};
   try {
     const master = ac.createGain();
-    master.gain.value = humGain(useSettingsStore.getState().volume ?? 0.8);
-    master.connect(ac.destination);
+    master.gain.value = HUM_LEVEL;
+    master.connect(bus);
     const tones = [[55, "sine", 1], [110, "triangle", 0.4], [165, "sine", 0.15]].map(([freq, type, level]) => {
       const osc = ac.createOscillator();
       const g = ac.createGain();
@@ -36,11 +39,7 @@ export function startHum() {
     depth.gain.value = master.gain.value * 0.3;
     lfo.connect(depth).connect(master.gain);
     lfo.start();
-    const unsubscribe = useSettingsStore.subscribe((s) => {
-      master.gain.value = humGain(s.volume);
-    });
     return () => {
-      unsubscribe();
       for (const o of [...tones, lfo]) {
         try {
           o.stop();

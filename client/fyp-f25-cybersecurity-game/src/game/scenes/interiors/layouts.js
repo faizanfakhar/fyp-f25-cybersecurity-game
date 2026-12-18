@@ -16,6 +16,7 @@ import {
 } from "../kit/prefabs";
 import * as THREE from "three";
 import { canvasPanel, drawOverview, drawAlarms, drawRepeater, makeGauge, boardReadings } from "../kit/hmi";
+import { blinkOn, flickerOn, pulse01 } from "../../systems/motion";
 
 const HALF_PI = Math.PI / 2;
 const box = (size, at, color, extra = {}) => [{ shape: "box", size, at, color, ...extra }];
@@ -174,7 +175,7 @@ export const OFFICE = {
       return {
         object: group,
         animate: (t) => {
-          const on = Math.sin(t * 9) > 0;
+          const on = blinkOn(t, 9);
           for (const lamp of lamps) lamp.material.emissiveIntensity = on ? 1.6 : 0.15;
           wash.intensity = on ? 6 : 0;
         },
@@ -199,7 +200,7 @@ export const OFFICE = {
       sign.position.set(0, 1.95, 0);
       group.add(sign);
       group.position.set(8.6, 0, 5.6);
-      return { object: group, animate: (t) => glow.material.color.setHex(Math.sin(t * 6) > 0 ? 0x22c55e : 0x14532d) };
+      return { object: group, animate: (t) => glow.material.color.setHex(blinkOn(t, 6) ? 0x22c55e : 0x14532d) };
     });
     for (const z of [-7.0, -5.9]) api.place(SERVER_RACK, 10.3, z, -HALF_PI, { collide: [0.7, 2, 0.9] });
     api.place(PLANT, -10.2, 7.2);
@@ -256,7 +257,7 @@ export const HOSPITAL = {
           // One more screen turns red every 1.5 s; the last ones flicker.
           screens.forEach((m, i) => {
             const locked = t > 1 + i * 1.5;
-            const flicker = locked && i >= screens.length - 2 && Math.sin(t * 14 + i) > 0.6;
+            const flicker = locked && i >= screens.length - 2 && flickerOn(t, 14, i);
             m.material.color.setHex(locked ? (flicker ? 0x450a0a : 0xdc2626) : 0x0f766e);
           });
           sign.visible = t > 1 + (screens.length - 1) * 1.5;
@@ -342,7 +343,7 @@ export const PLANT_LAYOUT = {
       const sign = makeLabel("⚠ Office traffic reaching control systems", { bg: "rgba(217, 119, 6, 0.95)", height: 0.3 });
       sign.position.set(-14.0, 2.55, 3.2);
       group.add(sign);
-      return { object: group, animate: (t) => leds.forEach((l, i) => l.material.color.setHex(Math.sin(t * 12 + i * 1.7) > 0 ? 0xf59e0b : 0x451a03)) };
+      return { object: group, animate: (t) => leds.forEach((l, i) => l.material.color.setHex(blinkOn(t, 12, i * 1.7) ? 0xf59e0b : 0x451a03)) };
     });
 
     // ── Plant hall (right): turbines, pipes and field gauges ──
@@ -428,7 +429,7 @@ export const PLANT_LAYOUT = {
       lamp.position.set(BOARD.x + 1.15, 2.2, BOARD.z + 0.1);
       group.add(lamp);
       drifting = group;
-      return { object: group, animate: (t) => lamp.material.color.setHex(Math.sin(t * 5) > 0 ? 0xf59e0b : 0x451a03) };
+      return { object: group, animate: (t) => lamp.material.color.setHex(blinkOn(t, 5) ? 0xf59e0b : 0x451a03) };
     });
 
     // ── Warning lights: amber beacons that pulse slowly all the time ──
@@ -441,7 +442,7 @@ export const PLANT_LAYOUT = {
         group.add(lamp);
         return lamp;
       });
-      return { object: group, animate: (t) => lamps.forEach((l, i) => (l.material.emissiveIntensity = 0.25 + 0.25 * (1 + Math.sin(t * 1.5 + i)))) };
+      return { object: group, animate: (t) => lamps.forEach((l, i) => (l.material.emissiveIntensity = 0.25 + 0.5 * pulse01(t, 1.5, i))) };
     });
 
     // #28: the city-wide alert — red beacons flash and a banner hangs over the hall.
@@ -462,7 +463,7 @@ export const PLANT_LAYOUT = {
       return {
         object: group,
         animate: (t) => {
-          const on = Math.sin(t * 8) > 0;
+          const on = blinkOn(t, 8);
           for (const l of lamps) l.material.color.setHex(on ? 0xef4444 : 0x450a0a);
           wash.intensity = on ? 12 : 2;
         },

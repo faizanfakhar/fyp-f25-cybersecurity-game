@@ -13,6 +13,7 @@ import { useAuth }             from "../../hooks/useAuth";
 import AdminScenarios          from "./AdminScenarios";
 import AdminUsers              from "./AdminUsers";
 import AdminAnalytics          from "./AdminAnalytics";
+import AdminStudy              from "./AdminStudy";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -20,7 +21,7 @@ import {
 import {
   Shield, Users, Target, TrendingUp, LogOut,
   LayoutDashboard, Settings, BarChart2, ChevronRight,
-  RefreshCw, UserCheck, AlertTriangle,
+  RefreshCw, UserCheck, AlertTriangle, ClipboardCheck,
 } from "lucide-react";
 
 // ─── Sidebar nav ─────────────────────────────────────────────
@@ -29,6 +30,7 @@ const ADMIN_NAV = [
   { icon: Users,           label: "Users",     section: "users" },
   { icon: Target,          label: "Scenarios", section: "scenarios" },
   { icon: BarChart2,       label: "Analytics", section: "analytics" },
+  { icon: ClipboardCheck,  label: "Study",     section: "study" },
   { icon: Settings,        label: "Settings",  section: null },
 ];
 
@@ -196,7 +198,7 @@ export default function AdminDashboard() {
                            px-6 py-4 flex items-center">
           <div>
             <p className="text-white font-semibold text-sm">
-              {{ scenarios: "Scenario Management", users: "User Management", analytics: "Analytics" }[activeSection] || "Admin Overview"}
+              {{ scenarios: "Scenario Management", users: "User Management", analytics: "Analytics", study: "Awareness Study" }[activeSection] || "Admin Overview"}
             </p>
             <p className="text-[#8B949E] text-xs">
               Logged in as: {displayName}
@@ -232,6 +234,8 @@ export default function AdminDashboard() {
             <AdminScenarios />
           ) : activeSection === "analytics" ? (
             <AdminAnalytics />
+          ) : activeSection === "study" ? (
+            <AdminStudy />
           ) : (
             <>
               {/* Page Title */}

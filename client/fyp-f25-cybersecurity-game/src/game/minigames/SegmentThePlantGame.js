@@ -9,6 +9,7 @@
 
 import MiniGameScene, { W, COLOURS } from "./MiniGameScene";
 import { LEVELS, createRound, toggleFirewall, toggleDmz, attack, brokenFlows, scoreRound, isWin } from "./segmentPlant";
+import { shakeCamera } from "../systems/motion";
 
 const NODE_R = 19;
 const MAP_TOP = 96;
@@ -281,7 +282,7 @@ export default class SegmentThePlantGame extends MiniGameScene {
         this.tweens.add({ targets: this.attacker, x: this.pos[id].x, y: this.pos[id].y, duration: HOP_MS * 0.8 });
         const node = this.nodes.find((n) => n.id === id);
         this.sfx(node.zone === "ot" ? "alarm" : "tick");
-        if (node.zone === "ot") this.cameras.main.shake(250, 0.006);
+        if (node.zone === "ot") shakeCamera(this.cameras.main, 250, 0.006);
         this.draw();
       });
     });

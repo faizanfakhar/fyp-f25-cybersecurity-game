@@ -13,10 +13,10 @@ import { useNavigate } from "react-router-dom";
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
 import { useSessionStore, SESSION_STATUS } from "../store/sessionStore";
-import { useSettingsStore, QUALITY_SETTINGS } from "../store/settingsStore";
 import { useWorldStore } from "../store/worldStore";
 import { LOCATIONS } from "../scenes/cityLayout";
 import ControlsHelp from "./ControlsHelp";
+import SettingsPanel from "./SettingsPanel";
 import FpsCounter from "./FpsCounter";
 import Hud from "./Hud";
 import Phone from "./Phone";
@@ -27,6 +27,10 @@ import FinalTimer from "./FinalTimer";
 import { useEncounterStore } from "../store/encounterStore";
 import EndingOverlay from "./ending/EndingOverlay";
 import TouchControls from "./TouchControls";
+import Captions from "./Captions";
+import LoadingCard from "./LoadingCard";
+import { useSettingsStore } from "../store/settingsStore";
+import { keyLabel, DEFAULT_KEYS } from "../player/keyBindings";
 import { isTouchUi, IS_NATIVE_APP } from "../engine/device";
 import { exitToApp } from "../systems/nativeApp";
 
@@ -49,72 +53,34 @@ function useMiniGameOpen() {
   return open;
 }
 
-function Panel({ children }) {
+/** The one-line controls reminder, in the player's own keys. */
+function KeyHint() {
+  const bound = useSettingsStore((s) => s.keys);
+  const k = (a) => keyLabel(bound?.[a] ?? DEFAULT_KEYS[a]);
+  const [f, l, b, r, run, jump, use, phone] = ["forward", "left", "back", "right", "run", "jump", "interact", "phone"].map(k);
+  return `${f}${l}${b}${r} move · ${run} run · ${jump} jump · ${use} interact · ${phone} phone · Esc pause`;
+}
+
+/** The game server dropped: attacks pause until it answers again. */
+function OfflineBanner() {
+  const online = useEncounterStore((s) => s.online);
+  if (online) return null;
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/70">
-      <div className="w-[min(92vw,380px)] rounded-2xl border border-slate-700 bg-slate-900/95 p-6 text-slate-100 shadow-2xl">
-        {children}
-      </div>
+    <div role="alert" className="pointer-events-auto absolute left-1/2 top-20 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-amber-300 px-4 py-2 text-sm font-medium text-slate-950 shadow-xl">
+      <span aria-hidden>📡</span> Server unreachable: attacks are paused. You can keep exploring.
+      <button type="button" onClick={() => EventBus.emit(EVENTS.RECONNECT)} className="rounded-md bg-slate-950 px-3 py-1 text-xs font-semibold text-amber-200">
+        Retry
+      </button>
     </div>
   );
 }
 
-function SettingsQuick() {
-  const quality = useSettingsStore((s) => s.quality);
-  const sensitivity = useSettingsStore((s) => s.mouseSensitivity);
-  const invertY = useSettingsStore((s) => s.invertY);
-  const volume = useSettingsStore((s) => s.volume);
-  const { setQuality, setMouseSensitivity, setInvertY, setVolume } = useSettingsStore.getState();
-
+function Panel({ children }) {
   return (
-    <div className="space-y-3 text-sm">
-      <label className="flex items-center justify-between gap-4">
-        <span className="text-slate-300">Graphics quality</span>
-        <select
-          value={quality}
-          onChange={(e) => setQuality(e.target.value)}
-          className="rounded-md border border-slate-600 bg-slate-800 px-2 py-1 capitalize"
-        >
-          {QUALITY_SETTINGS.map((q) => (
-            <option key={q} value={q}>
-              {q}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center justify-between gap-4">
-        <span className="text-slate-300">Mouse sensitivity</span>
-        <input
-          type="range"
-          min="0.2"
-          max="3"
-          step="0.1"
-          value={sensitivity}
-          onChange={(e) => setMouseSensitivity(e.target.value)}
-          className="w-32 accent-sky-400"
-        />
-      </label>
-      <label className="flex items-center justify-between gap-4">
-        <span className="text-slate-300">Volume</span>
-        <input
-          type="range"
-          min="0"
-          max="1"
-          step="0.05"
-          value={volume}
-          onChange={(e) => setVolume(e.target.value)}
-          className="w-32 accent-sky-400"
-        />
-      </label>
-      <label className="flex items-center justify-between gap-4">
-        <span className="text-slate-300">Invert Y</span>
-        <input
-          type="checkbox"
-          checked={invertY}
-          onChange={(e) => setInvertY(e.target.checked)}
-          className="h-4 w-4 accent-sky-400"
-        />
-      </label>
+    <div className="absolute inset-0 flex items-center justify-center bg-slate-950/70">
+      <div role="dialog" aria-modal="true" className="max-h-[94vh] w-[min(92vw,400px)] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900/95 p-6 text-slate-100 shadow-2xl">
+        {children}
+      </div>
     </div>
   );
 }
@@ -164,11 +130,13 @@ export default function GameOverlay() {
       {TOUCH && status === SESSION_STATUS.PLAYING && !covered && <TouchControls />}
       {!TOUCH && status === SESSION_STATUS.PLAYING && (
         <div className="absolute bottom-3 left-3 rounded-md bg-black/45 px-3 py-1.5 text-xs text-slate-200">
-          WASD move · Shift run · Space jump · E interact · P phone · Esc pause
+          <KeyHint />
         </div>
       )}
       <InteractPrompt onTap={() => EventBus.emit(EVENTS.INTERACT_REQUEST)} />
       <Toast />
+      <Captions />
+      {inWorld && !covered && <OfflineBanner />}
       <TutorialCoach />
       <IntroOverlay />
       {!covered && <Phone />}
@@ -176,6 +144,8 @@ export default function GameOverlay() {
       {inWorld && <ShopOverlay />}
       {inWorld && <FinalTimer />}
       {inWorld && <EndingOverlay />}
+
+      {status === SESSION_STATUS.LOADING && <LoadingCard />}
 
       {status === SESSION_STATUS.READY && (
         <div className="pointer-events-auto">
@@ -204,7 +174,7 @@ export default function GameOverlay() {
           <Panel>
             <h2 className="text-xl font-bold">Paused</h2>
             <div className="mt-4 space-y-5">
-              <SettingsQuick />
+              <SettingsPanel />
               <div className="border-t border-slate-700 pt-4">
                 <ControlsHelp compact />
               </div>

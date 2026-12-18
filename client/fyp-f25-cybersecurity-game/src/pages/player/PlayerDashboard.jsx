@@ -10,6 +10,7 @@ import { auth } from "../../services/firebase";
 import { useAuth } from "../../hooks/useAuth";
 import { levelProgress } from "../../utils/level";
 import LocationProgress from "../../components/LocationProgress";
+import StudyBanner from "../../components/StudyBanner";
 import {
   Shield, ShieldCheck, Target, Trophy, User,
   LayoutDashboard, LogOut, Star, Zap,
@@ -239,7 +240,9 @@ export default function PlayerDashboard() {
 
           </div>
 
-          {/* ── CyberCity (open world, in development) ────────── */}
+          <StudyBanner />
+
+          {/* ── CyberCity (open world) ────────── */}
           <button
             onClick={() => navigate("/play")}
             className="w-full text-left bg-gradient-to-r from-sky-500/15 to-cyan-500/5
