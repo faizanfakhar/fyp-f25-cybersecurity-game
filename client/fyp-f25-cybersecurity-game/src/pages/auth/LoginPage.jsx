@@ -123,10 +123,10 @@ export default function LoginPage() {
             <Shield className="text-cyan-400" size={32} />
           </div>
           <h1 className="text-3xl font-bold text-white tracking-tight">
-            CyberGame
+            CyberCity
           </h1>
           <p className="text-[#8B949E] text-sm mt-1">
-            Cybersecurity Awareness Training Platform
+            A cyber-awareness city to explore
           </p>
         </div>
 

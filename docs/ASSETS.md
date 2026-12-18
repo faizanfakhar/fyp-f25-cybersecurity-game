@@ -26,7 +26,6 @@ fallback through `character()` in `assets.config.mjs`.
 
 | Pack | Version | Used for | Link |
 |---|---|---|---|
-| City Kit (Commercial) | 2.1 | café parasols | https://kenney.nl/assets/city-kit-commercial |
 | Furniture Kit | — | bench, bin, café table, desk, chair, monitor, laptop, sofa, bed, shelf, plant | https://kenney.nl/assets/furniture-kit |
 | Mini Characters | — | fallback characters (not shipped) | https://kenney.nl/assets/mini-characters |
 
@@ -45,7 +44,7 @@ prunes, quantizes and writes meshopt-compressed GLBs (three.js decodes them with
 matches the size and floor pivot of the placeholder it replaces
 (`src/game/assets/fit.js`, unit tested).
 
-To rebuild: download the six zips from the links above, unzip each into
+To rebuild: download the Kenney zips from the links above, unzip each into
 `client/fyp-f25-cybersecurity-game/assets-src/` using the folder names in
 `PACK` in `assets.config.mjs`, then run `npm run assets`.
 

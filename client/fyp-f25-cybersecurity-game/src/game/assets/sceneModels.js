@@ -8,7 +8,7 @@ import { MODEL } from "./manifest";
 
 const PEOPLE = [MODEL.player, ...MODEL.npcs];
 const STREET = [
-  MODEL.bench, MODEL.bin, MODEL.parasol, MODEL.cafeTable, ...MODEL.cars,
+  MODEL.bench, MODEL.bin, MODEL.cafeTable, ...MODEL.cars,
 ];
 const FURNITURE = [
   MODEL.desk, MODEL.chair, MODEL.monitor, MODEL.laptop, MODEL.sofa, MODEL.bed, MODEL.shelf, MODEL.plant,

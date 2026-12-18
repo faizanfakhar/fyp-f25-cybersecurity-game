@@ -13,6 +13,7 @@
 // ============================================================
 
 import * as THREE from "three";
+import { pulse01 } from "../systems/motion";
 import { Scene3D } from "@enable3d/phaser-extension";
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
@@ -62,6 +63,34 @@ import { setWorldUVs } from "./kit/props";
 
 export const STATIC = { mass: 0, collisionFlags: 1 };
 const FALL_LIMIT = -20;
+
+let ring = null;
+/** White ring on transparent: tinted per door by the material colour. Drawn once. */
+function ringTexture() {
+  if (ring) return ring;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const fill = g.createRadialGradient(64, 64, 10, 64, 64, 58);
+  fill.addColorStop(0, "rgba(255,255,255,0.05)");
+  fill.addColorStop(0.75, "rgba(255,255,255,0.22)");
+  fill.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = fill;
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "rgba(255,255,255,0.95)";
+  g.lineWidth = 5;
+  g.beginPath();
+  g.arc(64, 64, 50, 0, Math.PI * 2);
+  g.stroke();
+  g.lineWidth = 2;
+  g.strokeStyle = "rgba(255,255,255,0.5)";
+  g.beginPath();
+  g.arc(64, 64, 41, 0, Math.PI * 2);
+  g.stroke();
+  ring = new THREE.CanvasTexture(c);
+  ring.colorSpace = THREE.SRGBColorSpace;
+  return ring;
+}
 
 export default class WorldScene extends Scene3D {
   /**
@@ -282,12 +311,14 @@ export default class WorldScene extends Scene3D {
   addDoor(door) {
     const radius = door.radius ?? 1.1;
     if (door.visible !== false) {
+      // A soft painted ring (bright rim, faint fill) that breathes slowly.
       const pad = new THREE.Mesh(
-        new THREE.CircleGeometry(radius, 24),
-        new THREE.MeshBasicMaterial({ color: door.color ?? 0x38bdf8, transparent: true, opacity: 0.55 }),
+        new THREE.PlaneGeometry(radius * 2.2, radius * 2.2),
+        new THREE.MeshBasicMaterial({ map: ringTexture(), color: door.color ?? 0x38bdf8, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false }),
       );
       pad.rotation.x = -Math.PI / 2;
-      pad.position.set(door.x, 0.04, door.z);
+      pad.position.set(door.x, 0.045, door.z);
+      pad.renderOrder = 2;
       this.third.scene.add(pad);
       door.mesh = pad;
     }
@@ -296,6 +327,8 @@ export default class WorldScene extends Scene3D {
   }
 
   checkDoors() {
+    const t = this.time.now / 1000;
+    for (const d of this.doors) if (d.mesh) d.mesh.material.opacity = 0.55 + 0.4 * pulse01(t, 2.4); // 0.38 Hz
     const p = this.player.position;
     const hit = this.doors.find((d) => onPad(p, d, d.radius));
     const id = hit?.id ?? null;

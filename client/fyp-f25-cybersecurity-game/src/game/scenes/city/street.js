@@ -30,7 +30,7 @@ export const STREET_LOOK = {
   lampHead: { color: 0x3a3f44, rough: 0.4, metal: 0.7 },
   lampLens: { color: 0xfff6e0, emissive: 0xfff1d0, glow: 1.2 },
   bark: { color: 0x5a4632, rough: 0.95 },
-  leaves: [{ color: 0x5f8a3e, rough: 0.9 }, { color: 0x4d7a35, rough: 0.9 }, { color: 0x6f9645, rough: 0.9 }],
+  leaves: [{ color: 0x46693a, rough: 0.95 }, { color: 0x3a5c30, rough: 0.95 }, { color: 0x587a3f, rough: 0.95 }],
 };
 
 const box = (size, at, look, extra = {}) => ({ shape: "box", size, at, ...look, ...extra });
@@ -140,10 +140,16 @@ export const TREE = [
   cyl([0.11, 0.17, 3.2], [0, 1.6, 0], STREET_LOOK.bark, { segments: 7 }),
   cyl([0.05, 0.08, 1.6], [0.35, 3.1, 0.1], STREET_LOOK.bark, { segments: 5, rotZ: -0.6 }),
   cyl([0.05, 0.08, 1.4], [-0.3, 3.2, -0.15], STREET_LOOK.bark, { segments: 5, rotZ: 0.55 }),
-  { shape: "sphere", size: [1.55], at: [0, 4.3, 0], ...STREET_LOOK.leaves[0], detail: 1 },
-  { shape: "sphere", size: [1.2], at: [0.95, 3.85, 0.35], ...STREET_LOOK.leaves[1], detail: 1 },
-  { shape: "sphere", size: [1.15], at: [-0.9, 3.95, -0.3], ...STREET_LOOK.leaves[2], detail: 1 },
-  { shape: "sphere", size: [1.05], at: [0.2, 5.0, -0.6], ...STREET_LOOK.leaves[1], detail: 1 },
+  { shape: "sphere", size: [0.95], at: [0, 4.55, 0], ...STREET_LOOK.leaves[0], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.8], at: [0.85, 4.15, 0.3], ...STREET_LOOK.leaves[1], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.78], at: [-0.8, 4.2, -0.25], ...STREET_LOOK.leaves[2], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.7], at: [0.25, 5.15, -0.45], ...STREET_LOOK.leaves[1], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.72], at: [-0.35, 4.9, 0.65], ...STREET_LOOK.leaves[0], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.62], at: [0.75, 4.85, -0.55], ...STREET_LOOK.leaves[2], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.6], at: [-0.9, 4.75, 0.35], ...STREET_LOOK.leaves[1], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.55], at: [0.1, 3.75, 0.75], ...STREET_LOOK.leaves[2], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.58], at: [0.3, 3.8, -0.8], ...STREET_LOOK.leaves[0], detail: 1, scaleY: 0.82 },
+  { shape: "sphere", size: [0.5], at: [-0.2, 5.55, 0.1], ...STREET_LOOK.leaves[2], detail: 1, scaleY: 0.82 },
 ];
 
 /** Signposts: pole + a sign (painted from the atlas). */

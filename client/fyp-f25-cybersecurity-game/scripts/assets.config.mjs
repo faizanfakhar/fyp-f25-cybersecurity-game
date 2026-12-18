@@ -97,7 +97,6 @@ export default [
   // ── Street ────────────────────────────────────────────────
   { key: "street-bench", pack: PACK.furniture, file: FURN("bench"), fit: { y: 1.0 }, recolor: { wood: "#7a5a3c" } },
   { key: "street-bin", pack: PACK.furniture, file: FURN("trashcan"), fit: { y: 0.95 }, recolor: { metal: "#2f4a3a", metalDark: "#1e2b24" } },
-  { key: "street-parasol", pack: PACK.commercial, file: GLB("detail-parasol-a"), fit: { y: 2.6 } },
   { key: "street-cafe-table", pack: PACK.furniture, file: FURN("tableRound"), fit: { y: 0.78 }, recolor: { wood: "#6b4a33" } },
   // Quaternius cars (CC0); body paint tinted per parked car.
   { key: "car-sedan", pack: PACK.quaternius, file: "car.glb", fit: { z: 4.3 }, paint: "LightBlue", bake: true },

@@ -66,9 +66,16 @@ export const CAFE_TABLE = [
   box([0.42, 0.05, 0.42], [-0.6, 0.45, 0], C.darkWood),
 ];
 
+/** Café parasol: weighted base, pole, square canvas canopy with a valance (tinted per instance). */
 export const UMBRELLA = [
-  cyl([0.03, 0.03, 2.3], [0, 1.15, 0], C.darkMetal),
-  { shape: "cone", size: [1.3, 0.5], at: [0, 2.4, 0], color: 0xf97316, tint: true, segments: 8 },
+  box([0.5, 0.06, 0.5], [0, 0.03, 0], 0x2b2e31, { rough: 0.6 }),
+  cyl([0.025, 0.025, 2.4], [0, 1.2, 0], 0xd8d4cc, { rough: 0.4, metal: 0.6 }),
+  { shape: "cone", size: [1.45, 0.45], at: [0, 2.42, 0], color: 0xe9e1cf, tint: true, segments: 4, rotY: Math.PI / 4, rough: 0.95 },
+  box([2.05, 0.14, 0.02], [0, 2.13, 1.02], 0xe9e1cf, { tint: true, rough: 0.95 }),
+  box([2.05, 0.14, 0.02], [0, 2.13, -1.02], 0xe9e1cf, { tint: true, rough: 0.95 }),
+  box([0.02, 0.14, 2.05], [1.02, 2.13, 0], 0xe9e1cf, { tint: true, rough: 0.95 }),
+  box([0.02, 0.14, 2.05], [-1.02, 2.13, 0], 0xe9e1cf, { tint: true, rough: 0.95 }),
+  cyl([0.04, 0.04, 0.12], [0, 2.7, 0], 0xd8d4cc),
 ];
 
 export const BIN = [cyl([0.28, 0.24, 0.9], [0, 0.45, 0], 0x15803d)];

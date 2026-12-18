@@ -251,7 +251,8 @@ export default class CityScene extends WorldScene {
     // Cafe terrace in front of the Daily Grind (north side, x = -45).
     const tables = [-51.5, -48.5, -41.5, -38.5].map((x) => ({ x, z: -9.4 }));
     this.addProps(MODEL.cafeTable, tables, CAFE_TABLE);
-    this.addProps(MODEL.parasol, tables.map((t, i) => ({ ...t, color: i % 2 ? 0xf97316 : 0x0ea5e9 })), UMBRELLA);
+    // Canvas parasols in the café's colours (cream and deep green).
+    this.third.scene.add(addInstanced(UMBRELLA, tables.map((t, i) => ({ ...t, color: i % 2 ? 0x2f5d50 : 0xe9e1cf }))));
     for (const t of tables) this.addCollider(t.x, 0.4, t.z, 1.6, 0.8, 0.8);
 
     // One-off props: ATM by SecureBank, parking meter, a USB stick.

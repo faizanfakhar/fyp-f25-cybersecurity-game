@@ -279,27 +279,6 @@
       "bytes": 4188,
       "source": "Furniture Kit — trashcan.glb"
     },
-    "street-parasol": {
-      "url": "models/street-parasol.glb",
-      "scale": 5.7778,
-      "offset": [
-        0,
-        0,
-        0
-      ],
-      "size": [
-        2.0015,
-        2.6,
-        2.3111
-      ],
-      "rotY": 0,
-      "triangles": 96,
-      "drawCalls": 1,
-      "skinned": false,
-      "animations": [],
-      "bytes": 15184,
-      "source": "City Kit (Commercial) — detail-parasol-a.glb"
-    },
     "street-cafe-table": {
       "url": "models/street-cafe-table.glb",
       "scale": 2.1269,

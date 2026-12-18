@@ -35,19 +35,19 @@ function Meter({ label, icon, value, max, color, display }) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
   const low = value / max < LOW_AT;
   return (
-    <div className="w-44">
-      <div className="flex justify-between text-[11px] font-medium text-slate-200">
-        <span>
-          <span aria-hidden>{icon} </span>
+    <div className="w-48">
+      <div className="flex items-baseline justify-between text-[11px] text-slate-300">
+        <span className="font-semibold uppercase tracking-wider">
+          <span aria-hidden className="mr-1">{icon}</span>
           {label}
         </span>
-        <span className="tabular-nums">
+        <span className="text-[13px] font-bold tabular-nums text-white">
           {low && <span className="mr-1 rounded bg-amber-300 px-1 font-bold text-slate-950">⚠ Low</span>}
           {display ?? `${Math.round(value)}`}
         </span>
       </div>
-      <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-700/70" role="meter" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}>
-        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: color }} />
+      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10" role="meter" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}>
+        <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${color}cc, ${color})`, boxShadow: `0 0 8px ${color}66` }} />
       </div>
     </div>
   );
@@ -62,7 +62,7 @@ export default function Hud() {
 
   return (
     <>
-      <div className="absolute left-3 top-3 space-y-2 rounded-xl bg-slate-950/80 px-3.5 py-3 shadow-lg">
+      <div className="absolute left-3 top-3 space-y-2.5 rounded-2xl bg-gradient-to-b from-slate-950/90 to-slate-900/80 px-4 py-3.5 shadow-2xl ring-1 ring-white/10">
         <Meter label="Security Health" icon="🛡️" value={meters.securityHealth} max={100} color={METER_COLOURS.security} />
         <Meter
           label="Bank Balance"
@@ -75,16 +75,19 @@ export default function Hud() {
         <Meter label="Privacy" icon="🔒" value={meters.privacy} max={100} color={METER_COLOURS.privacy} />
       </div>
 
-      <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-xl bg-slate-950/80 px-4 py-2 text-center shadow-lg">
-        <div className="text-sm font-semibold text-white">{LOCATION_NAMES[location] ?? location}</div>
-        <div className="mt-0.5 max-w-[46ch] text-xs text-slate-300">{objective}</div>
+      <div className="absolute left-1/2 top-3 -translate-x-1/2 rounded-2xl bg-gradient-to-b from-slate-950/90 to-slate-900/80 px-5 py-2.5 text-center shadow-2xl ring-1 ring-white/10">
+        <div className="flex items-center justify-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-cyan-300">
+          <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-cyan-400" />
+          {LOCATION_NAMES[location] ?? location}
+        </div>
+        <div className="mt-1 max-w-[46ch] text-[13px] font-medium leading-snug text-slate-100">{objective}</div>
       </div>
 
       {/* z-30: above the touch look-drag layer, or phones could never tap it. */}
       <button
         type="button"
         onClick={() => EventBus.emit(EVENTS.PHONE_TOGGLE)}
-        className="pointer-events-auto absolute bottom-4 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/85 text-2xl shadow-xl ring-1 ring-slate-600 hover:bg-slate-800"
+        className="pointer-events-auto absolute bottom-4 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-b from-slate-800 to-slate-950 text-2xl shadow-2xl ring-1 ring-white/15 transition hover:ring-cyan-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
         aria-label={`Phone (${phoneKey})${unread ? `, ${unread} unread` : ""}`}
         title={`Phone (${phoneKey})`}
       >

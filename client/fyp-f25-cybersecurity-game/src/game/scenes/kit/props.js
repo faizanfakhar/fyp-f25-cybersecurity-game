@@ -72,7 +72,7 @@ function partMatrix(part, place) {
   const local = new THREE.Matrix4().compose(
     _p.set(part.at?.[0] ?? 0, part.at?.[1] ?? 0, part.at?.[2] ?? 0),
     _q.setFromEuler(_e.set(part.rotX ?? 0, part.rotY ?? 0, part.rotZ ?? 0)),
-    _s.set(1, 1, 1),
+    _s.set(1, part.scaleY ?? 1, 1), // scaleY: squash (tree canopy clusters)
   );
   const world = new THREE.Matrix4().compose(
     _p.set(place.x ?? 0, place.y ?? 0, place.z ?? 0),

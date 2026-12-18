@@ -117,7 +117,7 @@ export default function RegisterPage() {
             Create Your Account
           </h1>
           <p className="text-[#8B949E] text-sm mt-1">
-            Join the CyberGame Training Platform
+            Join CyberCity: learn to spot everyday cyber attacks
           </p>
         </div>
 

@@ -187,6 +187,17 @@ const APP_BODY = {
   buddy: <BuddyApp />,
 };
 
+/** App icon tiles: a gradient per app, like a real home screen. */
+const APP_TINT = {
+  messages: "from-emerald-500 to-green-700",
+  calls: "from-lime-500 to-emerald-700",
+  authenticator: "from-amber-400 to-orange-600",
+  mail: "from-sky-400 to-blue-700",
+  map: "from-teal-400 to-cyan-700",
+  wifi: "from-indigo-400 to-violet-700",
+  buddy: "from-fuchsia-500 to-purple-700",
+};
+
 export default function Phone() {
   const open = usePhoneStore((s) => s.open);
   const app = usePhoneStore((s) => s.app);
@@ -214,11 +225,18 @@ export default function Phone() {
       <div
         role="dialog"
         aria-label="Phone"
-        className="flex h-[min(86vh,620px)] w-[min(92vw,320px)] flex-col overflow-hidden rounded-[2rem] border-4 border-slate-700 bg-slate-900 text-slate-100 shadow-2xl"
+        className="relative flex h-[min(86vh,620px)] w-[min(92vw,320px)] flex-col overflow-hidden rounded-[2.4rem] border-[6px] border-slate-950 bg-gradient-to-br from-slate-900 via-[#101a2e] to-[#0b2530] text-slate-100 shadow-[0_25px_60px_rgba(0,0,0,0.55)] ring-1 ring-slate-500/60"
       >
-        <div className="flex items-center justify-between px-5 pb-2 pt-3 text-xs text-slate-400">
-          <span>CyberCity</span>
+        <div className="relative flex items-center justify-between px-6 pb-2 pt-3 text-[11px] font-semibold text-slate-200">
           <span className="tabular-nums">{new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+          <span aria-hidden className="absolute left-1/2 top-2 h-5 w-20 -translate-x-1/2 rounded-full bg-black" />
+          <span aria-hidden className="flex items-center gap-1.5 text-slate-300">
+            <span className="tracking-tighter">▂▄▆</span>
+            <span>CityNet 4G</span>
+            <span className="inline-flex h-2.5 w-5 items-center rounded-[3px] border border-slate-300 p-px">
+              <span className="h-full w-3/4 rounded-[1px] bg-emerald-400" />
+            </span>
+          </span>
         </div>
 
         {current ? (
@@ -240,7 +258,7 @@ export default function Phone() {
               const n = unreadCount(notifications, a.id);
               return (
                 <button key={a.id} onClick={() => openApp(a.id)} className="group flex flex-col items-center gap-1.5">
-                  <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-2xl group-hover:bg-slate-700 [@media(max-height:480px)]:h-12 [@media(max-height:480px)]:w-12 [@media(max-height:480px)]:text-xl">
+                  <span className={`relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br ${APP_TINT[a.id] ?? "from-slate-600 to-slate-800"} text-2xl shadow-lg ring-1 ring-white/15 transition group-hover:scale-105 group-hover:brightness-110 [@media(max-height:480px)]:h-12 [@media(max-height:480px)]:w-12 [@media(max-height:480px)]:text-xl`}>
                     {a.icon}
                     {n > 0 && (
                       <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold">

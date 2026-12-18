@@ -70,8 +70,8 @@ export default function PlayerDashboard() {
               <Shield className="text-cyan-400" size={20} />
             </div>
             <div>
-              <p className="text-white font-bold text-sm leading-none">CyberGame</p>
-              <p className="text-[#8B949E] text-xs mt-0.5">Training Platform</p>
+              <p className="text-white font-bold text-sm leading-none">CyberCity</p>
+              <p className="text-[#8B949E] text-xs mt-0.5">Cyber awareness</p>
             </div>
           </div>
         </div>

@@ -142,7 +142,7 @@ export default function AdminDashboard() {
               <Shield className="text-orange-400" size={20} />
             </div>
             <div>
-              <p className="text-white font-bold text-sm leading-none">CyberGame</p>
+              <p className="text-white font-bold text-sm leading-none">CyberCity</p>
               <p className="text-orange-400 text-xs mt-0.5 font-medium">Admin Panel</p>
             </div>
           </div>
