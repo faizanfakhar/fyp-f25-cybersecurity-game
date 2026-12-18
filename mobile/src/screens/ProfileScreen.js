@@ -1,5 +1,6 @@
 // ============================================================
-// src/screens/ProfileScreen.js — User Profile Screen
+// src/screens/ProfileScreen.js — Profile: name from the account,
+// score, stars and upgrades from the server (GET /api/world/state).
 // ============================================================
 
 import {
@@ -9,28 +10,25 @@ import {
 import { signOut } from "firebase/auth";
 import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
+import { useServerProgress } from "../hooks/useServerProgress";
 
-const ACHIEVEMENTS = [
-  { icon: "🎯", title: "First Mission",    desc: "Completed your first mission",   earned: true  },
-  { icon: "🔥", title: "On Fire",          desc: "Complete 3 missions in a row",   earned: false },
-  { icon: "🛡️", title: "Cyber Defender",   desc: "Score over 1000 points",         earned: false },
-  { icon: "🏆", title: "Top Player",       desc: "Reach the top 10 leaderboard",   earned: false },
-  { icon: "⚡", title: "Speed Runner",     desc: "Complete a mission under 2 mins", earned: false },
-];
+const UPGRADE_NAMES = {
+  "password-manager": "🔑 Password manager",
+  vpn: "🛡️ VPN",
+  "security-key": "🗝️ Hardware security key",
+};
 
-export default function ProfileScreen({ navigation }) {
+export default function ProfileScreen() {
   const { user, userData } = useAuth();
+  const { progress, error } = useServerProgress();
 
-  const displayName       = userData?.displayName || user?.displayName || "Player";
-  const email             = userData?.email        || user?.email       || "";
-  const level             = userData?.level             ?? 1;
-  const totalScore        = userData?.totalScore        ?? 0;
-  const missionsCompleted = userData?.missionsCompleted ?? 0;
+  const displayName = userData?.displayName || user?.displayName || "Player";
+  const email       = userData?.email        || user?.email       || "";
+  const level       = progress?.level ?? 1;
+  const totalScore  = progress?.totalScore ?? 0;
 
-  const handleLogout = async () => {
-    await signOut(auth);
-    navigation.replace("Login");
-  };
+  // The root stack swaps to the login screens when the user signs out.
+  const handleLogout = () => signOut(auth);
 
   return (
     <SafeAreaView style={styles.container}>
@@ -57,38 +55,28 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.statLabel}>Total Score</Text>
           </View>
           <View style={[styles.statBox, styles.statBorder]}>
-            <Text style={styles.statValue}>{missionsCompleted}</Text>
-            <Text style={styles.statLabel}>Missions Done</Text>
+            <Text style={styles.statValue}>{progress ? `${progress.blocked}/${progress.total}` : "–"}</Text>
+            <Text style={styles.statLabel}>Attacks Stopped</Text>
           </View>
           <View style={styles.statBox}>
-            <Text style={styles.statValue}>{level}</Text>
-            <Text style={styles.statLabel}>Current Level</Text>
+            <Text style={styles.statValue}>{progress?.stars ?? "–"}</Text>
+            <Text style={styles.statLabel}>Stars</Text>
           </View>
         </View>
 
-        {/* XP Progress */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>XP Progress to Next Level</Text>
-          <View style={styles.xpBar}>
-            <View style={[styles.xpFill, { width: `${(totalScore % 1000) / 10}%` }]} />
-          </View>
-          <Text style={styles.xpText}>{totalScore % 1000} / 1000 XP</Text>
-        </View>
+        {error && <Text style={styles.errorText}>{error}</Text>}
 
-        {/* Achievements */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Achievements</Text>
-          {ACHIEVEMENTS.map((item, idx) => (
-            <View key={idx}
-              style={[styles.achievementRow, !item.earned && styles.achievementLocked]}>
-              <Text style={styles.achievementIcon}>{item.icon}</Text>
-              <View style={styles.achievementInfo}>
-                <Text style={styles.achievementTitle}>{item.title}</Text>
-                <Text style={styles.achievementDesc}>{item.desc}</Text>
-              </View>
-              {item.earned && <Text style={styles.earned}>✅</Text>}
+          <Text style={styles.sectionTitle}>Upgrades owned</Text>
+          {progress && progress.upgrades.length === 0 && (
+            <Text style={styles.xpText}>None yet: buy them at SecureBank's counter in the game.</Text>
+          )}
+          {progress?.upgrades.map((id) => (
+            <View key={id} style={styles.achievementRow}>
+              <Text style={styles.achievementTitle}>{UPGRADE_NAMES[id] ?? id}</Text>
             </View>
           ))}
+          {progress?.gameComplete && <Text style={styles.done}>🏁 Story complete: the city is safe.</Text>}
         </View>
 
         {/* Sign Out */}
@@ -150,6 +138,8 @@ const styles = StyleSheet.create({
   achievementTitle:  { color: "#E6EDF3", fontSize: 14, fontWeight: "500" },
   achievementDesc:   { color: "#8B949E", fontSize: 12, marginTop: 2 },
   earned:            { fontSize: 16 },
+  errorText:         { color: "#F87171", fontSize: 13, paddingHorizontal: 20, paddingTop: 12 },
+  done:              { color: "#22C55E", fontSize: 14, marginTop: 8 },
   logoutBtn: {
     margin: 20, borderWidth: 1, borderColor: "#30363D",
     borderRadius: 8, paddingVertical: 14, alignItems: "center",

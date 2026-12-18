@@ -1,6 +1,8 @@
 // ============================================================
 // src/screens/LeaderboardScreen.js — Top Players Leaderboard
-// Live Firestore data — users collection se top 20 players
+// GET /api/leaderboard: top 20, public fields only (rank, name,
+// level, score, attacks stopped). The app no longer lists the
+// users collection, which Firestore now allows to admins only.
 // ============================================================
 
 import { useState, useCallback } from "react";
@@ -8,13 +10,9 @@ import {
   View, Text, ScrollView, StyleSheet, SafeAreaView,
   ActivityIndicator, TouchableOpacity, RefreshControl,
 } from "react-native";
-import { collection, getDocs, orderBy, query, limit } from "firebase/firestore";
 import { useFocusEffect } from "@react-navigation/native";
 
-import { db } from "../services/firebase";
-import { useAuth } from "../context/AuthContext";
-
-const TOP_LIMIT = 20;
+import { fetchLeaderboard } from "../services/api";
 
 const RANK_COLORS = {
   1: "#FFD700",
@@ -28,8 +26,6 @@ const firstNameOf = (p) => nameOf(p).split(" ")[0];
 const initialOf   = (p) => (nameOf(p).charAt(0) || "?").toUpperCase();
 
 export default function LeaderboardScreen() {
-  const { user } = useAuth();
-
   const [players,   setPlayers]   = useState([]);
   const [loading,   setLoading]   = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -37,16 +33,7 @@ export default function LeaderboardScreen() {
 
   const fetchPlayers = useCallback(async () => {
     try {
-      const q = query(
-        collection(db, "users"),
-        orderBy("totalScore", "desc"),
-        limit(TOP_LIMIT)
-      );
-      const snapshot = await getDocs(q);
-      const data = snapshot.docs.map((d, idx) => ({
-        rank: idx + 1,
-        ...d.data(),
-      }));
+      const { players: data } = await fetchLeaderboard();
       setPlayers(data);
       setError(null);
     } catch (err) {
@@ -114,7 +101,7 @@ export default function LeaderboardScreen() {
         <View style={styles.centerBox}>
           <Text style={styles.errorIcon}>🏅</Text>
           <Text style={styles.centerText}>
-            Abhi koi player leaderboard me nahi hai. Pehla mission complete karo!
+            Abhi koi player leaderboard me nahi hai. Play CyberCity to get on the board!
           </Text>
         </View>
       </SafeAreaView>
@@ -178,7 +165,7 @@ export default function LeaderboardScreen() {
         }
       >
         {players.map((player) => {
-          const isMe = player.uid === user?.uid;
+          const isMe = player.me;
           return (
             <View key={player.uid || player.rank} style={[styles.row, isMe && styles.rowMe]}>
               <Text style={[styles.rank, { color: RANK_COLORS[player.rank] || "#8B949E" }]}>
@@ -192,7 +179,7 @@ export default function LeaderboardScreen() {
                   {nameOf(player)}{isMe ? " (You)" : ""}
                 </Text>
                 <Text style={styles.playerStats}>
-                  Level {player.level || 1} • {player.missionsCompleted || 0} missions
+                  Level {player.level || 1} • {player.cleared || 0} attacks stopped
                 </Text>
               </View>
               <Text style={styles.score}>{(player.totalScore || 0).toLocaleString()} pts</Text>

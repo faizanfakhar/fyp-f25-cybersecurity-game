@@ -1,30 +1,24 @@
+// ============================================================
+// src/navigation/TabNavigator.js — bottom tabs. The Play tab opens
+// CyberCity full screen (GameScreen, in the root stack above the
+// tabs); the old client-scored mission screens are gone (Phase 9).
+// ============================================================
+
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Text } from "react-native";
 
-import DashboardScreen       from "../screens/DashboardScreen";
-import MissionsScreen        from "../screens/MissionsScreen";
-import LeaderboardScreen     from "../screens/LeaderboardScreen";
-import ProfileScreen         from "../screens/ProfileScreen";
-import PhishingMissionScreen from "../screens/PhishingMissionScreen";
-import BankingMissionScreen  from "../screens/BankingMissionScreen";
+import DashboardScreen   from "../screens/DashboardScreen";
+import LeaderboardScreen from "../screens/LeaderboardScreen";
+import ProfileScreen     from "../screens/ProfileScreen";
 
-const Tab   = createBottomTabNavigator();
-const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
 
 const TabIcon = ({ icon, focused }) => (
   <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }}>{icon}</Text>
 );
 
-function MissionsStack() {
-  return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="MissionsList"    component={MissionsScreen} />
-      <Stack.Screen name="PhishingMission" component={PhishingMissionScreen} />
-      <Stack.Screen name="BankingMission"  component={BankingMissionScreen} />
-    </Stack.Navigator>
-  );
-}
+// Never shown: pressing the tab opens the game instead.
+const PlayPlaceholder = () => null;
 
 export default function TabNavigator() {
   return (
@@ -45,7 +39,17 @@ export default function TabNavigator() {
       }}
     >
       <Tab.Screen name="Home"        component={DashboardScreen}   options={{ tabBarLabel: "Dashboard",   tabBarIcon: ({ focused }) => <TabIcon icon="🏠" focused={focused} /> }} />
-      <Tab.Screen name="Missions"    component={MissionsStack}     options={{ tabBarLabel: "Missions",    tabBarIcon: ({ focused }) => <TabIcon icon="🎯" focused={focused} /> }} />
+      <Tab.Screen
+        name="Missions"
+        component={PlayPlaceholder}
+        options={{ tabBarLabel: "Play", tabBarIcon: ({ focused }) => <TabIcon icon="🎮" focused={focused} /> }}
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            e.preventDefault();
+            navigation.navigate("Game");
+          },
+        })}
+      />
       <Tab.Screen name="Leaderboard" component={LeaderboardScreen} options={{ tabBarLabel: "Leaderboard", tabBarIcon: ({ focused }) => <TabIcon icon="🏆" focused={focused} /> }} />
       <Tab.Screen name="Profile"     component={ProfileScreen}     options={{ tabBarLabel: "Profile",     tabBarIcon: ({ focused }) => <TabIcon icon="👤" focused={focused} /> }} />
     </Tab.Navigator>

@@ -10,6 +10,7 @@ import { View, ActivityIndicator } from "react-native";
 import LoginScreen    from "../screens/LoginScreen";
 import RegisterScreen from "../screens/RegisterScreen";
 import TabNavigator   from "./TabNavigator";
+import GameScreen     from "../screens/GameScreen";
 
 const Stack = createNativeStackNavigator();
 
@@ -28,7 +29,11 @@ export default function AppNavigator() {
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {user ? (
-          <Stack.Screen name="Main" component={TabNavigator} />
+          <>
+            <Stack.Screen name="Main" component={TabNavigator} />
+            {/* Full screen above the tabs; it locks itself to landscape. */}
+            <Stack.Screen name="Game" component={GameScreen} options={{ animation: "fade", gestureEnabled: false }} />
+          </>
         ) : (
           <>
             <Stack.Screen name="Login"    component={LoginScreen} />
