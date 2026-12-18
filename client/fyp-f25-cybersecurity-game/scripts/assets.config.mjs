@@ -95,10 +95,10 @@ export default [
   person("char-staff", "business-man", "character", SPEED.character, 1),
 
   // ── Street ────────────────────────────────────────────────
-  { key: "street-bench", pack: PACK.furniture, file: FURN("bench"), fit: { y: 1.0 } },
-  { key: "street-bin", pack: PACK.furniture, file: FURN("trashcan"), fit: { y: 0.95 } },
+  { key: "street-bench", pack: PACK.furniture, file: FURN("bench"), fit: { y: 1.0 }, recolor: { wood: "#7a5a3c" } },
+  { key: "street-bin", pack: PACK.furniture, file: FURN("trashcan"), fit: { y: 0.95 }, recolor: { metal: "#2f4a3a", metalDark: "#1e2b24" } },
   { key: "street-parasol", pack: PACK.commercial, file: GLB("detail-parasol-a"), fit: { y: 2.6 } },
-  { key: "street-cafe-table", pack: PACK.furniture, file: FURN("tableRound"), fit: { y: 0.78 } },
+  { key: "street-cafe-table", pack: PACK.furniture, file: FURN("tableRound"), fit: { y: 0.78 }, recolor: { wood: "#6b4a33" } },
   // Quaternius cars (CC0); body paint tinted per parked car.
   { key: "car-sedan", pack: PACK.quaternius, file: "car.glb", fit: { z: 4.3 }, paint: "LightBlue", bake: true },
   { key: "car-suv", pack: PACK.quaternius, file: "suv.glb", fit: { z: 4.6 }, paint: "White", bake: true },
@@ -107,12 +107,12 @@ export default [
   { key: "car-van", pack: PACK.quaternius, file: "pickup.glb", fit: { z: 5.0 } },
 
   // ── Indoors ───────────────────────────────────────────────
-  { key: "furn-desk", pack: PACK.furniture, file: FURN("desk"), fit: { x: 1.6 } },
-  { key: "furn-chair", pack: PACK.furniture, file: FURN("chairDesk"), fit: { y: 1.05 } },
-  { key: "furn-monitor", pack: PACK.furniture, file: FURN("computerScreen"), fit: { x: 0.62 }, lift: 0.78 },
-  { key: "furn-laptop", pack: PACK.furniture, file: FURN("laptop"), fit: { x: 0.38 }, lift: 0.78 },
-  { key: "furn-sofa", pack: PACK.furniture, file: FURN("loungeSofa"), fit: { x: 2.0 } },
-  { key: "furn-bed", pack: PACK.furniture, file: FURN("bedDouble"), fit: { z: 2.1 } },
-  { key: "furn-shelf", pack: PACK.furniture, file: FURN("bookcaseOpen"), fit: { y: 1.8 } },
-  { key: "furn-plant", pack: PACK.furniture, file: FURN("pottedPlant"), fit: { y: 0.95 } },
+  { key: "furn-desk", pack: PACK.furniture, file: FURN("desk"), fit: { x: 1.6 }, recolor: { wood: "#6b4a33", metal: "#3a3d42" } },
+  { key: "furn-chair", pack: PACK.furniture, file: FURN("chairDesk"), fit: { y: 1.05 }, recolor: { carpet: "#2b2f36", metalMedium: "#55595f" } },
+  { key: "furn-monitor", pack: PACK.furniture, file: FURN("computerScreen"), fit: { x: 0.62 }, lift: 0.78, recolor: { metal: "#1c1f24", metalDark: "#0e1013" } },
+  { key: "furn-laptop", pack: PACK.furniture, file: FURN("laptop"), fit: { x: 0.38 }, lift: 0.78, recolor: { metal: "#9ca3ab", metalMedium: "#6b7179", metalDark: "#1c1f24" } },
+  { key: "furn-sofa", pack: PACK.furniture, file: FURN("loungeSofa"), fit: { x: 2.0 }, recolor: { carpet: "#5d6b66", wood: "#4a3324" } },
+  { key: "furn-bed", pack: PACK.furniture, file: FURN("bedDouble"), fit: { z: 2.1 }, recolor: { carpet: "#7a5c4a", carpetWhite: "#ece6dc", wood: "#5a3e2b", metal: "#3a3d42" } },
+  { key: "furn-shelf", pack: PACK.furniture, file: FURN("bookcaseOpen"), fit: { y: 1.8 }, recolor: { wood: "#6b4a33" } },
+  { key: "furn-plant", pack: PACK.furniture, file: FURN("pottedPlant"), fit: { y: 0.95 }, recolor: { plant: "#3f6b35", wood: "#8a6a50", woodDark: "#4a3324" } },
 ];

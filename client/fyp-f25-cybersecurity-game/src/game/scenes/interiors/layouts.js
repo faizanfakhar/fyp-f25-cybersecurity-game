@@ -41,9 +41,9 @@ export const HOME = {
   objective: "Look around your home: the laptop, the Wi-Fi router and the phone.",
   build(api) {
     // Living area (left).
-    api.place(RUG(0x9f1239, 3.6, 2.6), -4.2, -2.2);
+    api.place(RUG(0x7a2430, 3.6, 2.6), -4.2, -2.2);
     api.place(SOFA, -4.2, -1.2, Math.PI, { collide: [2.0, 0.9, 0.9] });
-    api.place(WALL_SCREEN(2.2, 1.2, 0x1e3a8a), -4.2, -4.78, 0, { y: 1.6 });
+    api.place(WALL_SCREEN(2.2, 1.2, 0x10151c), -4.2, -4.78, 0, { y: 1.6 });
     api.place(box([0.6, 0.55, 0.6], [0, 0.27, 0], C.darkWood), -6.2, -1.2, 0, { collide: [0.6, 0.6, 0.6] });
     api.place(box([0.09, 0.02, 0.17], [0, 0.56, 0], C.black), -6.2, -1.2); // home phone
     api.interact({ id: "phone", label: "home phone", verb: "Check", x: -6.2, y: 0.6, z: -1.2, radius: 1.5,
@@ -85,7 +85,7 @@ export const MAIL = {
   trim: 0x1d4ed8,
   objective: "Collect your mail and check the terminals.",
   build(api) {
-    api.place(COUNTER(8, 0x1d4ed8), 0, -3.4, 0, { collide: [8, 1.1, 0.8] });
+    api.place(COUNTER(8, 0x2c3e66), 0, -3.4, 0, { collide: [8, 1.1, 0.8] });
     api.place(PERSON, 0, -4.4, 0, { collide: [0.6, 1.7, 0.6] });
     api.interact({ id: "clerk", label: "postal clerk", verb: "Talk to", x: 0, z: -2.6, radius: 1.6,
       data: { description: "\"Parcel for you? Show me the tracking SMS... wait, we never send links.\"" } });
@@ -116,7 +116,7 @@ export const BANK = {
   trim: 0x047857,
   objective: "Visit the teller and browse the upgrades shop.",
   build(api) {
-    api.place(COUNTER(10, 0x065f46), 0, -4.0, 0, { collide: [10, 1.1, 0.8] });
+    api.place(COUNTER(10, 0x4a3022), 0, -4.0, 0, { collide: [10, 1.1, 0.8] });
     // Low screen (flat colours cannot be see-through): tellers stay visible.
     api.place(box([10, 0.35, 0.04], [0, 1.27, 0], C.glass), 0, -3.7);
     api.place(PERSON, -2.5, -4.9, 0);
@@ -132,7 +132,7 @@ export const BANK = {
       data: { description: "A guest PC for online banking. Nothing open right now." } });
     // #13: a search result for internet banking is open on the guest PC.
     api.stage("pc-portal", { label: "🌐 Internet banking login", labelBg: "rgba(4, 120, 87, 0.95)" }, -7.6, 1.85, 1.8);
-    api.place(RUG(0x065f46, 3, 6), 0, 1.5);
+    api.place(RUG(0x1f4d3a, 3, 6), 0, 1.5);
     api.place(PLANT, -9.2, -6.2);
     api.place(PLANT, 9.2, -6.2);
     api.place(PLANT, 9.2, 6.2);
@@ -216,7 +216,7 @@ export const HOSPITAL = {
   trim: 0x0891b2,
   objective: "Check in at the records desk and walk the ward.",
   build(api) {
-    api.place(COUNTER(5, 0x0891b2), -6.8, 3.6, 0, { collide: [5, 1.1, 0.8] });
+    api.place(COUNTER(5, 0x3f7d87), -6.8, 3.6, 0, { collide: [5, 1.1, 0.8] });
     api.place(MONITOR, -6.8, 3.4, Math.PI, { y: 0.32 });
     api.place(PERSON, -6.8, 2.7, Math.PI);
     api.interact({ id: "records", label: "records desk", verb: "Use", x: -6.8, z: 4.6, radius: 1.8,

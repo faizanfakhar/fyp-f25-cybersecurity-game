@@ -106,12 +106,12 @@ function textureFor(url, img, repeat, colour) {
  * @param {{ uvScale?: number, normal?: boolean, rough?: boolean }} opts
  *   uvScale > 1 makes the pattern smaller (UVs are in metres)
  */
-export function applySurface(material, key, { uvScale = 1, normal = true, rough = true } = {}) {
+export function applySurface(material, key, { uvScale = 1, normal = true, rough = true, color = true } = {}) {
   const entry = manifest.textures[key];
   if (!entry) return material;
   const repeat = repeatFor(entry.size, 1 / uvScale);
   const slots = [
-    ["map", entry.maps.color, true],
+    ["map", color ? entry.maps.color : null, true],
     ["normalMap", normal ? entry.maps.normal : null, false],
     ["roughnessMap", rough ? entry.maps.rough : null, false],
   ];

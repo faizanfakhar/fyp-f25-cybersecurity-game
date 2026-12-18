@@ -84,7 +84,7 @@ export function material(spec = {}) {
       ...(emissive !== undefined ? { emissive, emissiveIntensity: glow ?? 1 } : {}),
     });
   }
-  if (surface) applySurface(m, surface, { uvScale });
+  if (surface) applySurface(m, surface, { uvScale, color: !spec.detailOnly });
   m.name = key;
   cache.set(key, m);
   return m;

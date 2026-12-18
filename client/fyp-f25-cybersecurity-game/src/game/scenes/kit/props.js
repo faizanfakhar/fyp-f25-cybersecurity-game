@@ -24,7 +24,7 @@ import { material as makeMaterial, materialKey } from "../../render/materials";
 import { boxProjectUVs } from "../../render/uv";
 
 /** The material spec of a part (see render/materials.js). */
-export const LOOK_KEYS = ["custom", "color", "surface", "uvScale", "rough", "metal", "emissive", "glow", "opacity", "env", "flat", "doubleSided"];
+export const LOOK_KEYS = ["custom", "color", "surface", "uvScale", "rough", "metal", "emissive", "glow", "opacity", "env", "flat", "doubleSided", "detailOnly"];
 export function partLook(part, overrides = {}) {
   const spec = {};
   for (const k of LOOK_KEYS) if (part[k] !== undefined) spec[k] = part[k];
@@ -53,6 +53,8 @@ export function partGeometry(part) {
       return new THREE.ConeGeometry(s[0], s[1], part.segments ?? 7);
     case "sphere":
       return new THREE.IcosahedronGeometry(s[0], part.detail ?? 1);
+    case "ceil": // [w, d] plane facing down: seen from inside, invisible from above
+      return new THREE.PlaneGeometry(s[0], s[1]).rotateX(Math.PI / 2);
     default:
       throw new Error(`Unknown prop shape: ${part.shape}`);
   }

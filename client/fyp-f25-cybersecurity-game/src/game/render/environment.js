@@ -32,8 +32,8 @@ export const LIGHTING = Object.freeze({
     fog: 0xc9d6e2,
   },
   indoor: {
-    pbr: { exposure: 0.95, hemi: 0.35, sun: 1.1, env: 0.75 },
-    lambert: { exposure: 1.0, hemi: 1.8, sun: 1.0 },
+    pbr: { exposure: 0.82, hemi: 0.35, sun: 1.1, env: 0.7 },
+    lambert: { exposure: 1.0, hemi: 1.5, sun: 1.0 },
     sunColor: 0xfff4e6,
     sky: 0xf3f1ec,
     ground: 0x7a6e62,

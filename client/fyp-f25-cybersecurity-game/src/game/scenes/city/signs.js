@@ -27,6 +27,7 @@ export const SIGN_STYLES = {
   shop: null, // varied, picked from SHOP_PALETTE by the text
   door: ["#0f172a", "#e2e8f0", "#64748b"],
   locked: ["#7f1d1d", "#ffffff", "#fecaca"],
+  exit: ["#0f7a3d", "#ffffff", "#0b5e2f"],
 };
 const SHOP_PALETTE = [
   ["#14532d", "#ecfdf5", "#86efac"],

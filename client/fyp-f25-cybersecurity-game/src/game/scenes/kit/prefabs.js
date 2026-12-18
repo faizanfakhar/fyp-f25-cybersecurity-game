@@ -1,3 +1,4 @@
+import * as THREE from "three";
 // ============================================================
 // prefabs.js — low-poly placeholder props (see props.js for the
 // part format). Origin on the floor, front facing +Z. Sizes are
@@ -130,32 +131,57 @@ export const PLANT = [
   { shape: "sphere", size: [0.38], at: [0, 0.65, 0], color: C.leaf, detail: 0 },
 ];
 
-export const RUG = (color, w, d) => [box([w, 0.02, d], [0, 0.01, 0], color)];
+/** Woven rug: darker border, field, and a thin inner band. */
+export const RUG = (color, w, d) => {
+  const dark = new THREE.Color(color).multiplyScalar(0.55).getHex();
+  const light = new THREE.Color(color).lerp(new THREE.Color(0xf1e3c8), 0.55).getHex();
+  return [
+    box([w, 0.015, d], [0, 0.008, 0], dark, { rough: 1 }),
+    box([w - 0.3, 0.017, d - 0.3], [0, 0.009, 0], light, { rough: 1 }),
+    box([w - 0.4, 0.019, d - 0.4], [0, 0.01, 0], color, { rough: 1 }),
+  ];
+};
 
-export const COUNTER = (w, color = C.wood) => [
-  box([w, 1.05, 0.7], [0, 0.52, 0], color),
-  box([w + 0.1, 0.05, 0.8], [0, 1.07, 0], C.white),
-];
+/** Service counter: recessed kick plinth, panelled front, stone top. */
+export const COUNTER = (w, color = C.wood) => {
+  const groove = new THREE.Color(color).multiplyScalar(0.7).getHex();
+  const panels = Math.max(1, Math.round(w / 1.2));
+  const parts = [
+    box([w - 0.1, 0.1, 0.6], [0, 0.05, -0.03], 0x1f2328, { rough: 0.8 }),
+    box([w, 0.95, 0.7], [0, 0.575, 0], color, { rough: 0.55 }),
+    box([w + 0.1, 0.05, 0.8], [0, 1.075, 0], 0xe9e5dd, { rough: 0.3 }),
+  ];
+  for (let i = 1; i < panels; i++) parts.push(box([0.03, 0.85, 0.01], [-w / 2 + (i * w) / panels, 0.58, 0.355], groove));
+  parts.push(box([w - 0.1, 0.03, 0.01], [0, 0.98, 0.355], groove));
+  return parts;
+};
 
 export const WALL_SCREEN = (w, h, glow = 0x1d4ed8) => [
-  box([w, h, 0.06], [0, 0, 0], C.black),
-  box([w - 0.1, h - 0.1, 0.01], [0, 0, 0.035], C.screen, { emissive: glow }),
+  box([w, h, 0.05], [0, 0, 0], 0x14161a, { rough: 0.4, metal: 0.3 }),
+  box([w - 0.06, h - 0.06, 0.01], [0, 0, 0.03], C.screen, { emissive: glow, glow: 0.6, rough: 0.15 }),
 ];
 
 export const KIOSK = [
-  box([0.6, 1.1, 0.5], [0, 0.55, 0], C.darkMetal),
-  box([0.5, 0.36, 0.04], [0, 1.25, 0.05], C.screen, { emissive: 0x0891b2, rotX: -0.35 }),
+  box([0.5, 0.08, 0.42], [0, 0.04, 0], 0x1f2328),
+  box([0.56, 1.0, 0.46], [0, 0.58, 0], 0x3b4148, { rough: 0.4, metal: 0.5 }),
+  box([0.6, 0.46, 0.08], [0, 1.25, 0.05], 0x23272d, { rotX: -0.35, rough: 0.4, metal: 0.4 }),
+  box([0.5, 0.36, 0.02], [0, 1.26, 0.1], C.screen, { emissive: 0x2a7fa8, glow: 0.7, rotX: -0.35 }),
+  box([0.3, 0.02, 0.12], [0, 0.95, 0.25], 0x15181c), // card / receipt slot
 ];
 
 export const PARCEL_STACK = [
-  box([0.5, 0.35, 0.4], [0, 0.18, 0], 0xc08a4f),
-  box([0.4, 0.3, 0.35], [0.1, 0.5, 0], 0xb07a40),
-  box([0.35, 0.25, 0.3], [-0.05, 0.78, 0.02], 0xc08a4f),
+  box([0.5, 0.35, 0.4], [0, 0.18, 0], 0xb98c5a, { rough: 0.95 }),
+  box([0.08, 0.352, 0.402], [0, 0.18, 0], 0xd9c7a1, { rough: 0.6 }),
+  box([0.4, 0.3, 0.35], [0.1, 0.5, 0], 0xa97c4b, { rough: 0.95 }),
+  box([0.402, 0.06, 0.352], [0.1, 0.62, 0], 0xd9c7a1, { rough: 0.6 }),
+  box([0.35, 0.25, 0.3], [-0.05, 0.78, 0.02], 0xbf9462, { rough: 0.95 }),
+  box([0.2, 0.01, 0.12], [-0.05, 0.906, 0.05], 0xf4f4f0), // shipping label
 ];
 
 export const SERVER_RACK = [
-  box([0.7, 2.0, 0.9], [0, 1.0, 0], C.black),
-  box([0.6, 1.7, 0.01], [0, 1.05, 0.455], 0x1f2937, { emissive: 0x064e3b }),
+  box([0.7, 2.0, 0.9], [0, 1.0, 0], 0x15171b, { rough: 0.5, metal: 0.5 }),
+  ...Array.from({ length: 8 }, (_, i) => box([0.6, 0.15, 0.01], [0, 0.3 + i * 0.2, 0.455], 0x262a31, { rough: 0.4, metal: 0.6 })),
+  ...Array.from({ length: 8 }, (_, i) => box([0.03, 0.02, 0.01], [0.24, 0.3 + i * 0.2, 0.462], 0x22c55e, { emissive: i % 3 ? 0x22c55e : 0xf59e0b, glow: 1.5 })),
 ];
 
 export const SECURE_DOOR = [
@@ -165,9 +191,14 @@ export const SECURE_DOOR = [
 ];
 
 export const HOSPITAL_BED = [
-  box([0.95, 0.5, 2.0], [0, 0.45, 0], C.white),
-  box([0.9, 0.12, 1.9], [0, 0.76, 0], 0xbfdbfe),
-  box([0.95, 0.6, 0.06], [0, 0.95, -0.98], C.metal),
+  ...[[-0.4, -0.9], [0.4, -0.9], [-0.4, 0.9], [0.4, 0.9]].map(([x, z]) => box([0.05, 0.45, 0.05], [x, 0.25, z], 0x9aa1a9, { metal: 0.7, rough: 0.35 })),
+  box([0.95, 0.12, 2.0], [0, 0.52, 0], 0xd7dbe0, { metal: 0.4, rough: 0.4 }),
+  box([0.9, 0.16, 1.9], [0, 0.66, 0], 0xf4f6f8),
+  box([0.92, 0.04, 1.2], [0, 0.75, 0.35], 0x8fb3d9), // blanket
+  box([0.6, 0.1, 0.35], [0, 0.78, -0.72], 0xffffff), // pillow
+  box([0.95, 0.6, 0.06], [0, 0.95, -0.98], 0xc8ccd2, { metal: 0.5, rough: 0.35 }),
+  box([0.04, 0.2, 1.0], [-0.47, 0.85, -0.1], 0x9aa1a9, { metal: 0.7, rough: 0.35 }), // side rails
+  box([0.04, 0.2, 1.0], [0.47, 0.85, -0.1], 0x9aa1a9, { metal: 0.7, rough: 0.35 }),
 ];
 
 export const INFUSION_PUMP = [

@@ -25,6 +25,8 @@ import { setObjective } from "../store/bridge";
 import { startHum } from "../systems/ambience";
 import EventBus from "../engine/EventBus";
 import { EVENTS } from "../engine/events";
+import { dressRoom } from "./interiors/shell";
+import SignAtlas from "./city/signs";
 
 const WALL_T = 0.3;
 
@@ -67,27 +69,37 @@ export default class InteriorScene extends WorldScene {
     const L = this.layout;
 
     // Shell: floor and walls are physics boxes (the camera ray hits them).
-    this.addSolid(0, -0.25, 0, w + 2, 0.5, d + 2, L.floor, { shadow: false });
-    this.addSolid(0, h / 2, -d / 2, w, h, WALL_T, L.wall); // back
-    this.addSolid(-w / 2, h / 2, 0, WALL_T, h, d, L.wall); // left
-    this.addSolid(w / 2, h / 2, 0, WALL_T, h, d, L.wall); // right
+    const dress = dressRoom(L, { wallT: WALL_T, doorW: DOOR_W });
+    const wall = dress.wallLook;
+    this.addSolid(0, -0.25, 0, w + 2, 0.5, d + 2, dress.floorLook, { shadow: false });
+    this.addSolid(0, h / 2, -d / 2, w, h, WALL_T, wall); // back
+    this.addSolid(-w / 2, h / 2, 0, WALL_T, h, d, wall); // left
+    this.addSolid(w / 2, h / 2, 0, WALL_T, h, d, wall); // right
     const side = (w - DOOR_W) / 2;
-    this.addSolid(-(DOOR_W / 2 + side / 2), h / 2, d / 2, side, h, WALL_T, L.wall); // front, left of door
-    this.addSolid(DOOR_W / 2 + side / 2, h / 2, d / 2, side, h, WALL_T, L.wall); // front, right of door
-    this.addSolid(0, (h + 2.6) / 2, d / 2, DOOR_W, h - 2.6, WALL_T, L.wall); // lintel
+    this.addSolid(-(DOOR_W / 2 + side / 2), h / 2, d / 2, side, h, WALL_T, wall); // front, left of door
+    this.addSolid(DOOR_W / 2 + side / 2, h / 2, d / 2, side, h, WALL_T, wall); // front, right of door
+    this.addSolid(0, (h + 2.6) / 2, d / 2, DOOR_W, h - 2.6, WALL_T, wall); // lintel
     // Invisible plug just outside the doorway: the camera's wall ray hits
     // it, so the camera stays inside instead of looking in from the street.
     // It sits beyond the exit pad, so the player still reaches the pad.
     this.addCollider(0, 1.3, d / 2 + 0.35, DOOR_W, 2.6, 0.3);
 
     const batch = new StaticBatch();
-    // Skirting trim and the doorway (dark panel just outside).
-    const trim = L.trim ?? 0x334155;
-    batch.add([
-      { shape: "box", size: [w, 0.15, 0.05], at: [0, 0.075, -d / 2 + 0.17], color: trim },
-      { shape: "box", size: [DOOR_W, 2.6, 0.1], at: [0, 1.3, d / 2 + 0.25], color: 0x0b1220 },
-      { shape: "box", size: [DOOR_W + 0.3, 0.12, 0.35], at: [0, 2.66, d / 2 - 0.05], color: trim },
-    ]);
+    // Room dressing, and the doorway (bright street light just outside).
+    batch.add(dress.parts);
+    batch.add([{ shape: "box", size: [DOOR_W, 2.6, 0.1], at: [0, 1.3, d / 2 + 0.25], color: 0xdfe8ef, emissive: 0xcfe0ee, glow: 0.8 }]);
+    this.third.scene.add(new StaticBatch().add(dress.ceiling).build({ castShadow: false }));
+    for (const l of dress.lights) {
+      const light = new THREE.PointLight(l.color, 9, Math.max(w, d) * 1.1, 2);
+      light.position.set(l.x, l.y, l.z);
+      this.third.scene.add(light);
+    }
+    const atlas = new SignAtlas();
+    for (const sg of dress.signs) {
+      atlas.add(sg, new THREE.Matrix4().compose(new THREE.Vector3(...sg.at), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), sg.rotY), new THREE.Vector3(1, 1, 1)));
+    }
+    const signs = atlas.build();
+    if (signs) this.third.scene.add(signs);
 
     this.addDoor({
       id: "exit",

@@ -150,3 +150,28 @@ describe("building colliders", () => {
     expect(Math.abs(SPAWN.z)).toBeLessThan(FZ);
   });
 });
+
+import { dressRoom, styleFor } from "../scenes/interiors/shell";
+
+describe("interior dressing", () => {
+  const room = { id: "bank", size: { w: 20, d: 14, h: 4.2 }, wall: 0xffffff, trim: 0x047857 };
+  it("keeps the doorway clear and puts the EXIT sign over it", () => {
+    const { parts, signs } = dressRoom(room, { wallT: 0.3, doorW: 2.4 });
+    const front = parts.filter((p) => p.at[2] > 6.5 && p.at[1] < 2.5 && p.size[1] > 0.5);
+    for (const p of front) expect(Math.abs(p.at[0]) + 0.001).toBeGreaterThanOrEqual(1.2); // only beside the door
+    expect(signs[0].style).toBe("exit");
+    expect(Math.abs(signs[0].at[0])).toBeLessThan(0.01);
+  });
+  it("stays inside the room and adds two lights", () => {
+    const { parts, ceiling, lights } = dressRoom(room);
+    for (const p of [...parts, ...ceiling]) {
+      expect(Math.abs(p.at[0])).toBeLessThanOrEqual(10);
+      expect(Math.abs(p.at[2])).toBeLessThanOrEqual(7);
+      expect(p.at[1]).toBeLessThanOrEqual(4.2);
+    }
+    expect(lights).toHaveLength(2);
+  });
+  it("has a style for every location and a default", () => {
+    for (const id of ["home", "mail", "bank", "office", "hospital", "plant", "unknown"]) expect(styleFor(id).floor).toBeTruthy();
+  });
+});

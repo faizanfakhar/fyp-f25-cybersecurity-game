@@ -255,7 +255,7 @@
       "drawCalls": 1,
       "skinned": false,
       "animations": [],
-      "bytes": 3584,
+      "bytes": 3612,
       "source": "Furniture Kit — bench.glb"
     },
     "street-bin": {
@@ -276,7 +276,7 @@
       "drawCalls": 2,
       "skinned": false,
       "animations": [],
-      "bytes": 4128,
+      "bytes": 4188,
       "source": "Furniture Kit — trashcan.glb"
     },
     "street-parasol": {
@@ -318,7 +318,7 @@
       "drawCalls": 1,
       "skinned": false,
       "animations": [],
-      "bytes": 2888,
+      "bytes": 2920,
       "source": "Furniture Kit — tableRound.glb"
     },
     "car-sedan": {
@@ -448,7 +448,7 @@
       "drawCalls": 3,
       "skinned": false,
       "animations": [],
-      "bytes": 6332,
+      "bytes": 6392,
       "source": "Furniture Kit — desk.glb"
     },
     "furn-chair": {
@@ -469,7 +469,7 @@
       "drawCalls": 3,
       "skinned": false,
       "animations": [],
-      "bytes": 11620,
+      "bytes": 11676,
       "source": "Furniture Kit — chairDesk.glb"
     },
     "furn-monitor": {
@@ -490,7 +490,7 @@
       "drawCalls": 2,
       "skinned": false,
       "animations": [],
-      "bytes": 3952,
+      "bytes": 4012,
       "source": "Furniture Kit — computerScreen.glb"
     },
     "furn-laptop": {
@@ -511,7 +511,7 @@
       "drawCalls": 3,
       "skinned": false,
       "animations": [],
-      "bytes": 4776,
+      "bytes": 4856,
       "source": "Furniture Kit — laptop.glb"
     },
     "furn-sofa": {
@@ -532,7 +532,7 @@
       "drawCalls": 2,
       "skinned": false,
       "animations": [],
-      "bytes": 4588,
+      "bytes": 4648,
       "source": "Furniture Kit — loungeSofa.glb"
     },
     "furn-bed": {
@@ -553,7 +553,7 @@
       "drawCalls": 6,
       "skinned": false,
       "animations": [],
-      "bytes": 10432,
+      "bytes": 10560,
       "source": "Furniture Kit — bedDouble.glb"
     },
     "furn-shelf": {
@@ -574,7 +574,7 @@
       "drawCalls": 1,
       "skinned": false,
       "animations": [],
-      "bytes": 4512,
+      "bytes": 4544,
       "source": "Furniture Kit — bookcaseOpen.glb"
     },
     "furn-plant": {
@@ -595,7 +595,7 @@
       "drawCalls": 3,
       "skinned": false,
       "animations": [],
-      "bytes": 5356,
+      "bytes": 5440,
       "source": "Furniture Kit — pottedPlant.glb"
     }
   }
