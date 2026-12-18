@@ -80,10 +80,11 @@ export default function Hud() {
         <div className="mt-0.5 max-w-[46ch] text-xs text-slate-300">{objective}</div>
       </div>
 
+      {/* z-30: above the touch look-drag layer, or phones could never tap it. */}
       <button
         type="button"
         onClick={() => EventBus.emit(EVENTS.PHONE_TOGGLE)}
-        className="pointer-events-auto absolute bottom-4 right-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/85 text-2xl shadow-xl ring-1 ring-slate-600 hover:bg-slate-800"
+        className="pointer-events-auto absolute bottom-4 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900/85 text-2xl shadow-xl ring-1 ring-slate-600 hover:bg-slate-800"
         aria-label={`Phone (${phoneKey})${unread ? `, ${unread} unread` : ""}`}
         title={`Phone (${phoneKey})`}
       >
