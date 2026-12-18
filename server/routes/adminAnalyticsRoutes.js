@@ -36,16 +36,19 @@ const parseRange = ({ from, to }) => ({
   toMs: to ? Date.parse(`${to}T00:00:00.000Z`) + DAY_MS - 1 : null,
 });
 
+// Only finished encounters have a completedAt timestamp (armed and active
+// ones hold null, which a timestamp range never matches), so one range on
+// that field selects them with Firestore's automatic single-field index.
 const readEncounters = async ({ fromMs, toMs }) => {
-  let q = db.collection("encounters").where("status", "==", "done");
-  if (fromMs !== null) q = q.where("completedAt", ">=", new Date(fromMs));
+  let q = db.collection("encounters").where("completedAt", ">=", new Date(fromMs ?? 0));
   if (toMs !== null) q = q.where("completedAt", "<=", new Date(toMs));
   const snap = await q
     .orderBy("completedAt", "desc")
     .limit(MAX_ENCOUNTERS)
-    .select("uid", "scenarioId", "location", "platform", "completedAt", "result.outcome", "result.durationMs", "result.debrief.reveal")
+    .select("uid", "scenarioId", "location", "platform", "status", "completedAt", "result.outcome", "result.durationMs", "result.debrief.reveal")
     .get();
-  return snap.docs.map((d) => d.data());
+  const encounters = snap.docs.map((d) => d.data()).filter((e) => e.status === "done" && e.result);
+  return { encounters, truncated: snap.size >= MAX_ENCOUNTERS };
 };
 
 const readUsers = async () => {
@@ -71,9 +74,9 @@ router.get(
       return res.status(400).json({ error: "Invalid filters.", details: parsed.error.issues.map((i) => i.message) });
     }
     const range = parseRange(parsed.data);
-    const [encounters, users, purchases] = await Promise.all([readEncounters(range), readUsers(), readPurchases(range)]);
+    const [{ encounters, truncated }, users, purchases] = await Promise.all([readEncounters(range), readUsers(), readPurchases(range)]);
     const analytics = buildAnalytics({ encounters, users, purchases }, { group: parsed.data.group, ...range });
-    return res.json({ ...analytics, truncated: encounters.length >= MAX_ENCOUNTERS, generatedAt: new Date().toISOString() });
+    return res.json({ ...analytics, truncated, generatedAt: new Date().toISOString() });
   })
 );
 

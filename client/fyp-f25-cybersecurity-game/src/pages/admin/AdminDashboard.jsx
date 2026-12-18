@@ -12,6 +12,7 @@ import { fetchAdminUsers, fetchAdminStats } from "../../services/apiService";
 import { useAuth }             from "../../hooks/useAuth";
 import AdminScenarios          from "./AdminScenarios";
 import AdminUsers              from "./AdminUsers";
+import AdminAnalytics          from "./AdminAnalytics";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, ResponsiveContainer,
@@ -27,7 +28,7 @@ const ADMIN_NAV = [
   { icon: LayoutDashboard, label: "Overview",  section: "overview" },
   { icon: Users,           label: "Users",     section: "users" },
   { icon: Target,          label: "Scenarios", section: "scenarios" },
-  { icon: BarChart2,       label: "Analytics", section: null },
+  { icon: BarChart2,       label: "Analytics", section: "analytics" },
   { icon: Settings,        label: "Settings",  section: null },
 ];
 
@@ -195,7 +196,7 @@ export default function AdminDashboard() {
                            px-6 py-4 flex items-center">
           <div>
             <p className="text-white font-semibold text-sm">
-              {{ scenarios: "Scenario Management", users: "User Management" }[activeSection] || "Admin Overview"}
+              {{ scenarios: "Scenario Management", users: "User Management", analytics: "Analytics" }[activeSection] || "Admin Overview"}
             </p>
             <p className="text-[#8B949E] text-xs">
               Logged in as: {displayName}
@@ -229,6 +230,8 @@ export default function AdminDashboard() {
             <AdminUsers users={users} currentUid={user?.uid} onChanged={loadData} />
           ) : activeSection === "scenarios" ? (
             <AdminScenarios />
+          ) : activeSection === "analytics" ? (
+            <AdminAnalytics />
           ) : (
             <>
               {/* Page Title */}
