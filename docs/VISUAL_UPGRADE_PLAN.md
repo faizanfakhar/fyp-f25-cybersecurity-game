@@ -150,6 +150,9 @@ door, plus a small lock sign, so it is never colour alone.
 | V5 | UI: brand, tokens, HUD, markers, loading and dashboard polish | Lint and build pass; keyboard and colour-safe rules still hold |
 | V6 | Performance pass, before/after screenshots, ASSETS.md credits, sprint note | Budget met on `high` and `phone`; all tests green |
 
+**Status (sprint-13): V0–V6 done.** See [sprint-13.md](sprint-13.md) for what
+changed, the measured draw calls and the before/after screenshots.
+
 ## 5. Risks
 
 | Risk | Mitigation |

@@ -130,3 +130,4 @@ Firestore rules/indexes: `firebase deploy --only firestore:rules,firestore:index
 | 8 | AI pipeline, Cyber Buddy | sprint-10 |
 | 9 | Mobile WebView, analytics | sprint-11 |
 | 10 | Polish, study, release, Phase 2 docs | sprint-12 |
+| V | Visual upgrade (render, city, characters, interiors, UI) — docs/VISUAL_UPGRADE_PLAN.md | sprint-13 |

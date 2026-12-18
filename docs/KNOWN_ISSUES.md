@@ -11,7 +11,7 @@ These are not known bugs. They are checks that have not been made yet.
 
 | Item | Status |
 |---|---|
-| fps per scene on a mid-range Android phone (target 30) and a desktop (target 60) | TODO: see `docs/phase2/05-testing.md` §6.5 |
+| fps per scene on a mid-range Android phone (target 30) and a desktop (target 60) | TODO: see `docs/phase2/05-testing.md` §6.5; re-check after the sprint-13 visual upgrade |
 | Device checklist in the Expo app (sign-in handoff, pause on background, all mini-games) | TODO: see sprint-11 |
 | Bug bash on the deployed build (Firebase Hosting + Render) | TODO |
 | Keyboard-only pass over every overlay with a screen reader spot check | TODO |
@@ -34,13 +34,17 @@ These are not known bugs. They are checks that have not been made yet.
 
 | # | Issue | Severity | Notes |
 |---|---|---|---|
-| V1 | Buildings, ATM, router, counters, server racks, HMI consoles, turbines and similar are low-poly code prefabs, not models | Low | candidate CC0 packs listed in `docs/ASSETS.md` |
+| V1 | Buildings, ATM, counters, server racks and similar are procedural code geometry (detailed since sprint-13); HMI consoles and turbines are still simple prefabs | Low | candidate CC0 packs listed in `docs/ASSETS.md` |
 | V2 | Parasols, trees and NPCs have no camera collider; the camera can sit inside a parasol at the café | Low | |
 | V3 | NPCs and the hospital tailgater have no physics and can walk through props | Low | |
 | V4 | The ending camera orbit can clip into nearby walls (behind the dimmed results card) | Low | |
 | V5 | The staging label over the bank PC is large while the camera frames the screen | Low | |
 | V6 | Talk overlays show a phone icon also for a person standing in front of you (#15) | Low | |
 | V7 | The repeater's "3,000 rpm" row sits close to its "✓ OK" tag at small sizes | Low | |
+| V8 | Graphics-quality changes swap materials (PBR / Lambert) on the next scene load, not instantly | Low | walk through a door, or reload |
+| V9 | PBR (medium/high) cost on integrated GPUs and phones is not yet measured on hardware; SwiftShader screenshots only | Medium | `auto` keeps integrated GPUs on medium; phone/low use Lambert |
+| V10 | When the follow camera rises above a ceiling, the room is seen without it (ceilings face down only) | Low | intended: keeps the player visible |
+| V11 | Street triangles are about 195k on phone (no shadows) and 215k on high including the shadow pass; within the 300k budget but the largest share is façade detail | Low | drop balconies/ACs beyond 60 m if phones struggle |
 
 ## Accessibility and audio
 
