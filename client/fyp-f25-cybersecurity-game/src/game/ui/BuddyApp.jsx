@@ -43,8 +43,10 @@ export default function BuddyApp() {
   const [text, setText] = useState("");
   const end = useRef(null);
 
+  // Follow the conversation; an empty chat stays at the top so the
+  // greeting and every suggested question are in view.
   useEffect(() => {
-    end.current?.scrollIntoView?.({ block: "end" });
+    if (messages.length || pending) end.current?.scrollIntoView?.({ block: "end" });
   }, [messages.length, pending]);
 
   const send = (question) => {
@@ -55,19 +57,20 @@ export default function BuddyApp() {
 
   return (
     <div className="flex h-full flex-col">
-      <p className="mb-2 rounded-lg bg-slate-800/70 px-2.5 py-1.5 text-[11px] leading-snug text-slate-400">
-        🤖 Answers are AI-generated and can be wrong. Never share real passwords, OTPs or card numbers, here or anywhere.
+      <p className="mb-2 rounded-lg bg-slate-800/70 px-2.5 py-1.5 text-[11px] leading-snug text-slate-400 [@media(max-height:480px)]:mb-1 [@media(max-height:480px)]:truncate [@media(max-height:480px)]:py-0.5">
+        <span className="[@media(max-height:480px)]:hidden">🤖 Answers are AI-generated and can be wrong. Never share real passwords, OTPs or card numbers, here or anywhere.</span>
+        <span className="hidden [@media(max-height:480px)]:inline">🤖 AI can be wrong · never share OTPs</span>
       </p>
 
       <div className="flex-1 space-y-2 overflow-y-auto pb-2" aria-live="polite">
         {messages.length === 0 && (
-          <div className="space-y-2">
-            <p className="text-sm text-slate-300">Hi! I'm Cyber Buddy. Ask me anything about staying safe online.</p>
+          <div className="space-y-2 [@media(max-height:480px)]:grid [@media(max-height:480px)]:grid-cols-2 [@media(max-height:480px)]:gap-1.5 [@media(max-height:480px)]:space-y-0">
+            <p className="text-sm text-slate-300 [@media(max-height:480px)]:hidden">Hi! I'm Cyber Buddy. Ask me anything about staying safe online.</p>
             {SUGGESTED.map((q) => (
               <button
                 key={q}
                 onClick={() => send(q)}
-                className="block w-full rounded-xl border border-slate-700 px-3 py-2 text-left text-sm text-sky-300 hover:bg-slate-800"
+                className="block w-full rounded-xl border border-slate-700 px-3 py-2 text-left text-sm text-sky-300 hover:bg-slate-800 [@media(max-height:480px)]:px-2 [@media(max-height:480px)]:py-0.5 [@media(max-height:480px)]:text-xs [@media(max-height:480px)]:leading-snug"
               >
                 {q}
               </button>

@@ -32,9 +32,11 @@ export default function ControlsHelp({ compact = false }) {
   const keys = useSettingsStore((s) => s.keys);
   const CONTROLS = isTouchUi() ? TOUCH_CONTROLS : keyboardControls(keys);
   return (
-    <ul className={compact ? "space-y-1 text-xs" : "space-y-2 text-sm"}>
+    // Short landscape screens (phones): two columns, so the start card
+    // fits without scrolling.
+    <ul className={`grid gap-x-6 [@media(max-height:480px)]:grid-cols-2 ${compact ? "gap-y-1 text-xs" : "gap-y-2 text-sm [@media(max-height:480px)]:gap-y-1.5"}`}>
       {CONTROLS.map(([key, action]) => (
-        <li key={key} className="flex items-center justify-between gap-6">
+        <li key={key} className="flex items-center justify-between gap-3">
           <kbd className="rounded-md border border-slate-600 bg-slate-800 px-2 py-0.5 font-mono text-slate-100">
             {key}
           </kbd>

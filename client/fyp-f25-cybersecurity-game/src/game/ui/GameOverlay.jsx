@@ -78,7 +78,7 @@ function OfflineBanner() {
 function Panel({ children }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-slate-950/70">
-      <div role="dialog" aria-modal="true" className="max-h-[94vh] w-[min(92vw,400px)] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900/95 p-6 text-slate-100 shadow-2xl">
+      <div role="dialog" aria-modal="true" className="max-h-[94vh] w-[min(92vw,400px)] overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900/95 p-6 text-slate-100 shadow-2xl [@media(max-height:480px)]:w-[min(92vw,560px)] [@media(max-height:480px)]:p-4">
         {children}
       </div>
     </div>
@@ -150,9 +150,9 @@ export default function GameOverlay() {
       {status === SESSION_STATUS.READY && (
         <div className="pointer-events-auto">
           <Panel>
-            <h1 className="text-2xl font-bold">CyberCity</h1>
+            <h1 className="text-2xl font-bold [@media(max-height:480px)]:text-xl">CyberCity</h1>
             <p className="mt-1 text-sm text-slate-400">Explore the street and step on a glowing door pad to go inside.</p>
-            <div className="my-5">
+            <div className="my-5 [@media(max-height:480px)]:my-3">
               <ControlsHelp />
             </div>
             <button
