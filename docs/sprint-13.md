@@ -119,6 +119,33 @@ The spec is skipped when `SHOTS` is unset, so CI is unaffected.
 - Server: 172 tests, unchanged.
 - e2e: 5 passed (+1 screenshot spec, skipped without `SHOTS`).
 
+## Follow-up: review fixes
+
+Checked on real hardware and at phone sizes after the upgrade:
+
+- **Auto quality on integrated GPUs.** On an Intel UHD 630 the street ran at
+  24 fps on medium (PBR) and 48 fps on low; `auto` picked medium. It now picks
+  low on integrated GPUs (`engine/quality.js`). Apple M-series GPUs are not
+  matched and still get high.
+- **Captions over the evidence.** On a 412 px-tall screen the sound captions
+  sat on top of the SMS being judged. Inside an encounter card they now show
+  at the card's top (`CardCaptions`), and the floating ones step aside.
+- **Short landscape screens (≤ 480 px tall).** The start card lists the
+  controls in two columns and fits without scrolling at 780×360; Cyber Buddy
+  shows all four suggested questions (compact chips, one-line notice) and an
+  empty chat no longer scrolls past its greeting.
+- **Tree canopies blocking the camera.** The canopy between the camera and
+  the player is hidden (`player/occlusion.js`, unit tested; canopies are a
+  separate instanced prefab, same draw calls).
+- **Expo WebView bridge**, simulated in Playwright with an emulator token:
+  ready/nonce, forged and wrong-nonce messages ignored, no token in any URL,
+  touch controls and the phone preset chosen automatically, pause/resume,
+  back (close phone → pause → exit), a full Home attack, fps stats to the
+  app, and signing out. Real-device checks remain open (KNOWN_ISSUES).
+
+Client tests: 253 (new: occlusion maths, caption hosts, integrated-GPU
+quality cases).
+
 ## API changes
 
 None.
