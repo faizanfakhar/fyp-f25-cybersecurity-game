@@ -13,6 +13,12 @@ let seq = 0;
 
 export const useCaptionStore = create((set) => ({
   captions: [], // { id, speaker, text, kind: "speech" | "sound", until }
+  // Open modal cards that show the captions inside themselves (encounter/
+  // Card): while any is open the floating captions step aside, so they
+  // never cover the message or options the player must read.
+  hosts: 0,
+  hostOpened: () => set((s) => ({ hosts: s.hosts + 1 })),
+  hostClosed: () => set((s) => ({ hosts: Math.max(0, s.hosts - 1) })),
   add: (caption) => set((s) => ({ captions: [...s.captions, caption].slice(-MAX) })),
   remove: (id) => set((s) => ({ captions: s.captions.filter((c) => c.id !== id) })),
   clear: () => set({ captions: [] }),

@@ -3,6 +3,7 @@
 // ============================================================
 
 import { useEncounterStore } from "../../store/encounterStore";
+import { CardCaptions } from "../Captions";
 
 /** Modal card in the middle of the screen. */
 export function Card({ children, wide = false, label }) {
@@ -13,6 +14,7 @@ export function Card({ children, wide = false, label }) {
         aria-label={label}
         className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-slate-100 shadow-2xl ${wide ? "max-w-2xl" : "max-w-lg"}`}
       >
+        <CardCaptions />
         {children}
       </div>
     </div>

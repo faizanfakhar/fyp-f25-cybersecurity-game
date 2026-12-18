@@ -173,6 +173,18 @@ describe("captions", () => {
     expect(captionMs("x".repeat(150))).toBe(10000);
     expect(captionMs("x".repeat(1000))).toBe(12000);
   });
+
+  it("counts the modal cards hosting captions, never below zero", () => {
+    const s = useCaptionStore.getState;
+    expect(s().hosts).toBe(0);
+    s().hostOpened();
+    s().hostOpened(); // a debrief replacing a decision card can overlap
+    s().hostClosed();
+    expect(s().hosts).toBe(1);
+    s().hostClosed();
+    s().hostClosed();
+    expect(s().hosts).toBe(0);
+  });
 });
 
 describe("settings sync", () => {
