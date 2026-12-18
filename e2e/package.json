@@ -1,0 +1,16 @@
+{
+  "name": "cybercity-e2e",
+  "private": true,
+  "description": "Playwright end-to-end tests for CyberCity, run against the Firebase emulators (Phase 10).",
+  "type": "commonjs",
+  "scripts": {
+    "test": "firebase --config ../firebase.json --project demo-cybercity emulators:exec --only auth,firestore \"playwright test\"",
+    "test:ui": "firebase --config ../firebase.json --project demo-cybercity emulators:exec --only auth,firestore \"playwright test --ui\"",
+    "install-browser": "playwright install --with-deps chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "firebase-admin": "^14.7.0",
+    "firebase-tools": "15.40.0"
+  }
+}

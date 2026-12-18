@@ -34,3 +34,6 @@ __pycache__/
 firebase-service-account*.json
 serviceAccount*.json
 *-service-account*.json
+# Playwright (e2e/)
+e2e/test-results/
+e2e/playwright-report/
