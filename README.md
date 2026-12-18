@@ -1,119 +1,119 @@
-# fyp-f25-cybersecurity-game
+# CyberCity — AI-Driven Cybersecurity Awareness Game
 
-FYP-F25 — Cybersecurity Training Game. Players real-world cyber attacks
-(phishing, fake banking portals) ko simulated environments mein detect
-karke points aur levels kamate hain.
+**FYP F25-32 · BS Software Engineering · The University of Lahore**
+
+CyberCity is a single-player 3D open world. You walk a small Pakistani city, step
+into seven places — **Home, the Street, Mail Centre, SecureBank, Nexus Corp, City
+Hospital and the Power Plant** — and stop the everyday attacks that happen there:
+phishing e-mails, smishing SMS, vishing calls, QR and ATM skimmer scams, MFA
+fatigue, fake updates, deepfake video calls, ransomware and attacks on an
+industrial control system. Every attack ends with a debrief: what the red flags
+were and what to do in real life.
+
+It runs in the browser and, unchanged, inside an Android/iOS app (Expo WebView).
+
+> Screenshots for the report are in `docs/img/` (captured for v1.0.0).
+
+## What's in it
+
+- **28 scenarios in 7 locations** covering 19 attack types, each with 3+
+  variants; #28 is the final city-wide coordinated attack. Five defence types:
+  Decision (9), Talk — live call dialogue (6), Investigation — inspect objects
+  in 3D (3), Mini-game (9) and the Final alert triage (1).
+- **9 mini-games** (Phaser 2D): Router Setup, Password Forge, Red-Flag Hunt,
+  Log Detective, Packet Firewall, Network Isolator, Patch Rush, Segment the
+  Plant, and Ransomware Recovery (the recovery stage after a breach).
+- **Attack Director** on the server picks the next attack from your weak
+  spots; consequences change three meters (Security Health, Bank Balance,
+  Privacy) and unlock or lock things; upgrades can be bought with what you keep.
+- **AI, safely**: admins generate scenario variants with an LLM (Groq), review
+  and approve them before any player sees them. **Cyber Buddy** answers
+  questions on the in-game phone; the debrief adds a short personal tip. No AI
+  call ever decides a score.
+- **Server-authoritative**: the browser sends choices; the Express API judges
+  them and writes scores with the Admin SDK. Firestore rules block every client
+  write to scored fields; answers never reach the browser before you respond.
+- **Awareness study**: a 15-question quiz before the first play and after a
+  30-minute session, with consent, an anonymised CSV export and a paired t-test
+  for the evaluation.
+- **Accessibility**: subtitles for voice and sound cues, colour-safe palette
+  (never colour alone), reduce-motion mode, text size, remappable keys,
+  keyboard-only menus. Settings follow your account.
+- **Audio**: music per location, ambience, stingers, alarms and UI sounds,
+  synthesised with Web Audio (no files to license).
+- **Admin panel**: users, AI variant review, gameplay analytics (success by
+  scenario and attack type, time to detect, location funnel, most-missed red
+  flags, mini-game scores, upgrades) and the study results.
+
+## Controls
+
+| Keyboard / mouse (remappable) | Touch (phones, tablets, the app) |
+|---|---|
+| **W A S D** or arrows — move · **Shift** — run | Left thumb — move (push far to run) |
+| **Mouse** — look · **Space** — jump | Right half — drag to look |
+| **E** — inspect, talk, use | Blue button — inspect, talk, use |
+| **P** — phone (messages, mail, calls, Cyber Buddy, shop) | 📱 — phone |
+| **Esc** — pause, settings, free the mouse · **Tab** — move through menus | ❚❚ — pause |
 
 ## Architecture
 
-Chaar parts hain:
-
-| Part | Path | Stack | Kaam |
-|------|------|-------|------|
-| **Web** | `client/fyp-f25-cybersecurity-game/` | React + Vite + Tailwind | Player dashboard, missions, leaderboard, profile, admin panel |
-| **Mobile** | `mobile/` | React Native + Expo | Same player experience, mobile screens |
-| **Backend** | `server/` | Express + Firebase Admin | Public API — auth, scoring, missions, admin |
-| **AI service** | `ai-service/` | Python + FastAPI | Internal AI/ML — scenario generation, validation, chatbot, mastery (ML track) |
-
-**Data ka source of truth Firebase hai** (Firestore + Auth). Web aur mobile
-dono Firebase client SDK use karte hain — profile aur leaderboard wahan se aate
-hain. Published AI scenarios Express API se aate hain taake answer keys browser
-tak na pahunchein.
-
-**Scoring aur domain writes Express API se hote hain.** Client sirf mission
-choices bhejta hai; server answer key check karke score, level aur progress
-Admin SDK se update karta hai. Firestore rules client ko score, role,
-attempts aur progress write karne se rok dete hain. Admin endpoints bhi
-server side authorize hote hain (`verifyToken` + `requireAdmin`).
-
-```
-Browser ──► React web app ──┬──► Firebase Auth + Firestore (data)
-                             └──► Express API :5001 ──► Firebase Admin SDK
-                                                  │
-                                                  └──► FastAPI AI :8001 ──► OpenAI
+```mermaid
+flowchart LR
+  subgraph Client["Browser / Expo WebView"]
+    R[React 19 shell<br/>HUD, phone, overlays] <--> EB((EventBus +<br/>Zustand stores)) <--> P[Phaser 3.90 + Enable3D<br/>three.js 0.171 · ammo.js]
+  end
+  R -- ID token + choices --> API[Express 5 API<br/>scoring · Director · study · admin]
+  R -- sign-in --> FA[Firebase Auth]
+  API -- Admin SDK --> FS[(Firestore)]
+  API -- internal key --> AI[FastAPI AI service<br/>variants · Buddy · tips]
+  AI --> LLM[Groq / OpenAI]
+  M[Expo app] -- WebView + token bridge --> Client
 ```
 
-> The AI service is internal: only the Express API should call it.
+| Part | Path | Stack |
+|---|---|---|
+| Web game + admin | `client/fyp-f25-cybersecurity-game/` | React 19, Vite 8, Tailwind 4, Phaser 3.90.0, @enable3d/phaser-extension 0.26.1, three 0.171.0, Zustand, Recharts |
+| API | `server/` | Express 5, Zod 4, Firebase Admin, `node:test` |
+| AI service | `ai-service/` | Python 3.12, FastAPI, Pydantic 2, OpenAI SDK (Groq-compatible), pytest |
+| Mobile | `mobile/` | Expo 56 / React Native 0.85, react-native-webview |
+| Data | `firebase/` | Firestore rules + indexes, Firebase Auth |
+| E2E | `e2e/` | Playwright on the Firebase emulators |
 
-## Features
+More: [docs/GAME_PLAN.md](docs/GAME_PLAN.md) (design), [docs/AI.md](docs/AI.md),
+[docs/SCENARIO_AUTHORING.md](docs/SCENARIO_AUTHORING.md), sprint notes
+`docs/sprint-*.md`, and the Phase 2 report drafts in [docs/phase2/](docs/phase2/).
 
-- **Auth** — email/password sign-up, sign-in, logout; `player` aur `admin` roles
-- **Missions** — phishing email detection, fake banking portal detection
-- **AI scenario bank** — FastAPI generates validated drafts, admins review/edit,
-  and only `published` scenarios reach the player content API
-- **AI assistant** — contextual hints inside missions; direct answers are
-  filtered and OpenAI failures use an offline fallback
-- **Score system** — server-authoritative scoring; first completion points
-  award karta hai, replay par 0 points, level total score se calculate hota hai
-- **Leaderboard** — top players, live Firestore query se
-- **Admin panel** — users, platform stats, weekly activity chart, and scenario
-  generation/review/publish workflow
+## Quick start
 
-## Quick Start
-
-Poori detail ke liye [SETUP_GUIDE.md](./SETUP_GUIDE.md) dekho.
+Full instructions, including deployment: **[SETUP_GUIDE.md](SETUP_GUIDE.md)**.
 
 ```bash
-# 1. Client
-cd client/fyp-f25-cybersecurity-game
-npm install
-npm run dev          # http://localhost:5173
-
-# 2. Server (scoring API + admin panel)
-cd server
-npm install
-cp .env.example .env  # Firebase service account values
-npm start            # http://localhost:5001
-
-# 3. AI service (scenario generation + in-game assistant)
-cd ai-service
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements-dev.txt -r requirements-ml.txt
-cp .env.example .env
-.venv/bin/uvicorn app.main:app --reload --port 8001
-
-# 4. Mobile (optional)
-cd mobile
-npm install
-npx expo start
+cd server && npm install && cp .env.example .env && npm run dev          # :5001
+cd client/fyp-f25-cybersecurity-game && npm install && cp .env.example .env.local && npm run dev   # :5173
+cd ai-service && uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements-dev.txt \
+  && cp .env.example .env && .venv/bin/uvicorn app.main:app --reload --port 8001                   # optional
 ```
 
-## Environment Files
+## Tests
 
-`.env` files git-ignored hain — har developer ko apna banana padega.
+| Suite | Command | |
+|---|---|---|
+| Web (Vitest) | `npm test` in the client | game rules, mini-game scoring, movement, stores, audio, settings |
+| API (`node:test`) | `npm test` in `server/` | scoring, Director, encounters, analytics, study statistics |
+| AI (pytest) | `.venv/bin/python -m pytest` in `ai-service/` | providers, safety filters, fallbacks |
+| Mobile | `npm test` in `mobile/` | WebView bridge protocol |
+| End-to-end | `npm test` in `e2e/` | register/login, first Home attack (both outcomes), admin approval |
 
-| File | Purpose |
-|------|---------|
-| `client/fyp-f25-cybersecurity-game/.env` | Firebase web config + `VITE_API_BASE_URL` |
-| `server/.env` | Port, CORS origin, Firebase Admin service account key |
-| `ai-service/.env` | OpenAI key, model, internal API key, allowed origins |
+CI (`.github/workflows/ci.yml`) runs lint, build and all of them on every push and pull request.
 
-Mobile app ka Firebase config abhi `mobile/src/services/firebase.js` me
-hardcoded hai.
+## Credits
 
-## Security Notes
+- 3D models: **Kenney** CC0 packs (City Kits, Car Kit, Furniture Kit, Mini
+  Characters) — see [docs/ASSETS.md](docs/ASSETS.md).
+- Music and sound: synthesised in code (no third-party audio).
+- Engines and libraries: Phaser, Enable3D, three.js, ammo.js, React, Firebase,
+  Express, FastAPI.
+- All names, banks, couriers and companies in the scenarios are fictional.
 
-- Players cannot write scores, levels, roles, attempts, or progress directly
-  to Firestore. Those writes go through the Express API using the Firebase
-  Admin SDK.
-- Scenario documents contain answer keys and are denied to all browser clients.
-  Players receive a safe projection from `/api/scenarios`; admins manage content
-  through `/api/admin/scenarios`.
-- The FastAPI service is internal. Express sends the shared `INTERNAL_API_KEY`
-  so the AI port can stay private.
-- Registration creates a `player` document with zero progress. Admin access
-  uses the `admin: true` custom claim, with a Firestore role fallback during
-  migration. Set it with `npm run set-admin -- <uid-or-email>`.
-- Firestore rules and indexes live in `firebase/`. Deploy them with
-  `firebase deploy --only firestore:rules,firestore:indexes`.
-- `.env` files git-ignored hain, `.DS_Store` bhi.
-
-Sprint 0 details, API endpoints, and remaining limitations:
-[docs/sprint-0.md](./docs/sprint-0.md).
-
-Sprint 1 AI scenario pipeline and assistant:
-[docs/sprint-1.md](./docs/sprint-1.md).
-
-## License
-
-MIT — [LICENSE](./LICENSE)
+Team F25-32, Department of Software Engineering, The University of Lahore.
+See [LICENSE](LICENSE).

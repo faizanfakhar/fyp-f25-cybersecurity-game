@@ -45,3 +45,20 @@ racks, secure door, hospital beds, infusion pumps, badge reader, HMI consoles,
 turbines, pipes and gauges. Candidate CC0 packs: Kenney **City Kit
 (Industrial)** (Power Plant exterior and machinery) and **Space Station Kit**
 (consoles, racks, control panels).
+
+## Audio (Phase 10)
+
+There are **no audio files**. Music, ambience and every sound effect are
+synthesised at run time with the Web Audio API, so there is nothing to
+download, compress or license:
+
+| What | Where | How |
+|---|---|---|
+| Music per location (+ an "alert" track for the final attack) | `src/game/audio/music.js` | 4-bar loops: chord pad, bass and arpeggio from a scale per location |
+| Ambience (traffic, room tone, ward monitor beeps) | `src/game/audio/AudioDirector.js` | looped brown noise through a low-pass filter, timed beeps |
+| Power Plant hum | `src/game/systems/ambience.js` | three low oscillators with a slow wobble |
+| UI clicks, phone blip, attack sting, outcome stingers, siren, mini-game sounds | `src/game/minigames/sfx.js` | short enveloped oscillator notes |
+| Caller voice in voice notes | browser `speechSynthesis` | the system's own voice; captioned |
+
+Everything plays through one AudioContext shared with Phaser's sound manager,
+on music / effects / ambience buses that follow the player's volume settings.
