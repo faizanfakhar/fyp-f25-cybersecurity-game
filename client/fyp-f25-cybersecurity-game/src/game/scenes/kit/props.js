@@ -12,10 +12,33 @@
 // A prefab is a list of parts: { shape, size, at, color, rotY? }
 //   shape  box [w,h,d] | cyl [rTop,rBottom,h] | cone [r,h] | sphere [r]
 //   at     [x,y,z] offset from the prop origin (y up, origin on floor)
+// Optional look (render/materials.js): surface (texture key), uvScale,
+//   rough, metal, emissive, glow, opacity, env, flat.
+// Parts get UVs in metres (box-projected), so textures tile at their
+// real-world size across merged geometry.
 // ============================================================
 
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { material as makeMaterial, materialKey } from "../../render/materials";
+import { boxProjectUVs } from "../../render/uv";
+
+/** The material spec of a part (see render/materials.js). */
+export const LOOK_KEYS = ["custom", "color", "surface", "uvScale", "rough", "metal", "emissive", "glow", "opacity", "env", "flat", "doubleSided"];
+export function partLook(part, overrides = {}) {
+  const spec = {};
+  for (const k of LOOK_KEYS) if (part[k] !== undefined) spec[k] = part[k];
+  return { ...spec, ...overrides };
+}
+
+/** Replace a geometry's UVs with box-projected ones in metres (positions as they are now). */
+export function setWorldUVs(geometry) {
+  const pos = geometry.getAttribute("position");
+  const nor = geometry.getAttribute("normal");
+  if (!pos || !nor) return geometry;
+  geometry.setAttribute("uv", new THREE.BufferAttribute(boxProjectUVs(pos.array, nor.array), 2));
+  return geometry;
+}
 
 const SEGMENTS = 10;
 
@@ -57,41 +80,46 @@ function partMatrix(part, place) {
   return world.multiply(local);
 }
 
-function material(color, emissive) {
-  return new THREE.MeshLambertMaterial({
-    color,
-    ...(emissive ? { emissive: new THREE.Color(emissive) } : {}),
-  });
-}
-
-/** Collects one-off props, then builds one merged mesh per colour. */
+/** Collects one-off props, then builds one merged mesh per material. */
 export class StaticBatch {
   constructor() {
-    this.buckets = new Map(); // key "color|emissive" → geometries[]
+    this.buckets = new Map(); // materialKey → { spec, geoms[], shadow }
   }
 
+  /** place.look overrides every part's look (e.g. a whole prop in one paint). */
   add(prefab, place = {}) {
     for (const part of prefab) {
       const g = partGeometry(part);
       g.applyMatrix4(partMatrix(part, place));
-      // Merge needs identical attribute sets: drop uvs (flat colours only).
-      g.deleteAttribute("uv");
-      const key = `${part.color}|${part.emissive ?? ""}`;
-      if (!this.buckets.has(key)) this.buckets.set(key, []);
-      this.buckets.get(key).push(g);
+      setWorldUVs(g);
+      const spec = partLook(part, place.look);
+      const shadow = castsShadow(spec);
+      const key = materialKey(spec);
+      if (!this.buckets.has(key)) this.buckets.set(key, { spec, geoms: [], shadow });
+      this.buckets.get(key).geoms.push(g);
     }
+    return this;
+  }
+
+  /** Add an already-built geometry (world space) with a look. */
+  addGeometry(geometry, spec) {
+    setWorldUVs(geometry);
+    const key = materialKey(spec);
+    if (!this.buckets.has(key)) this.buckets.set(key, { spec, geoms: [], shadow: castsShadow(spec) });
+    this.buckets.get(key).geoms.push(geometry);
     return this;
   }
 
   /** @returns {THREE.Group} */
   build({ castShadow = true, receiveShadow = true } = {}) {
     const group = new THREE.Group();
-    for (const [key, geoms] of this.buckets) {
-      const [color, emissive] = key.split("|");
-      const merged = mergeGeometries(geoms, false);
-      geoms.forEach((g) => g.dispose());
-      const mesh = new THREE.Mesh(merged, material(Number(color), emissive ? Number(emissive) : null));
-      mesh.castShadow = castShadow;
+    for (const { spec, geoms, shadow } of this.buckets.values()) {
+      // mergeGeometries needs all-indexed or all-non-indexed input.
+      const list = geoms.some((g) => !g.index) ? geoms.map((g) => (g.index ? g.toNonIndexed() : g)) : geoms;
+      const merged = mergeGeometries(list, false);
+      new Set([...geoms, ...list]).forEach((g) => g.dispose());
+      const mesh = new THREE.Mesh(merged, makeMaterial(spec));
+      mesh.castShadow = castShadow && shadow;
       mesh.receiveShadow = receiveShadow;
       group.add(mesh);
     }
@@ -100,25 +128,40 @@ export class StaticBatch {
   }
 }
 
+/** Does a look cast shadows? Glass, lights, signs and see-through parts do not. */
+export const castsShadow = (spec) => !(spec.opacity < 1) && !spec.flat && spec.emissive === undefined && spec.env === undefined;
+
 /**
- * Repeated prop: one InstancedMesh per part.
- * place.color (optional) tints parts that have `tint: true`.
+ * Repeated prop. Parts that share a material are merged, so a prefab
+ * costs one InstancedMesh (one draw call) per material, not per part.
+ * place.color tints parts that have `tint: true` (per-instance colour).
+ * merge: false keeps one InstancedMesh per part, in prefab order (for
+ * callers that move parts separately).
  * @returns {THREE.Group}
  */
-export function addInstanced(prefab, places, { castShadow = true } = {}) {
+export function addInstanced(prefab, places, { castShadow = true, merge = true } = {}) {
   const group = new THREE.Group();
   if (!places.length) return group;
-  for (const part of prefab) {
-    const mesh = new THREE.InstancedMesh(
-      partGeometry(part),
-      material(part.tint ? 0xffffff : part.color, part.emissive),
-      places.length,
-    );
+  const groups = new Map(); // key → { spec, tint, geoms[] }
+  prefab.forEach((part, i) => {
+    const spec = partLook(part, part.tint ? { color: 0xffffff } : {});
+    const key = merge ? `${materialKey(spec)}|${Boolean(part.tint)}` : `part-${i}`;
+    const g = partGeometry(part);
+    g.applyMatrix4(partMatrix(part, {}));
+    setWorldUVs(g);
+    if (!groups.has(key)) groups.set(key, { spec, tint: part.tint ? part.color : null, geoms: [] });
+    groups.get(key).geoms.push(g);
+  });
+  for (const { spec, tint, geoms } of groups.values()) {
+    const list = geoms.some((g) => !g.index) ? geoms.map((g) => (g.index ? g.toNonIndexed() : g)) : geoms;
+    const geometry = list.length === 1 ? list[0] : mergeGeometries(list, false);
+    if (list.length > 1) new Set([...geoms, ...list]).forEach((g) => g.dispose());
+    const mesh = new THREE.InstancedMesh(geometry, makeMaterial(spec), places.length);
     places.forEach((place, i) => {
-      mesh.setMatrixAt(i, partMatrix(part, place));
-      if (part.tint) mesh.setColorAt(i, new THREE.Color(place.color ?? part.color));
+      mesh.setMatrixAt(i, partMatrix({}, place));
+      if (tint !== null) mesh.setColorAt(i, new THREE.Color(place.color ?? tint));
     });
-    mesh.castShadow = castShadow;
+    mesh.castShadow = castShadow && castsShadow(spec);
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     group.add(mesh);

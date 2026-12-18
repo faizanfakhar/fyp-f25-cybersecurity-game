@@ -12,16 +12,13 @@ import WorldScene from "./WorldScene";
 import {
   STREET,
   LOCATIONS,
-  PAVEMENT_EDGE,
   SPAWN,
   LAMP_XS,
-  buildingCenter,
   doorPosition,
   locationById,
 } from "./cityLayout";
 import { StaticBatch, addInstanced, makeLabel } from "./kit/props";
 import {
-  TREE,
   BENCH,
   CAR,
   ATM,
@@ -30,7 +27,6 @@ import {
   UMBRELLA,
   BIN,
   PERSON,
-  PALETTE,
 } from "./kit/prefabs";
 import { getUnlocked, subscribeUnlocked, setObjective } from "../store/bridge";
 import { resolveDoor } from "../systems/transitions";
@@ -39,6 +35,14 @@ import { createNpc, stepNpc, isCulled, pavementLoop } from "../systems/npc";
 import { cloneModel, getManifest, instancedModel } from "../assets/ModelLibrary";
 import { MODEL, splitByVariant } from "../assets/manifest";
 import CharacterAnimator from "../assets/CharacterAnimator";
+import { material as makeMaterial } from "../render/materials";
+import {
+  FRONT_Z, BOUNDS, CROSSINGS, PARKED_CARS, CAR_KERB_Z, frontageLots, signalPoles,
+} from "./city/cityPlan";
+import { buildFacade, bodyLook, LOCATION_STYLE, LOOK } from "./city/facades";
+import { groundParts, markingParts, drainParts, LAMP, SIGNAL_POLE, SIGNAL_LENSES, BOLLARD, TREE, SIGN_POST, lampPlaces, bollardPlaces, signposts } from "./city/street";
+import { registerBackgroundMaterials, backgroundParts } from "./city/background";
+import SignAtlas from "./city/signs";
 
 const NORTH_LANES = [-6.8, -8.8];
 const SOUTH_LANES = [6.8, 8.8];
@@ -46,116 +50,105 @@ const ATM_SPOT = { x: 21, z: -11.4 };
 const METER_SPOT = { x: -31, z: 5.6 };
 const USB_SPOT = { x: -36.2, z: -7.4 }; // on the pavement outside the café
 const WIFI_SIGN = { x: -49.5, z: -11.7 }; // on the café's front wall
+/** Traffic-light cycle (s): green, amber, red. Slow, never flashing. */
+const SIGNAL_CYCLE = [10, 2.5, 9];
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _p = new THREE.Vector3();
+const _one = new THREE.Vector3(1, 1, 1);
+const _y = new THREE.Vector3(0, 1, 0);
+
+/** World matrix of a point given in a building's local frame. */
+function placeMatrix(place, local, localRotY = 0) {
+  const world = new THREE.Matrix4().compose(_p.set(place.x, 0, place.z), _q.setFromAxisAngle(_y, place.rotY), _one);
+  return world.multiply(_m.compose(_p.set(...local), _q.setFromAxisAngle(_y, localRotY), _one));
+}
 
 export default class CityScene extends WorldScene {
   constructor() {
     super("CityScene");
     this.location = { id: "street", name: "The Street" };
     this.defaultSpawn = SPAWN;
+    this.blobCount = 24; // player, NPCs, parked cars (when shadow maps are off)
   }
 
   buildWorld() {
+    registerBackgroundMaterials();
+    this.signAtlas = new SignAtlas();
     this.buildGround();
     this.buildBuildings();
     this.buildLamps();
     this.buildStreetProps();
     this.buildNpcs();
     this.buildBounds();
+    const signs = this.signAtlas.build();
+    if (signs) this.third.scene.add(signs);
     setObjective("Explore the street, then head home.");
   }
 
   // ── Ground ─────────────────────────────────────────────────
   buildGround() {
-    const g = STREET.groundSize;
-    const grass = this.addSolid(0, -0.5, 0, g, 1, g, 0x9ccf7a, { shadow: false });
-    grass.castShadow = false;
-
-    const flat = (w, d, color, z, y) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshLambertMaterial({ color }));
-      m.rotation.x = -Math.PI / 2;
-      m.position.set(0, y, z);
-      m.receiveShadow = true;
-      this.third.scene.add(m);
-    };
-    const len = STREET.length + 40;
-    flat(len, STREET.roadWidth, 0x4b5563, 0, 0.01);
-    const pz = STREET.roadWidth / 2 + STREET.pavementWidth / 2;
-    flat(len, STREET.pavementWidth, 0xd1d5db, -pz, 0.02);
-    flat(len, STREET.pavementWidth, 0xd1d5db, pz, 0.02);
-
-    // Dashed centre line + kerbs, one instanced mesh each.
-    const dashes = Math.floor(len / 6);
-    const line = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(3, 0.25),
-      new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
-      dashes,
-    );
-    const m = new THREE.Matrix4();
-    const rot = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
-    for (let i = 0; i < dashes; i++) {
-      m.makeTranslation(-len / 2 + i * 6 + 1.5, 0.03, 0).multiply(rot);
-      line.setMatrixAt(i, m);
-    }
-    this.third.scene.add(line);
-
-    const kerbs = new StaticBatch();
-    for (const side of [-1, 1]) {
-      kerbs.add([{ shape: "box", size: [len, 0.12, 0.25], at: [0, 0.06, side * STREET.roadWidth / 2], color: 0x9ca3af }]);
-    }
-    this.third.scene.add(kerbs.build({ castShadow: false }));
+    // Walkable floor: one invisible collider, top at y = 0.
+    this.addCollider(0, -0.5, 0, STREET.length + 120, 1, BOUNDS.z * 2 + 40);
+    const batch = new StaticBatch().add(groundParts()).add(markingParts()).add(drainParts());
+    this.third.scene.add(batch.build({ castShadow: false }));
+    const far = this.quality.id !== "phone";
+    this.third.scene.add(new StaticBatch().add(backgroundParts({ far })).build({ castShadow: false }));
   }
 
-  // ── Buildings, doors, lock signs ───────────────────────────
+  // ── Buildings: the seven locations + filler frontage ───────
   buildBuildings() {
-    const facade = new StaticBatch();
+    const batch = new StaticBatch();
     this.lockSigns = new Map();
+    const placeOf = (x, side) => ({ x, z: side * FRONT_Z, rotY: side > 0 ? Math.PI : 0 });
+    const addBuilding = (spec, place) => {
+      const { W, D, H } = { W: spec.width, D: spec.depth, H: spec.height };
+      batch.add([{ shape: "box", size: [W, H, D], at: [0, H / 2, -D / 2], ...bodyLook(spec.style, spec.tint) }], place);
+      const f = buildFacade(spec);
+      batch.add(f.parts, place);
+      // Body collider (world axis-aligned: rotY is 0 or π).
+      this.addCollider(place.x, H / 2, place.z - Math.sign(place.z) * D / 2, W, H, D);
+      for (const c of f.colliders) {
+        const p = new THREE.Vector3(c.x, c.y, c.z).applyMatrix4(placeMatrix(place, [0, 0, 0]));
+        this.addCollider(p.x, p.y, p.z, c.w, c.h, c.d);
+      }
+      for (const s of f.signs) this.signAtlas.add(s, placeMatrix(place, s.at, s.rotY));
+      return f;
+    };
 
     for (const loc of LOCATIONS) {
-      const c = buildingCenter(loc);
-      const body = this.addSolid(c.x, c.y, c.z, loc.width, loc.height, loc.depth, loc.color);
-      body.name = `building:${loc.id}`;
-      const front = loc.side * (PAVEMENT_EDGE + 2); // front wall z
-      const out = -loc.side; // towards the road
-
-      // Roof trim, window grid, door and awning, merged per colour.
-      facade.add([{ shape: "box", size: [loc.width + 0.4, 0.4, loc.depth + 0.4], at: [c.x, loc.height + 0.2, c.z], color: 0x475569 }]);
-      const floors = Math.max(1, Math.floor((loc.height - 1) / 3.2));
-      const cols = Math.max(2, Math.floor(loc.width / 3.2));
-      for (let f = 0; f < floors; f++) {
-        for (let i = 0; i < cols; i++) {
-          const x = c.x - loc.width / 2 + (i + 0.5) * (loc.width / cols);
-          if (f === 0 && Math.abs(x - loc.x) < 2.2) continue; // leave the door free
-          facade.add([{ shape: "box", size: [1.4, 1.5, 0.1], at: [x, 1.9 + f * 3.2, front + out * 0.05], color: 0x1e293b, emissive: 0x0b1220 }]);
-        }
-      }
-      const d = doorPosition(loc);
-      facade.add([
-        { shape: "box", size: [2.2, 2.5, 0.2], at: [d.x, 1.25, front + out * 0.08], color: loc.sceneKey ? 0x3f2a1d : 0x7c2d12 },
-        { shape: "box", size: [3.6, 0.15, 1.4], at: [d.x, 2.9, front + out * 0.7], color: 0x0f766e },
-      ]);
-
-      const label = makeLabel(loc.name);
-      label.position.set(d.x, 3.7, front + out * 0.5);
-      this.third.scene.add(label);
+      const place = placeOf(loc.x, loc.side);
+      addBuilding({ style: LOCATION_STYLE[loc.id], width: loc.width, depth: loc.depth, height: loc.height, name: loc.name, tint: 0, seed: loc.x + 500 }, place);
+      if (loc.id === "home") this.signAtlas.add({ text: "🏠 Home", width: 1.3, height: 0.42, style: "door" }, placeMatrix(place, [1.7, 2.2, 0.12]));
 
       if (loc.sceneKey) {
-        const padZ = front + out * 1.6;
-        this.addDoor({
-          id: `door:${loc.id}`,
-          x: d.x,
-          z: padZ,
-          onEnter: () => this.enterBuilding(loc),
-        });
-        const lock = makeLabel("🔒 Locked", { bg: "rgba(127, 29, 29, 0.9)", height: 0.6 });
-        lock.position.set(d.x, 2.1, front + out * 0.6);
+        const d = doorPosition(loc);
+        const out = -loc.side;
+        this.addDoor({ id: `door:${loc.id}`, x: d.x, z: d.z + out * 1.6, onEnter: () => this.enterBuilding(loc) });
+        // Locked: a closed roller shutter over the doorway and a sign.
+        const lock = new THREE.Group();
+        lock.add(
+          new StaticBatch()
+            .add([
+              { shape: "box", size: [2.8, 2.9, 0.08], at: [0, 1.45, 0.22], ...LOOK.shutter },
+              { shape: "box", size: [3.0, 0.35, 0.36], at: [0, 3.05, 0.2], ...LOOK.metal },
+            ], place)
+            .build(),
+        );
+        const sign = makeLabel("🔒 Locked", { bg: "rgba(127, 29, 29, 0.92)", height: 0.42 });
+        sign.position.set(d.x, 1.7, d.z + out * 0.45);
+        lock.add(sign);
         this.third.scene.add(lock);
         this.lockSigns.set(loc.id, lock);
       }
     }
-    this.third.scene.add(facade.build());
+
+    for (const lot of frontageLots()) addBuilding({ ...lot, seed: Math.round(lot.x * 10) + 3 }, placeOf(lot.x, lot.side));
+    this.third.scene.add(batch.build());
 
     const refreshLocks = (unlocked) => {
-      for (const [id, sprite] of this.lockSigns) sprite.visible = !unlocked.includes(id);
+      for (const [id, group] of this.lockSigns) group.visible = !unlocked.includes(id);
     };
     refreshLocks(getUnlocked());
     this.cleanupsWorld = [subscribeUnlocked(refreshLocks)];
@@ -168,21 +161,37 @@ export default class CityScene extends WorldScene {
     else if (r.type === "enter") this.goTo(r.sceneKey);
   }
 
-  // ── Lamps (instanced) ──────────────────────────────────────
+  // ── Lamps, signals, bollards, signposts ───────────────────
   buildLamps() {
-    const places = [];
-    for (const x of LAMP_XS) {
-      for (const side of [-1, 1]) {
-        const z = side * (STREET.roadWidth / 2 + 0.6);
-        places.push({ x, z, rotY: side > 0 ? Math.PI : 0 });
-        this.addCollider(x, 2.5, z, 0.25, 5, 0.25);
-      }
-    }
-    const LAMP = [
-      { shape: "cyl", size: [0.09, 0.12, 5], at: [0, 2.5, 0], color: PALETTE.darkMetal },
-      { shape: "box", size: [0.5, 0.25, 0.9], at: [0, 5, 0.4], color: 0xfef3c7, emissive: 0x7c6a2a },
-    ];
-    this.addProps(MODEL.lamp, places, LAMP);
+    const lamps = lampPlaces();
+    for (const l of lamps) this.addCollider(l.x, 3, l.z, 0.3, 6, 0.3);
+    this.third.scene.add(addInstanced(LAMP, lamps));
+
+    const poles = signalPoles();
+    this.third.scene.add(addInstanced(SIGNAL_POLE, poles));
+    for (const p of poles) this.addCollider(p.x, 1.8, p.z, 0.3, 3.6, 0.3);
+    // Lenses: one instanced mesh per colour, lit by phase.
+    const lensGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 14).rotateX(Math.PI / 2);
+    this.signalMats = [0xff2a1a, 0xffb000, 0x22e06a].map((c) => makeMaterial({ color: 0x151515, emissive: c, glow: 0.05, rough: 0.3 }).clone());
+    SIGNAL_LENSES.forEach((offset, i) => {
+      const mesh = new THREE.InstancedMesh(lensGeo, this.signalMats[i], poles.length);
+      poles.forEach((p, k) => mesh.setMatrixAt(k, placeMatrix(p, offset)));
+      this.third.scene.add(mesh);
+    });
+    this.signalTime = 0;
+
+    this.third.scene.add(addInstanced(BOLLARD, bollardPlaces()));
+    const posts = signposts();
+    this.third.scene.add(addInstanced(SIGN_POST, posts));
+    for (const post of posts) this.signAtlas.add(post.sign, placeMatrix(post, [0, 2.45, 0.05]));
+  }
+
+  stepSignals(dt) {
+    if (!this.signalMats) return;
+    const total = SIGNAL_CYCLE.reduce((a, b) => a + b, 0);
+    this.signalTime = (this.signalTime + dt) % total;
+    const phase = this.signalTime < SIGNAL_CYCLE[0] ? 2 : this.signalTime < SIGNAL_CYCLE[0] + SIGNAL_CYCLE[1] ? 1 : 0;
+    this.signalMats.forEach((m, i) => (m.emissiveIntensity = i === phase ? 2.2 : 0.04));
   }
 
   /**
@@ -203,23 +212,18 @@ export default class CityScene extends WorldScene {
 
   // ── Street furniture ───────────────────────────────────────
   buildStreetProps() {
-    const doorXs = { [-1]: [], [1]: [] };
-    for (const loc of LOCATIONS) doorXs[loc.side].push(loc.x);
-    const nearDoor = (x, side, gap) => doorXs[side].some((dx) => Math.abs(dx - x) < gap);
-
-    // Trees on the grass strip in front of the buildings and a back row.
+    // Street trees in pits along the kerb, clear of lamps, crossings and posts.
+    const blocked = [...LAMP_XS, METER_SPOT.x, ...signposts().map((p) => p.x), ...signalPoles().map((p) => p.x)];
     const trees = [];
-    for (let x = -95; x <= 95; x += 9) {
+    for (let x = -114; x <= 114; x += 12) {
       for (const side of [-1, 1]) {
-        if (!nearDoor(x, side, 5)) trees.push({ x, z: side * 11, rotY: x * 0.7, scale: 0.85 + ((x * 7) % 3) * 0.08 });
+        const tx = x + (side > 0 ? 6 : 0);
+        if (blocked.some((b) => Math.abs(b - tx) < 2.6) || CROSSINGS.some((c) => Math.abs(c - tx) < 5)) continue;
+        trees.push({ x: tx, z: side * 6.05, rotY: tx * 0.7, scale: 0.85 + (Math.abs(tx * 7) % 3) * 0.08 });
       }
     }
-    for (let x = -110; x <= 110; x += 14) {
-      trees.push({ x: x + 4, z: -46, rotY: x, scale: 1.2 });
-      trees.push({ x, z: 48, rotY: -x, scale: 1.1 });
-    }
-    this.addProps(MODEL.tree, trees, TREE);
-    for (const t of trees) if (Math.abs(t.z) < 20) this.addCollider(t.x, 1, t.z, 0.4, 2, 0.4);
+    this.third.scene.add(addInstanced(TREE, trees));
+    for (const t of trees) this.addCollider(t.x, 1, t.z, 0.4, 2, 0.4);
 
     // Benches facing the road.
     const benches = [-82, -58, -20, 8, 38, 64].map((x, i) => {
@@ -229,16 +233,15 @@ export default class CityScene extends WorldScene {
     this.addProps(MODEL.bench, benches, BENCH);
     for (const b of benches) this.addCollider(b.x, 0.5, b.z, 1.0, 1, 0.5);
 
-    // Parked cars along both kerbs.
-    const colors = [0xdc2626, 0x2563eb, 0xf59e0b, 0x10b981, 0xf8fafc, 0x7c3aed, 0x334155];
-    const cars = [-88, -55, -28, 2, 30, 58, 88].map((x, i) => ({
-      x,
-      z: (i % 2 === 0 ? 1 : -1) * 3.7,
-      rotY: Math.PI / 2,
-      color: colors[i % colors.length],
-    }));
+    // Parked cars along both kerbs, in everyday paint colours.
+    const colors = [0xe8e8e8, 0x9aa3ab, 0x1c1f23, 0x7a1f2b, 0x2a3f66, 0xd8d2c4, 0x4b5257, 0xb8b2a6];
+    const cars = PARKED_CARS.map((c, i) => ({ x: c.x, z: c.side * CAR_KERB_Z, rotY: c.side > 0 ? -Math.PI / 2 : Math.PI / 2, color: colors[i % colors.length] }));
     this.addProps(MODEL.cars, cars, CAR);
-    for (const c of cars) this.addCollider(c.x, 0.8, c.z, 4.4, 1.6, 2.2);
+    for (const c of cars) {
+      this.addCollider(c.x, 0.8, c.z, 4.4, 1.6, 2.2);
+      const i = this.blobs?.claim() ?? -1;
+      if (i >= 0) this.blobs.set(i, c.x, c.z, 4.8, 2.4);
+    }
 
     // Bins.
     const bins = [-66, -36, 0, 30, 70].map((x, i) => ({ x: x + 3, z: (i % 2 ? -1 : 1) * 9.6 }));
@@ -383,7 +386,7 @@ export default class CityScene extends WorldScene {
     this.npcBodies = this.buildNpcModels();
     if (this.npcBodies) return;
     const colors = [0xef4444, 0x8b5cf6, 0x10b981, 0xf59e0b, 0x0ea5e9, 0xec4899, 0x64748b, 0x84cc16];
-    this.npcGroup = addInstanced(PERSON, this.npcs.map((n, i) => ({ x: n.x, z: n.z, color: colors[i] })));
+    this.npcGroup = addInstanced(PERSON, this.npcs.map((n, i) => ({ x: n.x, z: n.z, color: colors[i] })), { merge: false });
     this.npcGroup.children.forEach((m) => (m.frustumCulled = false));
     this.third.scene.add(this.npcGroup);
   }
@@ -449,8 +452,7 @@ export default class CityScene extends WorldScene {
   }
 
   buildBounds() {
-    const half = STREET.length / 2 + 20;
-    const zEdge = PAVEMENT_EDGE + 40;
+    const { x: half, z: zEdge } = BOUNDS;
     this.addCollider(-half, 5, 0, 1, 10, zEdge * 2);
     this.addCollider(half, 5, 0, 1, 10, zEdge * 2);
     this.addCollider(0, 5, -zEdge, half * 2, 10, 1);

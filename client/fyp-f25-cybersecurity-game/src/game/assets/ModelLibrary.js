@@ -17,6 +17,7 @@ import { useSettingsStore } from "../store/settingsStore";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { modelEntry, normalizeManifest, resolveUrl } from "./manifest";
+import { pbrEnabled } from "../render/materials";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 
@@ -194,10 +195,23 @@ export function instancedModel(key, places, { castShadow = true } = {}) {
 }
 
 /**
- * Kenney models use PBR materials; the game is flat-lit, and Lambert
- * is far cheaper on integrated GPUs. Swap once at load.
+ * glTF models come with PBR materials. On medium / high they stay PBR
+ * (lit by the environment map, slightly rougher so flat-shaded CC0
+ * models do not look like plastic); on low / phone they are swapped
+ * for Lambert, which is far cheaper. Once, at load.
  */
 function flatten(root) {
+  if (pbrEnabled()) {
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (!m?.isMeshStandardMaterial) continue;
+        m.roughness = Math.max(m.roughness, 0.55);
+        m.metalness = Math.min(m.metalness, 0.3);
+      }
+    });
+    return root;
+  }
   const swapped = new Map();
   root.traverse((o) => {
     if (!o.isMesh) return;

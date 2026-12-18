@@ -54,6 +54,11 @@ import { captureEnable3dSetup, releaseEnable3d } from "../engine/enable3dCleanup
 import { preloadModels } from "../assets/ModelLibrary";
 import { STATS_ENABLED } from "../engine/device";
 import { modelsForScene } from "../assets/sceneModels";
+import { setMaterialQuality, pbrEnabled, material as makeMaterial } from "../render/materials";
+import { setMaxAnisotropy, preloadTextures } from "../render/textures";
+import { lightingFor, setupRenderer, applySkyEnvironment, applyRoomEnvironment, SUN_DIRECTION } from "../render/environment";
+import BlobShadows from "../render/blobShadows";
+import { setWorldUVs } from "./kit/props";
 
 export const STATIC = { mass: 0, collisionFlags: 1 };
 const FALL_LIMIT = -20;
@@ -70,6 +75,7 @@ export default class WorldScene extends Scene3D {
     this.sky = 0xbfe3ff;
     this.fogNear = 30;
     this.indoor = false;
+    this.blobCount = 4; // contact shadows when shadow maps are off (player + scene extras)
   }
 
   init(data = {}) {
@@ -91,9 +97,17 @@ export default class WorldScene extends Scene3D {
   }
 
   create() {
-    const { renderer } = this.third;
-    this.third.scene.background = new THREE.Color(this.sky);
-    this.third.scene.fog = new THREE.Fog(this.sky, this.fogNear, this.quality.drawDistance);
+    const { renderer, scene } = this.third;
+    setMaterialQuality(this.quality);
+    setMaxAnisotropy(renderer.capabilities.getMaxAnisotropy());
+    this.light = lightingFor(this.indoor, pbrEnabled());
+    setupRenderer(renderer, this.light.exposure);
+    scene.background = new THREE.Color(this.sky);
+    this.disposeEnvironment = this.indoor
+      ? pbrEnabled() ? applyRoomEnvironment(renderer, scene) : () => {}
+      : applySkyEnvironment(renderer, scene, { pbr: pbrEnabled() });
+    const fog = this.indoor ? this.sky : this.light.fog;
+    scene.fog = new THREE.Fog(fog, this.fogNear, this.quality.drawDistance);
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.doors = [];
@@ -105,6 +119,8 @@ export default class WorldScene extends Scene3D {
     );
 
     this.buildLights();
+    this.blobs = this.quality.shadows ? null : new BlobShadows(scene, this.blobCount);
+    this.blobs?.claim(); // index 0: the player
     this.buildWorld();
     this.refreshStaging(getArmed());
 
@@ -191,12 +207,16 @@ export default class WorldScene extends Scene3D {
   // ── Lights / quality ───────────────────────────────────────
   buildLights() {
     const scene = this.third.scene;
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8d7c6a, this.indoor ? 1.9 : 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, this.indoor ? 1.2 : 2.2);
+    const L = this.light;
+    this.hemi = new THREE.HemisphereLight(L.sky, L.ground, L.hemi);
+    scene.add(this.hemi);
+    const sun = new THREE.DirectionalLight(L.sunColor, L.sun);
     const area = this.indoor ? 20 : 120;
-    sun.position.set(-40, 80, 30);
+    const [dx, dy, dz] = SUN_DIRECTION;
+    sun.position.set(dx * 100, dy * 100, dz * 100);
     if (this.indoor) sun.position.set(-6, 14, 8);
     sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.normalBias = 0.03;
     const s = sun.shadow.camera;
     s.left = -area;
     s.right = area;
@@ -234,12 +254,21 @@ export default class WorldScene extends Scene3D {
     );
   }
 
-  /** Visible static box with a collider (walls, floors). */
-  addSolid(x, y, z, width, height, depth, color, { shadow = true } = {}) {
+  /**
+   * Visible static box with a collider (walls, floors).
+   * look: a render/materials.js spec, or a colour number.
+   */
+  addSolid(x, y, z, width, height, depth, look, { shadow = true } = {}) {
     const b = this.third.physics.add.box(
       { x, y, z, width, height, depth, ...STATIC },
-      { lambert: { color } },
+      { lambert: { color: 0xffffff } },
     );
+    b.material.dispose();
+    b.material = makeMaterial(typeof look === "number" ? { color: look } : look);
+    // UVs in world metres, so the texture tiles at its real size.
+    b.geometry.translate(x, y, z);
+    setWorldUVs(b.geometry);
+    b.geometry.translate(-x, -y, -z);
     b.receiveShadow = true;
     b.castShadow = shadow;
     return b;
@@ -287,7 +316,7 @@ export default class WorldScene extends Scene3D {
     setTransition(res.state);
     setPrompt(null);
     const faded = new Promise((resolve) => this.time.delayedCall(FADE_MS, resolve));
-    Promise.all([faded, preloadModels(modelsForScene(sceneKey))]).then(() => {
+    Promise.all([faded, preloadModels(modelsForScene(sceneKey)), preloadTextures()]).then(() => {
       if (!this.tornDown) this.scene.start(sceneKey, data);
     });
     return true;
@@ -420,6 +449,10 @@ export default class WorldScene extends Scene3D {
     if (p.y < FALL_LIMIT) this.player.teleport(this.defaultSpawn);
     this.writePosition(p);
 
+    if (this.blobs) {
+      const r = 0.9 * Math.max(0.4, 1 - Math.max(0, p.y - 0.85) / 3); // smaller while jumping
+      this.blobs.set(0, p.x, p.z, r);
+    }
     this.updateWorld(dt, p);
     for (const a of this.animated) a.update(dt);
     this.investigation?.update(dt);
@@ -451,6 +484,8 @@ export default class WorldScene extends Scene3D {
     if (this.tornDown) return;
     this.tornDown = true;
     this.cleanups?.forEach((u) => u());
+    this.disposeEnvironment?.();
+    this.disposeEnvironment = null;
     this.investigation?.destroy();
     this.investigation = null;
     this.game.canvas?.removeEventListener("click", this.onCanvasClick);

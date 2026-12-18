@@ -1,0 +1,209 @@
+{
+  "generatedBy": "scripts/fetch-textures.mjs",
+  "licence": "CC0 (polyhaven.com)",
+  "textures": {
+    "asphalt": {
+      "size": 2.1,
+      "name": "Clean Asphalt",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "source": "https://polyhaven.com/a/clean_asphalt",
+      "maps": {
+        "color": "textures/asphalt_color.jpg",
+        "normal": "textures/asphalt_normal.jpg",
+        "rough": "textures/asphalt_rough.jpg"
+      }
+    },
+    "paving": {
+      "size": 1.8,
+      "name": "Square Concrete Pavers",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "source": "https://polyhaven.com/a/square_concrete_pavers",
+      "maps": {
+        "color": "textures/paving_color.jpg",
+        "normal": "textures/paving_normal.jpg",
+        "rough": "textures/paving_rough.jpg"
+      }
+    },
+    "grass": {
+      "size": 2,
+      "name": "Leafy Grass",
+      "authors": [
+        "Charlotte Baglioni"
+      ],
+      "source": "https://polyhaven.com/a/leafy_grass",
+      "maps": {
+        "color": "textures/grass_color.jpg",
+        "normal": "textures/grass_normal.jpg"
+      }
+    },
+    "concrete": {
+      "size": 2.71,
+      "name": "Concrete Wall 008",
+      "authors": [
+        "Dario Barresi",
+        "Charlotte Baglioni"
+      ],
+      "source": "https://polyhaven.com/a/concrete_wall_008",
+      "maps": {
+        "color": "textures/concrete_color.jpg",
+        "normal": "textures/concrete_normal.jpg"
+      }
+    },
+    "plaster": {
+      "size": 1,
+      "name": "White Plaster 02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/white_plaster_02",
+      "maps": {
+        "color": "textures/plaster_color.jpg",
+        "normal": "textures/plaster_normal.jpg"
+      }
+    },
+    "brick": {
+      "size": 1,
+      "name": "Red Brick 03",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/red_brick_03",
+      "maps": {
+        "color": "textures/brick_color.jpg",
+        "normal": "textures/brick_normal.jpg"
+      }
+    },
+    "sandstone": {
+      "size": 2,
+      "name": "White Sandstone Blocks 02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/white_sandstone_blocks_02",
+      "maps": {
+        "color": "textures/sandstone_color.jpg",
+        "normal": "textures/sandstone_normal.jpg"
+      }
+    },
+    "facade-tiles": {
+      "size": 2,
+      "name": "Rectangular Facade Tiles",
+      "authors": [
+        "Charlotte Baglioni"
+      ],
+      "source": "https://polyhaven.com/a/rectangular_facade_tiles",
+      "maps": {
+        "color": "textures/facade-tiles_color.jpg",
+        "normal": "textures/facade-tiles_normal.jpg"
+      }
+    },
+    "corrugated": {
+      "size": 2.7,
+      "name": "Corrugated Iron 02",
+      "authors": [
+        "Jenelle van Heerden",
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/corrugated_iron_02",
+      "maps": {
+        "color": "textures/corrugated_color.jpg",
+        "normal": "textures/corrugated_normal.jpg",
+        "rough": "textures/corrugated_rough.jpg"
+      }
+    },
+    "roof": {
+      "size": 2,
+      "name": "Concrete Floor 02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/concrete_floor_02",
+      "maps": {
+        "color": "textures/roof_color.jpg"
+      }
+    },
+    "wood-floor": {
+      "size": 1.7,
+      "name": "Wood Floor",
+      "authors": [
+        "Dimitrios Savva"
+      ],
+      "source": "https://polyhaven.com/a/wood_floor",
+      "maps": {
+        "color": "textures/wood-floor_color.jpg",
+        "normal": "textures/wood-floor_normal.jpg",
+        "rough": "textures/wood-floor_rough.jpg"
+      }
+    },
+    "floor-tiles": {
+      "size": 3,
+      "name": "Large Grey Tiles",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/large_grey_tiles",
+      "maps": {
+        "color": "textures/floor-tiles_color.jpg",
+        "normal": "textures/floor-tiles_normal.jpg",
+        "rough": "textures/floor-tiles_rough.jpg"
+      }
+    },
+    "stone-tiles": {
+      "size": 3,
+      "name": "Large Floor Tiles 02",
+      "authors": [
+        "Rob Tuytel"
+      ],
+      "source": "https://polyhaven.com/a/large_floor_tiles_02",
+      "maps": {
+        "color": "textures/stone-tiles_color.jpg",
+        "normal": "textures/stone-tiles_normal.jpg",
+        "rough": "textures/stone-tiles_rough.jpg"
+      }
+    },
+    "laminate": {
+      "size": 1.7,
+      "name": "Laminate Floor 02",
+      "authors": [
+        "Dario Barresi",
+        "Charlotte Baglioni"
+      ],
+      "source": "https://polyhaven.com/a/laminate_floor_02",
+      "maps": {
+        "color": "textures/laminate_color.jpg",
+        "normal": "textures/laminate_normal.jpg",
+        "rough": "textures/laminate_rough.jpg"
+      }
+    },
+    "white-tiles": {
+      "size": 1.27,
+      "name": "Long White Tiles",
+      "authors": [
+        "Jenelle van Heerden",
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/long_white_tiles",
+      "maps": {
+        "color": "textures/white-tiles_color.jpg",
+        "normal": "textures/white-tiles_normal.jpg",
+        "rough": "textures/white-tiles_rough.jpg"
+      }
+    },
+    "wall-plaster": {
+      "size": 2,
+      "name": "Painted Plaster Wall",
+      "authors": [
+        "Amal Kumar"
+      ],
+      "source": "https://polyhaven.com/a/painted_plaster_wall",
+      "maps": {
+        "color": "textures/wall-plaster_color.jpg",
+        "normal": "textures/wall-plaster_normal.jpg"
+      }
+    }
+  }
+}

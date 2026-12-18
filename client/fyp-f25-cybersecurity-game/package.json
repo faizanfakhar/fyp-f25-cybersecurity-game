@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "assets": "node scripts/optimize-assets.mjs"
+    "assets": "node scripts/optimize-assets.mjs",
+    "textures": "node scripts/fetch-textures.mjs"
   },
   "dependencies": {
     "@enable3d/phaser-extension": "0.26.1",

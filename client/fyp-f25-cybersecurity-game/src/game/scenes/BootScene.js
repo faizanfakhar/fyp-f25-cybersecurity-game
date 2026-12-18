@@ -12,6 +12,10 @@ import { loadAmmo } from "../engine/ammo";
 import { setLoadProgress, failSession } from "../store/bridge";
 import { preloadModels } from "../assets/ModelLibrary";
 import { modelsForScene } from "../assets/sceneModels";
+import { preloadTextures } from "../render/textures";
+import { setMaterialQuality } from "../render/materials";
+import { resolveQuality, readDeviceCaps } from "../engine/quality";
+import { getSettings } from "../store/bridge";
 
 export default class BootScene extends Phaser.Scene {
   constructor() {
@@ -52,7 +56,9 @@ export default class BootScene extends Phaser.Scene {
     loadAmmo()
       .then(() => {
         label.setText("Loading the city…");
-        return preloadModels(modelsForScene("CityScene"));
+        // Models are converted to the quality tier's material type as they load.
+        setMaterialQuality(resolveQuality(getSettings().quality, readDeviceCaps()));
+        return Promise.all([preloadModels(modelsForScene("CityScene")), preloadTextures()]);
       })
       .then(() => {
         timer.remove();

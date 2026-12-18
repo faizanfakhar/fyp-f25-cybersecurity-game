@@ -31,6 +31,35 @@ To rebuild: download the six zips from the links above, unzip each into
 `client/fyp-f25-cybersecurity-game/assets-src/` using the folder names in
 `PACK` in `assets.config.mjs`, then run `npm run assets`.
 
+## Surface textures (Poly Haven, CC0)
+
+Photo-scanned PBR textures from **Poly Haven** (https://polyhaven.com), all
+**CC0**. `npm run textures` (`scripts/fetch-textures.mjs`, ids in
+`scripts/textures.config.mjs`) downloads them through the Poly Haven API,
+resizes them to 512 px or 1024 px JPEGs and writes `public/textures/` with a
+`manifest.json` of real-world tile sizes and authors (committed, about 1.5 MB).
+
+| Key | Texture | Authors | Source |
+|---|---|---|---|
+| `asphalt` | Clean Asphalt | Dimitrios Savva | https://polyhaven.com/a/clean_asphalt |
+| `paving` | Square Concrete Pavers | Amal Kumar | https://polyhaven.com/a/square_concrete_pavers |
+| `grass` | Leafy Grass | Charlotte Baglioni | https://polyhaven.com/a/leafy_grass |
+| `concrete` | Concrete Wall 008 | Dario Barresi, Charlotte Baglioni | https://polyhaven.com/a/concrete_wall_008 |
+| `plaster` | White Plaster 02 | Rob Tuytel | https://polyhaven.com/a/white_plaster_02 |
+| `brick` | Red Brick 03 | Rob Tuytel | https://polyhaven.com/a/red_brick_03 |
+| `sandstone` | White Sandstone Blocks 02 | Rob Tuytel | https://polyhaven.com/a/white_sandstone_blocks_02 |
+| `facade-tiles` | Rectangular Facade Tiles | Charlotte Baglioni | https://polyhaven.com/a/rectangular_facade_tiles |
+| `corrugated` | Corrugated Iron 02 | Jenelle van Heerden, Sergej Majboroda | https://polyhaven.com/a/corrugated_iron_02 |
+| `roof` | Concrete Floor 02 | Rob Tuytel | https://polyhaven.com/a/concrete_floor_02 |
+| `wood-floor` | Wood Floor | Dimitrios Savva | https://polyhaven.com/a/wood_floor |
+| `floor-tiles` | Large Grey Tiles | Rob Tuytel | https://polyhaven.com/a/large_grey_tiles |
+| `stone-tiles` | Large Floor Tiles 02 | Rob Tuytel | https://polyhaven.com/a/large_floor_tiles_02 |
+| `laminate` | Laminate Floor 02 | Dario Barresi, Charlotte Baglioni | https://polyhaven.com/a/laminate_floor_02 |
+| `white-tiles` | Long White Tiles | Jenelle van Heerden, Sergej Majboroda | https://polyhaven.com/a/long_white_tiles |
+| `wall-plaster` | Painted Plaster Wall | Amal Kumar | https://polyhaven.com/a/painted_plaster_wall |
+
+Textures are optional too: a material without its texture keeps its flat colour.
+
 ## Fallbacks
 
 Every model is optional. `ModelLibrary` returns `null` for a key that is missing
