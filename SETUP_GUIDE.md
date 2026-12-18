@@ -66,6 +66,13 @@ Open http://localhost:5173, register, and choose **Enter CyberCity**.
 cd server && npm run set-admin -- you@example.com   # then sign out and in again
 ```
 
+**Jump ahead for testing or a demo** (replaces that account's CyberCity progress;
+never use it on a study participant):
+
+```bash
+cd server && npm run demo-world -- demo@example.com plant --yes   # Home → Hospital done, Power Plant open
+```
+
 ## 4. Tests
 
 ```bash
