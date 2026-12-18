@@ -23,8 +23,9 @@ const PHONE_MAX_SHORT_SIDE = 540;
 
 /**
  * Integrated / mobile GPUs share memory bandwidth with the CPU. Measured
- * on an Intel UHD 630 (sprint-4): high ≈ 25 fps, medium ≈ 48 fps, so
- * "auto" never picks high on these.
+ * on an Intel UHD 630: sprint-4 high ≈ 25 fps, medium ≈ 48 fps; after
+ * the sprint-13 PBR materials medium ≈ 24 fps and low (Lambert, pixel
+ * ratio 1) ≈ 48 fps on the street. So "auto" picks low on these.
  */
 const INTEGRATED_GPU = /intel|uhd|iris|hd graphics|mali|adreno|powervr|apple gpu|swiftshader|llvmpipe|software/i;
 
@@ -45,7 +46,8 @@ export function detectQuality(caps = {}) {
   // GAME_PLAN §2). Tablets: low.
   if (nativeApp) return "phone";
   if (isTouch) return shortSide !== undefined && shortSide <= PHONE_MAX_SHORT_SIDE ? "phone" : "low";
-  const integrated = isIntegratedGpu(gpu);
+  // Integrated GPUs cannot carry the PBR presets at 60 fps.
+  if (isIntegratedGpu(gpu)) return "low";
 
   const lowMemory = deviceMemory !== undefined && deviceMemory <= 4;
   const fewCores = cores !== undefined && cores <= 4;
@@ -53,7 +55,7 @@ export function detectQuality(caps = {}) {
 
   const bigMemory = deviceMemory === undefined || deviceMemory >= 8;
   const manyCores = cores !== undefined && cores >= 8;
-  return bigMemory && manyCores && !integrated ? "high" : "medium";
+  return bigMemory && manyCores ? "high" : "medium";
 }
 
 let cachedGpu;

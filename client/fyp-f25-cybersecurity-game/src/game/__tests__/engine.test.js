@@ -51,11 +51,13 @@ describe("quality", () => {
     expect(detectQuality({})).toBe("medium");
   });
 
-  it("never auto-picks high on an integrated GPU", () => {
+  it("auto-picks low on an integrated GPU (PBR presets are too slow there)", () => {
     const strong = { deviceMemory: 8, cores: 12 };
     expect(detectQuality({ ...strong, gpu: "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060)" })).toBe("high");
-    expect(detectQuality({ ...strong, gpu: "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) UHD Graphics 630)" })).toBe("medium");
-    expect(detectQuality({ ...strong, gpu: "Mali-G78" })).toBe("medium");
+    expect(detectQuality({ ...strong, gpu: "ANGLE (Intel, ANGLE Metal Renderer: Intel(R) UHD Graphics 630)" })).toBe("low");
+    expect(detectQuality({ ...strong, gpu: "Mali-G78" })).toBe("low");
+    expect(detectQuality({ deviceMemory: 4, cores: 4, gpu: "Intel(R) Iris(R) Xe Graphics" })).toBe("low");
+    expect(detectQuality({ ...strong, gpu: "ANGLE (Apple, ANGLE Metal Renderer: Apple M2, Unspecified Version)" })).toBe("high");
     expect(detectQuality({ ...strong })).toBe("high"); // unknown GPU: trust memory and cores
     expect(isIntegratedGpu("Intel(R) Iris(R) Xe Graphics")).toBe(true);
     expect(isIntegratedGpu("AMD Radeon RX 6600")).toBe(false);
